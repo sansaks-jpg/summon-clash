@@ -1,0 +1,928 @@
+/* =========================================================================
+   SUMMON CLASH — Hub Screens & Shared Chrome
+   Exports: SummonHubScreen = { drawBottomNav, drawCastle, drawRoster, drawCodex, drawShop }
+   Pure Canvas 2D, Zero DOM Dependencies (TikTok Mini Game Safe)
+   ========================================================================= */
+(function (root) {
+  'use strict';
+  const g = typeof globalThis !== 'undefined' ? globalThis : root;
+
+  function D() { return g.SummonData; }
+  function ST() { return g.SummonState; }
+  function G() { return g.SummonGFX; }
+  function FX() { return g.SummonFX; }
+  function AU() { return g.SummonAudio; }
+  function PL() { return g.SummonPlatform; }
+  function CB() { return g.SummonCombat; }
+  function EN() { return g.SummonEngine; }
+
+  function playSfx(name, opt) {
+    const a = AU();
+    if (a && typeof a.play === 'function') a.play(name, opt);
+  }
+
+  function unlockAudio() {
+    const a = AU();
+    if (a && typeof a.unlock === 'function') a.unlock();
+  }
+
+  function getSafeTop() {
+    const st = ST();
+    const v = st && st.RT && st.RT.view;
+    return Math.min(44, Math.max(0, (v && Number(v.safeTop)) || 0));
+  }
+
+  function getSafeBottom() {
+    const st = ST();
+    const v = st && st.RT && st.RT.view;
+    return Math.min(28, Math.max(0, (v && Number(v.safeBottom)) || 0));
+  }
+
+  function getNavMetrics() {
+    const H = ST().H;
+    const sb = getSafeBottom();
+    const navH = 66 + sb;
+    const navY = H - navH;
+    const activeLipY = navY - 8;
+    return { navH, navY, activeLipY, safeBottom: sb };
+  }
+
+  function getTopMetrics() {
+    const st = getSafeTop();
+    const barH = 50 + st;
+    return { safeTop: st, barH, contentTop: barH + 10 };
+  }
+
+  function canAffordAnyUpgrade() {
+    const st = ST();
+    const keys = ['mana', 'luck', 'atk', 'hp'];
+    return keys.some((k) => st.S.gold >= st.upCost(k));
+  }
+
+  function canAffordAnyUnit() {
+    const st = ST();
+    const allies = D().ALLIES || [];
+    return allies.some((u) => st.S.gold >= st.unitUpCost(u));
+  }
+
+  function isDailyClaimable() {
+    const st = ST();
+    const today = new Date().toISOString().slice(0, 10);
+    return !st.S.daily || st.S.daily.lastClaim !== today;
+  }
+
+  function canAffordAnyGemItem() {
+    const st = ST();
+    const items = D().GEM_SHOP || [];
+    return items.some((it) => st.S.gems >= it.cost);
+  }
+
+  function drawRedDot(ctx, x, y, r) {
+    const gfx = G();
+    gfx.circ(ctx, x, y + 1, r + 0.5, 'rgba(36,24,16,0.42)', 0);
+    gfx.circ(ctx, x, y, r, '#DC443A', 1.8, '#241810');
+    gfx.circ(ctx, x - r * 0.28, y - r * 0.28, r * 0.3, '#FFB0A8', 0);
+  }
+
+  // Soft line wrapper for concise Indonesian Codex lore
+  function drawWrappedText(ctx, text, x, y, maxW, lineH, maxLines, size, color, align, weight) {
+    const gfx = G();
+    const words = String(text || '').split(' ');
+    const lines = [];
+    let cur = '';
+    for (let i = 0; i < words.length; i++) {
+      const test = cur ? (cur + ' ' + words[i]) : words[i];
+      if (gfx.txtW(ctx, test, size, weight || 700) <= maxW) {
+        cur = test;
+      } else {
+        if (cur) lines.push(cur);
+        cur = words[i];
+        if (lines.length >= maxLines - 1) break;
+      }
+    }
+    if (cur && lines.length < maxLines) lines.push(cur);
+    for (let i = 0; i < lines.length; i++) {
+      gfx.txt(ctx, lines[i], x, y + i * lineH, size, color, align || 'left', false, weight || 700);
+    }
+  }
+
+  // Warm handcrafted parchment background (replaces flat cream SaaS bg)
+  function drawParchmentBackdrop(ctx) {
+    const st = ST();
+    const gfx = G();
+    const W = st.W;
+    const H = st.H;
+
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#F1DEB4');
+    bg.addColorStop(0.5, '#E7CCA0');
+    bg.addColorStop(1, '#D6B176');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle woven paper bands / speckles (deterministic, zero flicker)
+    ctx.save();
+    for (let i = 0; i < 42; i++) {
+      const px = ((i * 97 + 19) % (W - 20)) + 10;
+      const py = ((i * 151 + 43) % (H - 80)) + 40;
+      const r = 1.1 + (i % 3) * 0.7;
+      ctx.fillStyle = (i % 2 === 0) ? 'rgba(255,250,235,0.28)' : 'rgba(116,80,38,0.09)';
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Soft side edge vignette
+    const vg = ctx.createLinearGradient(0, 0, W, 0);
+    vg.addColorStop(0, 'rgba(92,58,26,0.16)');
+    vg.addColorStop(0.08, 'rgba(92,58,26,0)');
+    vg.addColorStop(0.92, 'rgba(92,58,26,0)');
+    vg.addColorStop(1, 'rgba(92,58,26,0.16)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Decorative corner inner frame line
+    ctx.strokeStyle = 'rgba(107,68,38,0.18)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    gfx.rpath(ctx, 7, 56 + getSafeTop(), W - 14, H - 56 - getSafeTop() - getNavMetrics().navH - 12, 12);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ===================== Shared Top Resource Bar =====================
+  function drawTopBar(ctx, title) {
+    const st = ST();
+    const gfx = G();
+    const W = st.W;
+    const { safeTop, barH } = getTopMetrics();
+    const cy = safeTop + 25;
+
+    // Carved oak header strip
+    gfx.drawWoodPanel(ctx, -4, -4, W + 8, barH + 6, 0, {
+      rivets: false,
+      planks: false,
+      shadow: true,
+      shadowY: 3,
+      lw: 2.8,
+      dark: false
+    });
+
+    // Gold pill
+    gfx.box(ctx, 10, cy - 13, 84, 26, 13, '#3E2513', 2, st.INK);
+    gfx.drawIcon(ctx, 'coin', 24, cy, 16);
+    gfx.txt(ctx, st.fmt(st.S.gold), 36, cy + 0.5, 13, '#FFE078', 'left', true, 900);
+
+    // Gem pill
+    gfx.box(ctx, 99, cy - 13, 64, 26, 13, '#3E2513', 2, st.INK);
+    gfx.drawIcon(ctx, 'gem', 112, cy, 15);
+    gfx.txt(ctx, st.fmt(st.S.gems), 124, cy + 0.5, 13, '#FFB8EC', 'left', true, 900);
+
+    // Center-right title (compact so it never collides with pills or gear)
+    gfx.outlined(ctx, title, 262, cy + 0.5, 14.5, '#FFF7E0', 3.4, st.INK, 'center');
+
+    // Settings gear button (top-right safe corner)
+    gfx.drawTactileBtn(ctx, W - 44, cy - 16, 34, 30, {
+      style: 'wood',
+      icon: 'gear',
+      iconSize: 18,
+      r: 9,
+      lip: 3,
+      id: 'hub_settings_btn',
+      cb: () => {
+        unlockAudio();
+        playSfx('click');
+        st.RT.settingsOpen = true;
+      }
+    });
+  }
+
+  // ===================== Shared Carved Oak Bottom Nav =====================
+  function drawBottomNav(ctx) {
+    const st = ST();
+    const gfx = G();
+    const W = st.W;
+    const { navH, navY } = getNavMetrics();
+    const curScreen = st.RT.screen;
+
+    // Base carved oak plank anchored to bottom
+    gfx.drawWoodPanel(ctx, -4, navY, W + 8, navH + 8, 0, {
+      rivets: false,
+      planks: false,
+      shadow: false,
+      lw: 3,
+      dark: true
+    });
+
+    // Top brass trim line
+    ctx.fillStyle = '#C9963A';
+    ctx.fillRect(0, navY + 1, W, 2.2);
+
+    const tabs = [
+      { id: 'menu',   label: 'Main',    icon: 'castle', active: curScreen === 'menu',   badge: false },
+      { id: 'castle', label: 'Upgrade', icon: 'crown',  active: curScreen === 'castle', badge: canAffordAnyUpgrade() },
+      { id: 'roster', label: 'Pasukan', icon: 'sword',  active: curScreen === 'roster', badge: canAffordAnyUnit() },
+      { id: 'codex',  label: 'Kodeks',  icon: 'book',   active: curScreen === 'codex',  badge: false },
+      { id: 'shop',   label: 'Toko',    icon: 'gift',   active: curScreen === 'shop' || curScreen === 'perks', badge: isDailyClaimable() || canAffordAnyGemItem() }
+    ];
+
+    const slotW = W / tabs.length;
+    for (let i = 0; i < tabs.length; i++) {
+      const tab = tabs[i];
+      const tx = i * slotW;
+      const cx = tx + slotW / 2;
+
+      if (tab.active) {
+        // Raised carved oak + gold arch active tab
+        gfx.box(ctx, tx + 4, navY - 8, slotW - 8, 66, 12, '#8F5B31', 2.8, st.INK);
+        gfx.box(ctx, tx + 8, navY - 4, slotW - 16, 4, 2, '#FFD452', 0);
+        gfx.drawIcon(ctx, tab.icon, cx, navY + 18, 25);
+        gfx.outlined(ctx, tab.label, cx, navY + 42, 10.8, '#FFE27D', 2.8, st.INK);
+      } else {
+        gfx.drawIcon(ctx, tab.icon, cx, navY + 23, 22, '#DFCFAF');
+        gfx.txt(ctx, tab.label, cx, navY + 45, 10.2, '#EEDEC0', 'center', true, 800);
+      }
+
+      if (tab.badge) {
+        drawRedDot(ctx, cx + 15, navY + (tab.active ? 7 : 12), 5.5);
+      }
+
+      gfx.registerBtn(tx + 1, navY - 8, slotW - 2, navH + 8, () => {
+        unlockAudio();
+        playSfx('click');
+        const fx = FX();
+        if (fx && Array.isArray(fx.banners)) fx.banners.length = 0;
+        st.RT.screen = tab.id;
+      }, 'nav_' + tab.id);
+    }
+  }
+
+  // ===================== Synergy Pill Helper =====================
+  function drawSynergyBadge(ctx, synKey, x, y, w, h) {
+    const gfx = G();
+    const syn = (D().SYNERGIES && D().SYNERGIES[synKey]) || null;
+    if (!syn) return;
+    gfx.box(ctx, x, y, w, h, h / 2, syn.bg || '#FFF2CC', 1.6, syn.col || '#6B4426');
+    gfx.drawIcon(ctx, syn.icon || 'star', x + 9, y + h / 2, Math.max(9, h - 5), syn.col);
+    gfx.txt(ctx, syn.name, x + 17 + (w - 19) / 2, y + h / 2 + 0.4, 8.2, '#241810', 'center', false, 900);
+  }
+
+  // ===================== 1. Castle Upgrade Screen =====================
+  function drawCastle(ctx) {
+    const st = ST();
+    const gfx = G();
+    const data = D();
+    const W = st.W;
+    const { contentTop } = getTopMetrics();
+    const { activeLipY } = getNavMetrics();
+    const padX = 14;
+    const innerW = W - padX * 2;
+    const S = st.S;
+    const stageInfo = data.STAGES[S.stage] || data.STAGES[0];
+    const totalStars = (S.stageStars || []).reduce((a, b) => a + (b || 0), 0);
+
+    drawParchmentBackdrop(ctx);
+    drawTopBar(ctx, 'UPGRADE KASTIL');
+
+    // Illustrated Castle Header Card
+    const hdrY = contentTop;
+    const hdrH = 122;
+    gfx.drawWoodPanel(ctx, padX, hdrY, innerW, hdrH, 14, { rivets: true, shadowY: 4 });
+    // Recessed parchment stage info pane on right
+    gfx.drawParchmentCard(ctx, padX + 98, hdrY + 12, innerW - 110, hdrH - 24, 10, {
+      notches: false,
+      shadow: false,
+      lw: 2.2
+    });
+
+    // Player castle sprite (cleanly framed, zero clipping)
+    const castleImg = st.RT.IMG && st.RT.IMG.castle_player;
+    gfx.drawSprite(ctx, castleImg, padX + 52, hdrY + hdrH - 12, 94, false, 1, { shadowScale: 0.9 });
+
+    // Stats inside header card
+    const rx = padX + 109;
+    gfx.outlined(ctx, 'KASTIL BABAK ' + (S.stage + 1), rx, hdrY + 26, 12.5, '#F5B222', 3, st.INK, 'left');
+    gfx.txt(ctx, stageInfo.name, rx, hdrY + 42, 10.5, '#6B4426', 'left', false, 800);
+
+    // Compact stat chips: Power, HP, Stars
+    gfx.drawIcon(ctx, 'sword', rx + 8, hdrY + 60, 14);
+    gfx.txt(ctx, 'x' + st.globalPow().toFixed(2), rx + 20, hdrY + 60.5, 11.5, st.INK, 'left', false, 900);
+
+    gfx.drawIcon(ctx, 'shield', rx + 80, hdrY + 60, 14);
+    gfx.txt(ctx, st.fmt(st.castleMaxHp()) + ' HP', rx + 92, hdrY + 60.5, 11.5, st.INK, 'left', false, 900);
+
+    gfx.drawIcon(ctx, 'star', rx + 184, hdrY + 60, 14);
+    gfx.txt(ctx, totalStars + '/15', rx + 195, hdrY + 60.5, 11.5, st.INK, 'left', false, 900);
+
+    // Quick battle button
+    gfx.drawTactileBtn(ctx, rx, hdrY + 74, innerW - 130, 30, {
+      style: 'green',
+      icon: 'play',
+      iconSize: 14,
+      label: 'PERANG BABAK ' + (S.stage + 1),
+      size: 11.5,
+      r: 9,
+      lip: 3,
+      id: 'castle_quick_play',
+      cb: () => {
+        unlockAudio();
+        playSfx('click');
+        const cb = CB();
+        if (cb && typeof cb.startBattle === 'function') cb.startBattle(S.stage);
+      }
+    });
+
+    // 4 Tactile Parchment Upgrade Cards
+    const items = [
+      {
+        key: 'mana',
+        title: 'Aliran Mana',
+        icon: 'mana',
+        accent: '#3B9BE8',
+        cur: st.manaRateBase().toFixed(2) + '/d',
+        nxt: (st.manaRateBase() + 0.15).toFixed(2) + '/d'
+      },
+      {
+        key: 'luck',
+        title: 'Keberuntungan Hoki',
+        icon: 'clover',
+        accent: '#43B85A',
+        cur: '+' + st.luckBonus() + '%',
+        nxt: '+' + (st.luckBonus() + 3) + '%'
+      },
+      {
+        key: 'atk',
+        title: 'Kekuatan Pasukan',
+        icon: 'sword',
+        accent: '#DC443A',
+        cur: 'x' + st.globalPow().toFixed(2),
+        nxt: 'x' + (st.globalPow() + 0.18).toFixed(2)
+      },
+      {
+        key: 'hp',
+        title: 'Pertahanan Kastil',
+        icon: 'shield',
+        accent: '#F5B222',
+        cur: st.fmt(st.castleMaxHp()),
+        nxt: st.fmt(st.castleMaxHp() + 60)
+      }
+    ];
+
+    const listTop = hdrY + hdrH + 14;
+    const adBtnH = 44;
+    const adBtnGap = 14;
+    const bottomSafeEdge = activeLipY - 16; // >=16px gap above raised bottom nav lip
+    const adBtnY = bottomSafeEdge - adBtnH;
+    const availH = adBtnY - adBtnGap - listTop;
+    const gap = 9;
+    const cardH = Math.max(66, Math.min(82, Math.floor((availH - gap * 3) / 4)));
+
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      const cy = listTop + i * (cardH + gap);
+      const lv = S.upgrades[it.key] || 0;
+      const cost = st.upCost(it.key);
+      const canBuy = S.gold >= cost;
+
+      gfx.drawParchmentCard(ctx, padX, cy, innerW, cardH, 12, {
+        accent: it.accent,
+        accentW: 1.8,
+        notches: false,
+        shadowY: 3
+      });
+
+      // Left icon medallion
+      gfx.circ(ctx, padX + 32, cy + cardH / 2, 21, '#3E2513', 2.2, st.INK);
+      gfx.circ(ctx, padX + 32, cy + cardH / 2, 17, '#F6E9C9', 1.4, it.accent);
+      gfx.drawIcon(ctx, it.icon, padX + 32, cy + cardH / 2, 22);
+
+      // Title & Level pill
+      const tx = padX + 62;
+      gfx.txt(ctx, it.title, tx, cy + 19, 13.5, st.INK, 'left', false, 900);
+      gfx.box(ctx, tx, cy + 31, 44, 15, 7, it.accent, 1.5, st.INK);
+      gfx.txt(ctx, 'Lv.' + lv, tx + 22, cy + 38.8, 9.5, '#FFFDF5', 'center', false, 900);
+
+      // Delta text (current -> next)
+      gfx.txt(ctx, it.cur + '  →  ' + it.nxt, tx + 52, cy + 38.8, 10.8, '#5C3A1E', 'left', false, 800);
+
+      // Level progress pips (10 pips max display)
+      const pipCount = 10;
+      const filledPips = lv % 10 === 0 && lv > 0 ? 10 : (lv % 10);
+      const pipStartX = tx;
+      const pipY = cy + cardH - 13;
+      for (let p = 0; p < pipCount; p++) {
+        const px = pipStartX + p * 12;
+        gfx.box(ctx, px, pipY, 9, 5.5, 2.5, p < filledPips ? it.accent : 'rgba(107,68,38,0.22)', 1, 'rgba(36,24,16,0.45)');
+      }
+
+      // Chunky Buy button on right
+      const bw = 96;
+      const bh = 42;
+      gfx.drawTactileBtn(ctx, padX + innerW - bw - 10, cy + (cardH - bh) / 2 - 2, bw, bh, {
+        style: canBuy ? 'gold' : 'gray',
+        label: 'UPGRADE',
+        size: 10.5,
+        sub: st.fmt(cost),
+        subIcon: 'coin',
+        subSize: 11,
+        r: 10,
+        lip: 4,
+        pulse: canBuy && i === 0,
+        disabled: !canBuy,
+        id: 'up_' + it.key,
+        cb: () => {
+          if (S.gold < cost) return;
+          unlockAudio();
+          S.gold -= cost;
+          S.upgrades[it.key] = (S.upgrades[it.key] || 0) + 1;
+          st.save();
+          playSfx('altar');
+          if (PL() && PL().vibrateShort) PL().vibrateShort('light');
+          const fx = FX();
+          if (fx) {
+            fx.burst(padX + 32, cy + cardH / 2, it.accent, 14, 110);
+            fx.floatTxt(padX + innerW - 58, cy + 12, '+1 Lv!', '#FFE066', 14, true);
+          }
+        }
+      });
+    }
+
+    // Free Gold Chest Ad Button (neatly spaced above bottom nav)
+    const adReward = Math.round(90 + (S.bestStage || 0) * 85);
+    gfx.drawTactileBtn(ctx, padX, adBtnY, innerW, adBtnH, {
+      style: 'blue',
+      icon: 'video',
+      iconSize: 20,
+      label: 'PETI EMAS GRATIS +' + st.fmt(adReward),
+      sub: 'Tonton Iklan Singkat',
+      size: 12.5,
+      r: 12,
+      lip: 4,
+      id: 'castle_free_gold_ad',
+      cb: () => {
+        unlockAudio();
+        playSfx('click');
+        const en = EN();
+        const grant = () => {
+          S.gold += adReward;
+          st.save();
+          playSfx('coin');
+          const fx = FX();
+          if (fx) {
+            fx.confettiBurst(W / 2, adBtnY, 26);
+            fx.spawnCoinArc(W / 2, adBtnY, 50, getSafeTop() + 25, false, 10);
+            fx.toast('+' + st.fmt(adReward) + ' Emas dari Peti Gratis!', '#FFE078');
+          }
+        };
+        if (en && typeof en.requestAd === 'function') {
+          en.requestAd('Peti Emas +' + st.fmt(adReward), grant);
+        } else {
+          grant();
+        }
+      }
+    });
+
+    drawBottomNav(ctx);
+  }
+
+  // ===================== 2. Roster Screen (2x3 Grid) =====================
+  function drawRoster(ctx) {
+    const st = ST();
+    const gfx = G();
+    const data = D();
+    const W = st.W;
+    const { contentTop } = getTopMetrics();
+    const { activeLipY } = getNavMetrics();
+    const S = st.S;
+
+    drawParchmentBackdrop(ctx);
+    drawTopBar(ctx, 'PASUKAN');
+
+    const padX = 14;
+    const colGap = 11;
+    const rowGap = 11;
+    const cardW = (W - padX * 2 - colGap) / 2;
+    const bottomLimit = activeLipY - 16; // >=16px clear margin above nav lip!
+    const availH = bottomLimit - contentTop;
+    const cardH = Math.min(182, Math.floor((availH - rowGap * 2) / 3));
+
+    const allies = data.ALLIES || [];
+    for (let i = 0; i < allies.length; i++) {
+      const u = allies[i];
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const x = padX + col * (cardW + colGap);
+      const y = contentTop + row * (cardH + rowGap);
+      const rar = data.RARITY[u.rarity] || data.RARITY[0];
+      const lv = (S.units && S.units[u.id]) || 1;
+      const star = (S.unitStars && S.unitStars[u.id]) || 1;
+      const cost = st.unitUpCost(u);
+      const canBuy = S.gold >= cost;
+      const pow = st.unitPow(u, star);
+      const hpVal = Math.round(u.hp * pow);
+      const atkVal = Math.round(u.dmg * pow);
+
+      gfx.drawParchmentCard(ctx, x, y, cardW, cardH, 12, {
+        accent: rar.col,
+        accentW: 2.2,
+        tint: rar.col,
+        tintH: 5,
+        sheen: u.rarity >= 3,
+        notches: false,
+        shadowY: 3
+      });
+
+      // Top rarity pill + Synergy badge
+      gfx.box(ctx, x + 7, y + 9, 54, 15, 7, rar.col, 1.4, st.INK);
+      gfx.txt(ctx, rar.name, x + 34, y + 16.8, 8.2, '#FFFDF5', 'center', false, 900);
+      drawSynergyBadge(ctx, u.synergy, x + cardW - 58, y + 9, 51, 15);
+
+      // Sprite platform + sprite
+      const spriteBaseY = y + cardH - 72;
+      gfx.circ(ctx, x + cardW / 2, spriteBaseY - 2, 22, 'rgba(107,68,38,0.12)', 0);
+      const img = st.RT.IMG && st.RT.IMG[u.img];
+      gfx.drawSprite(ctx, img, x + cardW / 2, spriteBaseY, Math.min(58, cardH * 0.34), false, 1, {
+        key: u.img,
+        star: star
+      });
+
+      // Name + Level
+      gfx.txt(ctx, u.name, x + cardW / 2, y + cardH - 59, 11.8, st.INK, 'center', false, 900);
+
+      // Compact stats line (Lv / HP / ATK)
+      const statY = y + cardH - 44;
+      gfx.box(ctx, x + 8, statY - 8, cardW - 16, 16, 6, 'rgba(107,68,38,0.14)', 1, 'rgba(107,68,38,0.28)');
+      gfx.txt(ctx, 'Lv.' + lv + '  •  HP ' + st.fmt(hpVal) + '  •  ATK ' + st.fmt(atkVal), x + cardW / 2, statY + 0.5, 9, '#472B17', 'center', false, 800);
+
+      // Tactile Upgrade Button
+      const bw = cardW - 18;
+      const bh = 28;
+      gfx.drawTactileBtn(ctx, x + 9, y + cardH - bh - 7, bw, bh, {
+        style: canBuy ? 'gold' : 'gray',
+        icon: 'coin',
+        iconSize: 14,
+        label: st.fmt(cost),
+        size: 11.5,
+        r: 8,
+        lip: 3,
+        disabled: !canBuy,
+        id: 'roster_up_' + u.id,
+        cb: () => {
+          if (S.gold < cost) return;
+          unlockAudio();
+          S.gold -= cost;
+          S.units[u.id] = (S.units[u.id] || 1) + 1;
+          st.save();
+          playSfx('evolve');
+          if (PL() && PL().vibrateShort) PL().vibrateShort('light');
+          const fx = FX();
+          if (fx) {
+            fx.burst(x + cardW / 2, spriteBaseY - 22, rar.col, 14, 95);
+            fx.floatTxt(x + cardW / 2, spriteBaseY - 40, 'Lv.' + S.units[u.id] + '!', '#FFE066', 14, true);
+          }
+        }
+      });
+    }
+
+    drawBottomNav(ctx);
+  }
+
+  // ===================== 3. Codex Screen (Pasukan vs Musuh) =====================
+  function drawCodex(ctx) {
+    const st = ST();
+    const gfx = G();
+    const data = D();
+    const W = st.W;
+    const { contentTop } = getTopMetrics();
+    const { activeLipY } = getNavMetrics();
+    const S = st.S;
+    const tab = st.RT.codexTab === 'enemies' ? 'enemies' : 'allies';
+
+    drawParchmentBackdrop(ctx);
+    drawTopBar(ctx, 'KODEKS');
+
+    const padX = 14;
+    const innerW = W - padX * 2;
+    const tabH = 34;
+    const tabW = (innerW - 8) / 2;
+
+    const allies = data.ALLIES || [];
+    const enemies = Object.keys(data.ENEMIES || {}).map((k) => data.ENEMIES[k]);
+    const seenU = (S.stats && S.stats.seenUnits) || {};
+    const seenE = (S.stats && S.stats.seenEnemies) || {};
+    const seenUCount = allies.filter((u) => seenU[u.id]).length;
+    const seenECount = enemies.filter((e) => seenE[e.id]).length;
+
+    // Toggle tabs: Pasukan vs Musuh
+    gfx.drawTactileBtn(ctx, padX, contentTop, tabW, tabH, {
+      style: tab === 'allies' ? 'gold' : 'parchment',
+      icon: 'sword',
+      iconSize: 15,
+      label: 'Pasukan (' + seenUCount + '/' + allies.length + ')',
+      size: 11.5,
+      r: 10,
+      lip: 3,
+      id: 'codex_tab_allies',
+      cb: () => { unlockAudio(); playSfx('click'); st.RT.codexTab = 'allies'; }
+    });
+    gfx.drawTactileBtn(ctx, padX + tabW + 8, contentTop, tabW, tabH, {
+      style: tab === 'enemies' ? 'red' : 'parchment',
+      icon: 'shield',
+      iconSize: 15,
+      label: 'Musuh (' + seenECount + '/' + enemies.length + ')',
+      size: 11.5,
+      r: 10,
+      lip: 3,
+      id: 'codex_tab_enemies',
+      cb: () => { unlockAudio(); playSfx('click'); st.RT.codexTab = 'enemies'; }
+    });
+
+    const list = tab === 'allies' ? allies : enemies;
+    const rows = Math.ceil(list.length / 2);
+    const gridTop = contentTop + tabH + 14;
+    const bottomLimit = activeLipY - 16;
+    const colGap = 11;
+    const rowGap = 11;
+    const cardW = (innerW - colGap) / 2;
+    const cardH = Math.min(rows <= 2 ? 210 : 162, Math.floor((bottomLimit - gridTop - rowGap * (rows - 1)) / Math.max(1, rows)));
+
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      const isAlly = tab === 'allies';
+      const seen = isAlly ? !!seenU[item.id] : !!seenE[item.id];
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const x = padX + col * (cardW + colGap);
+      const y = gridTop + row * (cardH + rowGap);
+      const rar = isAlly ? (data.RARITY[item.rarity] || data.RARITY[0]) : null;
+      const accent = isAlly ? rar.col : (item.boss ? '#DC443A' : '#6B4426');
+
+      gfx.drawParchmentCard(ctx, x, y, cardW, cardH, 12, {
+        accent: seen ? accent : '#8A7B68',
+        accentW: 2,
+        tint: seen ? accent : '#7A6C5C',
+        tintH: 5,
+        notches: false,
+        shadowY: 3
+      });
+
+      const spriteBaseY = y + Math.min(78, cardH * 0.48);
+      if (seen) {
+        if (isAlly) {
+          gfx.box(ctx, x + 7, y + 9, 50, 14, 7, rar.col, 1.3, st.INK);
+          gfx.txt(ctx, rar.name, x + 32, y + 16.4, 7.8, '#FFFDF5', 'center', false, 900);
+          drawSynergyBadge(ctx, item.synergy, x + cardW - 57, y + 9, 50, 14);
+        } else {
+          const tag = item.boss ? 'BOS' : ('+' + item.gold + 'g');
+          gfx.box(ctx, x + 7, y + 9, 52, 14, 7, item.boss ? '#DC443A' : '#6B4426', 1.3, st.INK);
+          gfx.txt(ctx, tag, x + 33, y + 16.4, 8, '#FFE078', 'center', false, 900);
+        }
+
+        const img = st.RT.IMG && st.RT.IMG[item.img];
+        gfx.drawSprite(ctx, img, x + cardW / 2, spriteBaseY, Math.min(54, cardH * 0.31), !isAlly, 1, {
+          key: item.img
+        });
+
+        gfx.txt(ctx, item.name, x + cardW / 2, spriteBaseY + 11, 11.4, st.INK, 'center', false, 900);
+        gfx.txt(ctx, item.role || '', x + cardW / 2, spriteBaseY + 25, 9.2, accent, 'center', false, 800);
+
+        drawWrappedText(
+          ctx,
+          isAlly ? item.flavor : item.lore,
+          x + 9,
+          spriteBaseY + 39,
+          cardW - 18,
+          11,
+          rows <= 2 ? 4 : 3,
+          8.6,
+          '#543A22',
+          'left',
+          700
+        );
+      } else {
+        // Unseen dark silhouette card
+        gfx.circ(ctx, x + cardW / 2, spriteBaseY - 22, 26, 'rgba(36,24,16,0.22)', 2, '#5C4A38');
+        gfx.drawIcon(ctx, 'lock', x + cardW / 2, spriteBaseY - 22, 24, '#4A3828');
+        gfx.outlined(ctx, '???', x + cardW / 2, spriteBaseY + 14, 15, '#E9D3A3', 3.2, st.INK);
+        gfx.txt(ctx, 'Belum Ditemukan', x + cardW / 2, spriteBaseY + 32, 9.5, '#786048', 'center', false, 800);
+        gfx.txt(ctx, isAlly ? 'Summon di medan' : 'Hadapi di babak baru', x + cardW / 2, spriteBaseY + 46, 8.6, '#8F775C', 'center', false, 700);
+      }
+    }
+
+    drawBottomNav(ctx);
+  }
+
+  // ===================== 4. Shop & TikTok Perks Screen =====================
+  function purchaseGemItem(item, cx, cy) {
+    const st = ST();
+    const data = D();
+    const fx = FX();
+    const S = st.S;
+
+    if (S.gems < item.cost) {
+      playSfx('click');
+      if (fx) fx.toast('Permata tidak cukup!', '#FF8A80');
+      return;
+    }
+
+    unlockAudio();
+    S.gems -= item.cost;
+    let msg = item.name + ' dibeli!';
+
+    if (item.type === 'gold') {
+      S.gold += item.gold || 0;
+      msg = '+' + st.fmt(item.gold) + ' Emas!';
+      if (fx) fx.spawnCoinArc(cx, cy, 48, getSafeTop() + 25, false, 12);
+    } else if (item.type === 'upgrade') {
+      const k = item.upKey || 'mana';
+      S.upgrades[k] = (S.upgrades[k] || 0) + 1;
+      msg = 'Mata Air Mana Lv.' + S.upgrades[k] + '!';
+    } else if (item.type === 'chest') {
+      const gMin = item.goldMin || 100;
+      const gMax = item.goldMax || 180;
+      const gainGold = Math.round(gMin + Math.random() * (gMax - gMin));
+      const pool = data.ALLIES || [];
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      if (picked) {
+        S.units[picked.id] = (S.units[picked.id] || 1) + (item.unitLevels || 1);
+        S.stats.seenUnits[picked.id] = 1;
+        msg = picked.name + ' +1 Lv & +' + gainGold + 'g!';
+      } else {
+        msg = '+' + gainGold + ' Emas!';
+      }
+      S.gold += gainGold;
+      if (fx) fx.spawnCoinArc(cx, cy, 48, getSafeTop() + 25, false, 10);
+    } else if (item.type === 'mythic_chest') {
+      const poolIds = item.pool || ['dragon', 'lion'];
+      const pid = poolIds[Math.floor(Math.random() * poolIds.length)];
+      const picked = (data.ALLIES || []).find((u) => u.id === pid) || data.ALLIES[0];
+      if (picked) {
+        S.units[picked.id] = (S.units[picked.id] || 1) + 1;
+        S.stats.seenUnits[picked.id] = 1;
+        msg = picked.name + ' +1 Lv & +' + item.gold + 'g!';
+      }
+      S.gold += item.gold || 350;
+      if (fx) fx.spawnCoinArc(cx, cy, 48, getSafeTop() + 25, true, 12);
+    }
+
+    st.save();
+    playSfx('gem');
+    if (PL() && PL().vibrateShort) PL().vibrateShort('medium');
+    if (fx) {
+      fx.confettiBurst(cx, cy, 24);
+      fx.burst(cx, cy, '#FFE066', 14, 120);
+      fx.banner('BERHASIL!', msg, '#F5B222', 1.8);
+      fx.toast(msg, '#FFE078');
+    }
+  }
+
+  function drawShop(ctx) {
+    const st = ST();
+    const gfx = G();
+    const data = D();
+    const plat = PL();
+    const W = st.W;
+    const { contentTop } = getTopMetrics();
+    const { activeLipY } = getNavMetrics();
+    const S = st.S;
+    const padX = 14;
+    const innerW = W - padX * 2;
+
+    drawParchmentBackdrop(ctx);
+    drawTopBar(ctx, 'TOKO & PERKS');
+
+    // Compact header ribbon
+    gfx.drawRibbon(ctx, W / 2, contentTop + 2, 224, 28, 'TOKO PERMATA', '#9654E8', '#FFFDF5');
+
+    // 2x2 Gem Shop Grid
+    const items = data.GEM_SHOP || [];
+    const gridTop = contentTop + 42;
+    const colGap = 11;
+    const rowGap = 11;
+    const cardW = (innerW - colGap) / 2;
+    const perkPanelH = 146;
+    const bottomLimit = activeLipY - 16;
+    const perkY = bottomLimit - perkPanelH;
+    const cardH = Math.min(148, Math.floor((perkY - 14 - gridTop - rowGap) / 2));
+
+    for (let i = 0; i < Math.min(4, items.length); i++) {
+      const it = items[i];
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const x = padX + col * (cardW + colGap);
+      const y = gridTop + row * (cardH + rowGap);
+      const canBuy = S.gems >= it.cost;
+      const accentMap = { gold: '#F5B222', green: '#43B85A', blue: '#3B9BE8', purple: '#9654E8' };
+      const acc = accentMap[it.color] || '#F5B222';
+
+      gfx.drawParchmentCard(ctx, x, y, cardW, cardH, 12, {
+        accent: acc,
+        accentW: 2.1,
+        tint: acc,
+        tintH: 6,
+        sheen: it.id === 'mythic_relic',
+        notches: false,
+        shadowY: 3
+      });
+
+      // Icon medallion
+      gfx.circ(ctx, x + cardW / 2, y + 32, 20, '#3E2513', 2, st.INK);
+      gfx.circ(ctx, x + cardW / 2, y + 32, 16, '#FBF3DF', 1.4, acc);
+      gfx.drawIcon(ctx, it.icon || 'gift', x + cardW / 2, y + 32, 21);
+
+      gfx.txt(ctx, it.name, x + cardW / 2, y + 62, 12, st.INK, 'center', false, 900);
+      drawWrappedText(ctx, it.desc, x + cardW / 2, y + 77, cardW - 20, 11.5, 2, 9, '#5E4124', 'center', 700);
+
+      gfx.drawTactileBtn(ctx, x + 12, y + cardH - 36, cardW - 24, 27, {
+        style: canBuy ? (it.color || 'gold') : 'gray',
+        icon: 'gem',
+        iconSize: 13,
+        label: String(it.cost),
+        size: 11.5,
+        r: 8,
+        lip: 3,
+        disabled: !canBuy,
+        id: 'shop_buy_' + it.id,
+        cb: () => purchaseGemItem(it, x + cardW / 2, y + cardH / 2)
+      });
+    }
+
+    // Bonus TikTok Panel
+    gfx.drawWoodPanel(ctx, padX, perkY, innerW, perkPanelH, 14, { rivets: true, shadowY: 4 });
+    gfx.drawParchmentCard(ctx, padX + 10, perkY + 10, innerW - 20, perkPanelH - 20, 10, {
+      notches: false,
+      shadow: false,
+      lw: 2
+    });
+
+    const px = padX + 20;
+    const pw = innerW - 40;
+    gfx.drawIcon(ctx, 'tiktok', px + 11, perkY + 29, 20);
+    gfx.outlined(ctx, 'BONUS TIKTOK', px + 28, perkY + 29.5, 13.5, '#F5B222', 3, st.INK, 'left');
+
+    // Revisit Status Badge
+    const revisitActive = !!(plat && plat._revisitGrantedScenes && Object.keys(plat._revisitGrantedScenes).length > 0);
+    const badgeW = 114;
+    gfx.box(ctx, px + pw - badgeW, perkY + 19, badgeW, 20, 10, revisitActive ? '#43B85A' : '#6B4426', 1.6, st.INK);
+    gfx.drawIcon(ctx, revisitActive ? 'check' : 'star', px + pw - badgeW + 11, perkY + 29, 11, '#FFE078');
+    gfx.txt(ctx, revisitActive ? 'Revisit Aktif!' : 'Bonus Kunjungan', px + pw - badgeW + 22, perkY + 29.5, 8.8, '#FFFDF5', 'left', false, 800);
+
+    gfx.txt(ctx, 'Ajak teman main & buka lewat profil untuk hadiah harian!', px + pw / 2, perkY + 55, 9.5, '#5E4124', 'center', false, 700);
+
+    // Share buttons row
+    const sBtnW = (pw - 10) / 2;
+    gfx.drawTactileBtn(ctx, px, perkY + 72, sBtnW, 44, {
+      style: 'cyan',
+      icon: 'share',
+      iconSize: 17,
+      label: 'Bagikan',
+      sub: 'Ke Teman',
+      size: 12,
+      subSize: 9.5,
+      r: 10,
+      lip: 4,
+      id: 'tiktok_share_friend',
+      cb: () => {
+        unlockAudio();
+        playSfx('click');
+        if (plat && typeof plat.shareAppMessage === 'function') {
+          plat.shareAppMessage({ title: 'Ayo adu pasukan di Summon Clash!' });
+        }
+        const fx = FX();
+        if (fx) fx.toast('Membagikan ke teman...', '#87E8FF');
+      }
+    });
+
+    gfx.drawTactileBtn(ctx, px + sBtnW + 10, perkY + 72, sBtnW, 44, {
+      style: 'purple',
+      icon: 'tiktok',
+      iconSize: 17,
+      label: 'Story',
+      sub: 'Bagikan Klip',
+      size: 12,
+      subSize: 9.5,
+      r: 10,
+      lip: 4,
+      id: 'tiktok_share_story',
+      cb: () => {
+        unlockAudio();
+        playSfx('click');
+        if (plat && typeof plat.shareToStory === 'function') {
+          plat.shareToStory({ title: 'Pasukanku siap di Summon Clash!' });
+        }
+        const fx = FX();
+        if (fx) fx.toast('Membuka TikTok Story...', '#E6C2FF');
+      }
+    });
+
+    drawBottomNav(ctx);
+  }
+
+  g.SummonHubScreen = {
+    drawBottomNav,
+    drawCastle,
+    drawRoster,
+    drawCodex,
+    drawShop
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

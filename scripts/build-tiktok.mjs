@@ -6,37 +6,126 @@ const OUT = path.join(ROOT, 'game');
 const ASSETS_SRC = path.join(ROOT, 'assets');
 const ASSETS_OUT = path.join(OUT, 'assets');
 
-fs.mkdirSync(ASSETS_OUT, { recursive: true });
+const MAIN_LIMIT = 4 * 1024 * 1024; // 4 MB non-Unity main package limit
+const TOTAL_LIMIT = 30 * 1024 * 1024; // 30 MB total package limit
 
-// 1) Bundle src/platform.js + src/data.js + src/engine.js into TikTok native entry game/game.js
-const parts = ['src/platform.js', 'src/data.js', 'src/engine.js'].map((f) =>
-  fs.readFileSync(path.join(ROOT, f), 'utf8')
-);
-const gameJs = parts.join('\n\n') + '\n\n// TikTok Mini Games Native Runtime Startup\nglobalThis.SummonEngine.startGame();\n';
-fs.writeFileSync(path.join(OUT, 'game.js'), gameJs, 'utf8');
+const SOURCE_FILES = [
+  'src/platform.js',
+  'src/data.js',
+  'src/state.js',
+  'src/audio.js',
+  'src/fx.js',
+  'src/gfx.js',
+  'src/combat.js',
+  'src/screens/menu.js',
+  'src/screens/battle.js',
+  'src/screens/hub.js',
+  'src/engine.js'
+];
 
-// 2) Write game.json (runtime orientation & config per TikTok docs)
-fs.writeFileSync(path.join(OUT, 'game.json'), JSON.stringify({
-  deviceOrientation: 'portrait',
-  showStatusBar: false
-}, null, 2) + '\n');
-
-// 3) Write project.config.json (for TikTok DevTool import)
-fs.writeFileSync(path.join(OUT, 'project.config.json'), JSON.stringify({
-  projectname: 'summon-clash',
-  appid: 'REPLACE_WITH_YOUR_TIKTOK_CLIENT_KEY',
-  setting: { es6: true, minified: false }
-}, null, 2) + '\n');
-
-// 4) Copy all optimized PNG/JPG assets into game/assets/
-let totalBytes = Buffer.byteLength(gameJs, 'utf8');
-for (const file of fs.readdirSync(ASSETS_SRC)) {
-  const srcPath = path.join(ASSETS_SRC, file);
-  const dstPath = path.join(ASSETS_OUT, file);
-  fs.copyFileSync(srcPath, dstPath);
-  totalBytes += fs.statSync(dstPath).size;
+function stripComments(code) {
+  return code
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/.*$/gm, '$1');
 }
 
-const kb = (totalBytes / 1024).toFixed(1);
+fs.mkdirSync(ASSETS_OUT, { recursive: true });
+
+// 1) Bundle modular source files in exact load order into game/game.js
+const warnings = [];
+const parts = SOURCE_FILES.map((rel) => {
+  const full = path.join(ROOT, rel);
+  if (!fs.existsSync(full)) {
+    throw new Error(`Missing required source file: ${rel}`);
+  }
+  const code = fs.readFileSync(full, 'utf8');
+
+  // Warn on potential unguarded DOM references outside platform.js
+  if (rel !== 'src/platform.js') {
+    const cleaned = stripComments(code);
+    if (/\bdocument\s*\./.test(cleaned) || /\bwindow\s*\./.test(cleaned)) {
+      warnings.push(`Possible unguarded DOM usage in ${rel} (document./window.) — verify pure Canvas runtime compatibility.`);
+    }
+  }
+
+  return `/* === ${rel} === */\n${code}`;
+});
+
+const gameJs =
+  parts.join('\n\n') +
+  '\n\n// TikTok Mini Games Native Runtime Startup\nglobalThis.SummonEngine.startGame();\n';
+const gameJsPath = path.join(OUT, 'game.js');
+fs.writeFileSync(gameJsPath, gameJs, 'utf8');
+
+// 2) Write game.json (runtime orientation & config per TikTok docs)
+const gameJsonPath = path.join(OUT, 'game.json');
+const gameJsonStr = JSON.stringify({
+  deviceOrientation: 'portrait',
+  showStatusBar: false
+}, null, 2) + '\n';
+fs.writeFileSync(gameJsonPath, gameJsonStr, 'utf8');
+
+// 3) Write project.config.json (preserve real appid if already configured)
+const projectCfgPath = path.join(OUT, 'project.config.json');
+let existingAppId = 'REPLACE_WITH_YOUR_TIKTOK_CLIENT_KEY';
+if (fs.existsSync(projectCfgPath)) {
+  try {
+    const prev = JSON.parse(fs.readFileSync(projectCfgPath, 'utf8'));
+    if (prev && typeof prev.appid === 'string' && prev.appid.trim()) {
+      existingAppId = prev.appid.trim();
+    }
+  } catch {}
+}
+const projectCfgStr = JSON.stringify({
+  projectname: 'summon-clash',
+  appid: existingAppId,
+  setting: { es6: true, minified: false }
+}, null, 2) + '\n';
+fs.writeFileSync(projectCfgPath, projectCfgStr, 'utf8');
+
+// 4) Clean stale files in game/assets/ and copy only regular files from assets/
+const srcFiles = new Set();
+let assetBytes = 0;
+for (const entry of fs.readdirSync(ASSETS_SRC)) {
+  const srcPath = path.join(ASSETS_SRC, entry);
+  const st = fs.statSync(srcPath);
+  if (!st.isFile()) continue;
+  srcFiles.add(entry);
+  const dstPath = path.join(ASSETS_OUT, entry);
+  fs.copyFileSync(srcPath, dstPath);
+  assetBytes += fs.statSync(dstPath).size;
+}
+let removedStale = 0;
+for (const existing of fs.readdirSync(ASSETS_OUT)) {
+  if (!srcFiles.has(existing)) {
+    fs.rmSync(path.join(ASSETS_OUT, existing), { recursive: true, force: true });
+    removedStale++;
+  }
+}
+
+// 5) Account for complete package size (game.js + game.json + project.config.json + assets/)
+const codeBytes = Buffer.byteLength(gameJs, 'utf8');
+const cfgBytes = Buffer.byteLength(gameJsonStr, 'utf8') + Buffer.byteLength(projectCfgStr, 'utf8');
+const totalBytes = codeBytes + cfgBytes + assetBytes;
+
+// 6) Release checklist warnings
+if (existingAppId.includes('REPLACE_WITH')) {
+  warnings.push(`Placeholder appid detected in game/project.config.json ("${existingAppId}"). Replace with real TikTok Client Key before DevTool upload.`);
+}
+if (gameJs.includes('REPLACE_WITH_REWARDED_AD_UNIT_ID')) {
+  warnings.push('Placeholder REWARDED_AD_UNIT_ID detected in src/platform.js. Replace before release.');
+}
+if (gameJs.includes('REPLACE_WITH_INTERSTITIAL_AD_UNIT_ID')) {
+  warnings.push('Placeholder INTERSTITIAL_AD_UNIT_ID detected in src/platform.js. Replace if enabling interstitial ads.');
+}
+
+const kb = (n) => (n / 1024).toFixed(1);
 console.log(`Built TikTok Mini Game package at ${OUT}`);
-console.log(`Total package size: ${kb} KB (TikTok main package limit: 4096 KB -> ${totalBytes <= 4 * 1024 * 1024 ? 'PASS' : 'OVER'})`);
+console.log(`Bundled ${SOURCE_FILES.length} modules -> game.js (${kb(codeBytes)} KB), config (${cfgBytes} B), assets (${srcFiles.size} files, ${kb(assetBytes)} KB)`);
+if (removedStale > 0) console.log(`Cleaned ${removedStale} stale item(s) from game/assets/`);
+console.log(`Total package size: ${kb(totalBytes)} KB (main limit: 4096 KB -> ${totalBytes <= MAIN_LIMIT ? 'PASS' : 'OVER'}; total limit: 30720 KB -> ${totalBytes <= TOTAL_LIMIT ? 'PASS' : 'OVER'})`);
+
+if (warnings.length > 0) {
+  console.warn('\nWarnings:');
+  for (const w of warnings) console.warn(`  [WARN] ${w}`);
+}

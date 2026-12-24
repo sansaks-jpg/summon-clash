@@ -5,6 +5,8 @@
    - https://developers.tiktok.com/docs/en/mini-games-integrate-your-web-game
    - https://developers.tiktok.com/docs/en/mini-games-revisit-rewards
    - https://developers.tiktok.com/docs/en/mini-games-optimize-startup
+   - https://developers.tiktok.com/docs/en/mini-games-sdk-system
+   - https://developers.tiktok.com/docs/en/mini-games-sdk-sharing
    ========================================================================= */
 (function (root) {
   'use strict';
@@ -13,46 +15,148 @@
   const TT = (g.TTMinis && g.TTMinis.game) || g.tt || null;
   const IS_TIKTOK = !!(TT && typeof TT.createCanvas === 'function');
 
-  // Ganti dengan Rewarded Ad Placement ID asli dari TikTok Developer Portal
-  const REWARDED_AD_UNIT_ID = 'REPLACE_WITH_REWARDED_AD_UNIT_ID';
+  // Ganti dengan Ad Placement ID asli dari TikTok Developer Portal sebelum rilis
+  const DEFAULT_REWARDED_AD_UNIT_ID = 'REPLACE_WITH_REWARDED_AD_UNIT_ID';
+  const DEFAULT_INTERSTITIAL_AD_UNIT_ID = 'REPLACE_WITH_INTERSTITIAL_AD_UNIT_ID';
+
+  function hasApi(name) {
+    if (!TT || typeof TT[name] !== 'function') return false;
+    if (typeof TT.canIUse === 'function') {
+      try {
+        return !!TT.canIUse(name);
+      } catch (e) {
+        return true;
+      }
+    }
+    return true;
+  }
+
+  function readSystemMetrics(logicalW, logicalH) {
+    let winInfo = null;
+    let sysInfo = null;
+    try {
+      if (TT && typeof TT.getWindowInfo === 'function') winInfo = TT.getWindowInfo();
+    } catch (e) {}
+    try {
+      if (TT && typeof TT.getSystemInfoSync === 'function') sysInfo = TT.getSystemInfoSync();
+    } catch (e) {}
+    const merged = Object.assign(
+      { windowWidth: logicalW, windowHeight: logicalH, pixelRatio: 2, statusBarHeight: 0 },
+      sysInfo || {},
+      winInfo || {}
+    );
+    const winW = merged.windowWidth || merged.screenWidth || logicalW;
+    const winH = merged.windowHeight || merged.screenHeight || logicalH;
+    const dpr = Math.min(merged.pixelRatio || merged.devicePixelRatio || 2, 2.5);
+    const statusBarHeight = Math.max(0, merged.statusBarHeight || 0);
+    const safeArea = merged.safeArea && typeof merged.safeArea === 'object'
+      ? {
+          top: Number(merged.safeArea.top) || 0,
+          bottom: Number(merged.safeArea.bottom) || winH,
+          left: Number(merged.safeArea.left) || 0,
+          right: Number(merged.safeArea.right) || winW,
+          width: Number(merged.safeArea.width) || winW,
+          height: Number(merged.safeArea.height) || winH
+        }
+      : { top: statusBarHeight, bottom: winH, left: 0, right: winW, width: winW, height: winH };
+    return { winW, winH, dpr, statusBarHeight, safeArea, sysInfo: merged };
+  }
 
   const Platform = {
     isTikTok: IS_TIKTOK,
     sdk: TT,
     _ttiReported: false,
     _revisitGrantedScenes: {},
+    _rewardedAdUnitId: DEFAULT_REWARDED_AD_UNIT_ID,
+    _interstitialAdUnitId: DEFAULT_INTERSTITIAL_AD_UNIT_ID,
+    _onHideCb: null,
+    _onShowCb: null,
+    _ac: null,
+    _muted: false,
+
+    canIUse(apiName) {
+      return hasApi(apiName);
+    },
+
+    setAdUnitIds(ids) {
+      if (!ids || typeof ids !== 'object') return;
+      if (ids.rewarded) this._rewardedAdUnitId = String(ids.rewarded);
+      if (ids.interstitial) this._interstitialAdUnitId = String(ids.interstitial);
+    },
+
+    getSystemInfo() {
+      if (!IS_TIKTOK) return null;
+      return readSystemMetrics(405, 740).sysInfo;
+    },
 
     createScreenCanvas(logicalW, logicalH) {
       if (IS_TIKTOK) {
         const canvas = TT.createCanvas();
-        const info = typeof TT.getSystemInfoSync === 'function'
-          ? TT.getSystemInfoSync()
-          : { windowWidth: logicalW, windowHeight: logicalH, pixelRatio: 2 };
-        const dpr = Math.min(info.pixelRatio || 2, 2.5);
-        canvas.width = Math.round(info.windowWidth * dpr);
-        canvas.height = Math.round(info.windowHeight * dpr);
-        const scale = Math.min(info.windowWidth / logicalW, info.windowHeight / logicalH);
-        const ox = (info.windowWidth - logicalW * scale) / 2;
-        const oy = (info.windowHeight - logicalH * scale) / 2;
+        const m = readSystemMetrics(logicalW, logicalH);
+        canvas.width = Math.round(m.winW * m.dpr);
+        canvas.height = Math.round(m.winH * m.dpr);
+        const scale = Math.min(m.winW / logicalW, m.winH / logicalH);
+        const ox = (m.winW - logicalW * scale) / 2;
+        const oy = (m.winH - logicalH * scale) / 2;
+        const safeTopPx = Math.max(m.safeArea.top, m.statusBarHeight);
+        const safeBottomPx = Math.max(0, m.winH - m.safeArea.bottom);
+        const safeLeftPx = Math.max(0, m.safeArea.left);
+        const safeRightPx = Math.max(0, m.winW - m.safeArea.right);
         return {
-          canvas, ctx: canvas.getContext('2d'),
-          winW: info.windowWidth, winH: info.windowHeight,
-          dpr, scale, ox, oy,
+          canvas,
+          ctx: canvas.getContext('2d'),
+          winW: m.winW,
+          winH: m.winH,
+          dpr: m.dpr,
+          scale,
+          ox,
+          oy,
+          statusBarHeight: m.statusBarHeight,
+          safeArea: m.safeArea,
+          safeTop: Math.max(0, (safeTopPx - oy) / scale),
+          safeBottom: Math.max(0, (safeBottomPx - oy) / scale),
+          safeLeft: Math.max(0, (safeLeftPx - ox) / scale),
+          safeRight: Math.max(0, (safeRightPx - ox) / scale),
           resize() {}
         };
       }
       const canvas = document.getElementById('c');
       const ctx = canvas.getContext('2d');
-      const state = { canvas, ctx, winW: logicalW, winH: logicalH, dpr: 1, scale: 1, ox: 0, oy: 0 };
+      const state = {
+        canvas,
+        ctx,
+        winW: logicalW,
+        winH: logicalH,
+        dpr: 1,
+        scale: 1,
+        ox: 0,
+        oy: 0,
+        statusBarHeight: 0,
+        safeArea: { top: 0, bottom: logicalH, left: 0, right: logicalW, width: logicalW, height: logicalH },
+        safeTop: 0,
+        safeBottom: 0,
+        safeLeft: 0,
+        safeRight: 0
+      };
       state.resize = function () {
         const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-        const scale = Math.min(window.innerWidth / logicalW, window.innerHeight / logicalH);
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const scale = Math.min(vw / logicalW, vh / logicalH);
         canvas.style.width = Math.floor(logicalW * scale) + 'px';
         canvas.style.height = Math.floor(logicalH * scale) + 'px';
         canvas.width = Math.round(logicalW * scale * dpr);
         canvas.height = Math.round(logicalH * scale * dpr);
-        state.dpr = dpr; state.scale = scale; state.ox = 0; state.oy = 0;
-        state.winW = logicalW * scale; state.winH = logicalH * scale;
+        state.dpr = dpr;
+        state.scale = scale;
+        state.ox = 0;
+        state.oy = 0;
+        state.winW = logicalW * scale;
+        state.winH = logicalH * scale;
+        state.safeArea.bottom = state.winH;
+        state.safeArea.right = state.winW;
+        state.safeArea.width = state.winW;
+        state.safeArea.height = state.winH;
       };
       state.resize();
       window.addEventListener('resize', state.resize);
@@ -72,21 +176,30 @@
     },
 
     bindTouch(view, logicalW, logicalH, handlers) {
+      const h = handlers || {};
       if (IS_TIKTOK) {
         const mapPt = (touch) => ({
           x: (touch.clientX - view.ox) / view.scale,
           y: (touch.clientY - view.oy) / view.scale
         });
-        if (typeof TT.onTouchStart === 'function') {
+        if (typeof TT.onTouchStart === 'function' && typeof h.onDown === 'function') {
           TT.onTouchStart((e) => {
-            if (e.touches && e.touches[0]) handlers.onDown(mapPt(e.touches[0]));
+            if (e && e.touches && e.touches[0]) h.onDown(mapPt(e.touches[0]));
           });
         }
-        if (typeof TT.onTouchEnd === 'function') {
-          TT.onTouchEnd(() => handlers.onUp());
+        if (typeof TT.onTouchMove === 'function' && typeof h.onMove === 'function') {
+          TT.onTouchMove((e) => {
+            if (e && e.touches && e.touches[0]) h.onMove(mapPt(e.touches[0]));
+          });
         }
-        if (typeof TT.onTouchCancel === 'function') {
-          TT.onTouchCancel(() => handlers.onUp());
+        if (typeof TT.onTouchEnd === 'function' && typeof h.onUp === 'function') {
+          TT.onTouchEnd((e) => {
+            const pt = e && e.changedTouches && e.changedTouches[0] ? mapPt(e.changedTouches[0]) : undefined;
+            h.onUp(pt);
+          });
+        }
+        if (typeof TT.onTouchCancel === 'function' && typeof h.onUp === 'function') {
+          TT.onTouchCancel(() => h.onUp());
         }
         return;
       }
@@ -95,9 +208,16 @@
         const r = cv.getBoundingClientRect();
         return { x: (e.clientX - r.left) / view.scale, y: (e.clientY - r.top) / view.scale };
       };
-      cv.addEventListener('pointerdown', (e) => handlers.onDown(mapPt(e)));
-      cv.addEventListener('pointerup', () => handlers.onUp());
-      cv.addEventListener('pointercancel', () => handlers.onUp());
+      if (typeof h.onDown === 'function') {
+        cv.addEventListener('pointerdown', (e) => h.onDown(mapPt(e)));
+      }
+      if (typeof h.onMove === 'function') {
+        cv.addEventListener('pointermove', (e) => h.onMove(mapPt(e)));
+      }
+      if (typeof h.onUp === 'function') {
+        cv.addEventListener('pointerup', (e) => h.onUp(mapPt(e)));
+        cv.addEventListener('pointercancel', () => h.onUp());
+      }
     },
 
     readStorage(key) {
@@ -136,45 +256,191 @@
       } catch (e) {}
     },
 
-    // Mandatory Rewarded Video Ads (creates a fresh ad instance each display,
-    // checks canIUse, grants reward ONLY when res.isEnded === true)
+    // Launch & re-entry parameters
+    getLaunchOptionsSync() {
+      try {
+        if (IS_TIKTOK && typeof TT.getLaunchOptionsSync === 'function') {
+          return TT.getLaunchOptionsSync() || {};
+        }
+        if (typeof location !== 'undefined' && location.search) {
+          const query = {};
+          const params = new URLSearchParams(location.search);
+          params.forEach((v, k) => { query[k] = v; });
+          return { query };
+        }
+      } catch (e) {}
+      return {};
+    },
+
+    getEnterOptionsSync() {
+      try {
+        if (IS_TIKTOK && typeof TT.getEnterOptionsSync === 'function') {
+          return TT.getEnterOptionsSync() || {};
+        }
+        return this.getLaunchOptionsSync();
+      } catch (e) {}
+      return {};
+    },
+
+    // Social sharing APIs
+    shareAppMessage(opts) {
+      const o = opts || {};
+      try {
+        if (IS_TIKTOK && hasApi('shareAppMessage')) {
+          TT.shareAppMessage({
+            title: o.title || 'Summon Clash',
+            query: o.query || '',
+            imageUrl: o.imageUrl,
+            success: o.success,
+            fail: o.fail,
+            complete: o.complete
+          });
+          return true;
+        }
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+          const shareData = { title: o.title || 'Summon Clash', text: o.text || o.title || 'Summon Clash' };
+          if (o.url) shareData.url = o.url;
+          navigator.share(shareData)
+            .then(() => { if (o.success) o.success(); if (o.complete) o.complete(); })
+            .catch((err) => { if (o.fail) o.fail(err); if (o.complete) o.complete(); });
+          return true;
+        }
+      } catch (e) {
+        if (o.fail) o.fail(e);
+        if (o.complete) o.complete();
+        return false;
+      }
+      if (o.fail) o.fail(new Error('share_unavailable'));
+      if (o.complete) o.complete();
+      return false;
+    },
+
+    shareToStory(opts) {
+      const o = opts || {};
+      try {
+        if (IS_TIKTOK && hasApi('shareToStory')) {
+          TT.shareToStory(o);
+          return true;
+        }
+      } catch (e) {
+        if (o.fail) o.fail(e);
+        if (o.complete) o.complete();
+        return false;
+      }
+      if (o.fail) o.fail(new Error('share_to_story_unavailable'));
+      if (o.complete) o.complete();
+      return false;
+    },
+
+    // Mandatory Rewarded Video Ads (fresh instance per display, checks canIUse,
+    // grants reward ONLY when res.isEnded === true, cross-detaches close/error)
     canUseRewardedAd() {
-      return !!(TT && typeof TT.createRewardedVideoAd === 'function' &&
-        (typeof TT.canIUse !== 'function' || TT.canIUse('createRewardedVideoAd')));
+      return hasApi('createRewardedVideoAd');
     },
 
     showRewardedAd(onReward, onCancel, onSimulate) {
+      const rewardFn = typeof onReward === 'function' ? onReward : function () {};
+      const cancelFn = typeof onCancel === 'function' ? onCancel : function () {};
       if (this.canUseRewardedAd()) {
         let ad;
         try {
-          ad = TT.createRewardedVideoAd({ adUnitId: REWARDED_AD_UNIT_ID });
+          ad = TT.createRewardedVideoAd({ adUnitId: this._rewardedAdUnitId });
         } catch (e) {
-          onCancel('Iklan belum tersedia');
+          cancelFn('Iklan belum tersedia');
           return;
         }
-        const handleClose = (res) => {
+        let settled = false;
+        const cleanup = () => {
           if (typeof ad.offClose === 'function') ad.offClose(handleClose);
-          if (res && res.isEnded === true) onReward();
-          else onCancel('Iklan ditutup sebelum selesai, hadiah tidak diberikan');
+          if (typeof ad.offError === 'function') ad.offError(handleErr);
+        };
+        const handleClose = (res) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          if (res && res.isEnded === true) rewardFn();
+          else cancelFn('Iklan ditutup sebelum selesai, hadiah tidak diberikan');
         };
         const handleErr = () => {
-          if (typeof ad.offError === 'function') ad.offError(handleErr);
-          onCancel('Iklan gagal dimuat, coba lagi nanti');
+          if (settled) return;
+          settled = true;
+          cleanup();
+          cancelFn('Iklan gagal dimuat, coba lagi nanti');
         };
         ad.onClose(handleClose);
         ad.onError(handleErr);
-        ad.show().catch(() => onCancel('Iklan belum tersedia'));
+        const showPromise = ad.show();
+        if (showPromise && typeof showPromise.catch === 'function') {
+          showPromise.catch(() => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            cancelFn('Iklan belum tersedia');
+          });
+        }
         return;
       }
-      // Browser preview fallback (simulated 3s ad)
-      onSimulate(onReward, onCancel);
+      // Browser preview fallback (simulated ad)
+      if (typeof onSimulate === 'function') onSimulate(rewardFn, cancelFn);
+      else cancelFn('Iklan belum tersedia');
+    },
+
+    // Optional Interstitial Ads (TikTok 42.9+ / base library 0.3.0+)
+    canUseInterstitialAd() {
+      return hasApi('createInterstitialAd');
+    },
+
+    createInterstitialAd(adUnitId) {
+      if (!this.canUseInterstitialAd()) return null;
+      try {
+        return TT.createInterstitialAd({ adUnitId: adUnitId || this._interstitialAdUnitId });
+      } catch (e) {
+        return null;
+      }
+    },
+
+    showInterstitialAd(onClose, onError) {
+      const ad = this.createInterstitialAd();
+      if (!ad) {
+        if (typeof onError === 'function') onError(new Error('interstitial_unavailable'));
+        return false;
+      }
+      let settled = false;
+      const cleanup = () => {
+        if (typeof ad.offClose === 'function') ad.offClose(handleClose);
+        if (typeof ad.offError === 'function') ad.offError(handleErr);
+      };
+      const handleClose = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (typeof onClose === 'function') onClose();
+      };
+      const handleErr = (err) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (typeof onError === 'function') onError(err);
+      };
+      if (typeof ad.onClose === 'function') ad.onClose(handleClose);
+      if (typeof ad.onError === 'function') ad.onError(handleErr);
+      try {
+        const p = ad.show();
+        if (p && typeof p.catch === 'function') {
+          p.catch((err) => handleErr(err));
+        }
+        return true;
+      } catch (e) {
+        handleErr(e);
+        return false;
+      }
     },
 
     // Mandatory Revisit Rewards (required from Dec 14, 2026)
     // Deduplicated per rewardScene so returning to foreground never triggers duplicate grants/toasts
+    // DO NOT regress to legacy addShortcut / startEntranceMission APIs.
     checkRevisitReward(onGrant) {
-      if (!TT || typeof TT.getRevisitMissionReward !== 'function') return;
-      if (typeof TT.canIUse === 'function' && !TT.canIUse('getRevisitMissionReward')) return;
+      if (!hasApi('getRevisitMissionReward')) return;
       try {
         TT.getRevisitMissionReward({
           success: (res) => {
@@ -190,9 +456,8 @@
             this._revisitGrantedScenes[sceneKey] = true;
             persisted[sceneKey] = now;
             this.writeStorage('summonClash_revisit', persisted);
-            onGrant(sceneKey);
-            if (typeof TT.reportMissionRewardGranted === 'function' &&
-              (typeof TT.canIUse !== 'function' || TT.canIUse('reportMissionRewardGranted'))) {
+            if (typeof onGrant === 'function') onGrant(sceneKey);
+            if (hasApi('reportMissionRewardGranted')) {
               TT.reportMissionRewardGranted();
             }
           }
@@ -201,38 +466,86 @@
     },
 
     bindLifecycle(onHide, onShow) {
+      this._onHideCb = typeof onHide === 'function' ? onHide : null;
+      this._onShowCb = typeof onShow === 'function' ? (res) => onShow(res) : null;
       if (IS_TIKTOK) {
-        if (typeof TT.onHide === 'function') TT.onHide(onHide);
-        if (typeof TT.onShow === 'function') TT.onShow(onShow);
+        if (typeof TT.onHide === 'function' && this._onHideCb) TT.onHide(this._onHideCb);
+        if (typeof TT.onShow === 'function' && this._onShowCb) TT.onShow(this._onShowCb);
       } else if (typeof document !== 'undefined') {
         document.addEventListener('visibilitychange', () => {
-          if (document.hidden) onHide();
-          else onShow();
+          if (document.hidden) {
+            if (this._onHideCb) this._onHideCb();
+          } else {
+            if (this._onShowCb) this._onShowCb(this.getEnterOptionsSync());
+          }
         });
       }
     },
 
-    vibrateShort() {
+    vibrateShort(type) {
       try {
-        if (IS_TIKTOK && typeof TT.vibrateShort === 'function') TT.vibrateShort();
-        else if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(25);
+        if (IS_TIKTOK && typeof TT.vibrateShort === 'function') {
+          const validType = type === 'heavy' || type === 'medium' || type === 'light' ? type : 'light';
+          TT.vibrateShort({ type: validType });
+        } else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(type === 'heavy' ? 35 : type === 'medium' ? 22 : 15);
+        }
       } catch (e) {}
     },
 
-    // Lightweight audio synthesizer (safe no-op if native runtime has no AudioContext)
-    _ac: null,
-    _muted: false,
-    initAudio() {
-      if (this._ac) { if (this._ac.state === 'suspended' && !this._muted) this._ac.resume(); return; }
+    vibrateLong() {
       try {
-        const Ctor = g.AudioContext || g.webkitAudioContext;
-        if (Ctor) this._ac = new Ctor();
+        if (IS_TIKTOK && typeof TT.vibrateLong === 'function') {
+          TT.vibrateLong();
+        } else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(120);
+        }
       } catch (e) {}
     },
-    setMuted(m) {
-      this._muted = m;
-      if (this._ac) { try { m ? this._ac.suspend() : this._ac.resume(); } catch (e) {} }
+
+    // WebAudio context factory supporting TikTok native runtime (TT.createWebAudioContext)
+    getAudioContext() {
+      if (this._ac) return this._ac;
+      try {
+        if (IS_TIKTOK && typeof TT.createWebAudioContext === 'function') {
+          this._ac = TT.createWebAudioContext();
+          return this._ac;
+        }
+        const Ctor = g.AudioContext || g.webkitAudioContext;
+        if (Ctor) {
+          this._ac = new Ctor();
+          return this._ac;
+        }
+      } catch (e) {}
+      return null;
     },
+
+    createInnerAudioContext(src) {
+      if (!IS_TIKTOK || typeof TT.createInnerAudioContext !== 'function') return null;
+      try {
+        const audio = TT.createInnerAudioContext();
+        if (src) audio.src = src;
+        return audio;
+      } catch (e) {
+        return null;
+      }
+    },
+
+    initAudio() {
+      const ac = this.getAudioContext();
+      if (ac && ac.state === 'suspended' && !this._muted) {
+        try { ac.resume(); } catch (e) {}
+      }
+      return ac;
+    },
+
+    setMuted(m) {
+      this._muted = !!m;
+      if (this._ac) {
+        try { this._muted ? this._ac.suspend() : this._ac.resume(); } catch (e) {}
+      }
+    },
+
     beep(freq, dur, type, vol, delay) {
       if (!this._ac || this._muted) return;
       try {
