@@ -1,22 +1,36 @@
 import bg from "../assets/bg_battle.jpg";
-import castleMe from "../assets/castle_player.png";
-import castleFoe from "../assets/castle_enemy.png";
-import cat from "../assets/sheets/ally_cat_sheet.png";
-import owl from "../assets/sheets/ally_owl_sheet.png";
-import fox from "../assets/sheets/ally_fox_sheet.png";
-import golem from "../assets/sheets/ally_golem_sheet.png";
-import dragon from "../assets/sheets/ally_dragon_sheet.png";
-import lion from "../assets/sheets/ally_lion_sheet.png";
-import goblin from "../assets/sheets/enemy_goblin_sheet.png";
-import skel from "../assets/sheets/enemy_skel_sheet.png";
-import orc from "../assets/sheets/enemy_orc_sheet.png";
-import boss from "../assets/sheets/enemy_boss_sheet.png";
+import { paintSheet, type Painted } from "./art";
 import type { Sprite } from "./data";
 
+// Semua PNG di folder ini otomatis terpakai. Karakter tanpa berkas digambar lewat art.ts.
+const files = import.meta.glob("../assets/{sheets,props,fx,castle}*/*.png", { eager: true, import: "default", query: "?url" }) as Record<string, string>;
+const rootFiles = import.meta.glob("../assets/*.png", { eager: true, import: "default", query: "?url" }) as Record<string, string>;
+
 export const BG = bg;
-export const CASTLE_ME = castleMe;
-export const CASTLE_FOE = castleFoe;
-export const SHEETS: Record<Sprite, string> = { cat, owl, fox, golem, dragon, lion, goblin, skel, orc, boss };
+export const CASTLE_ME = rootFiles["../assets/castle_player.png"];
+export const CASTLE_FOE = rootFiles["../assets/castle_enemy.png"];
+/** opsional: tampil saat HP benteng di bawah separuh */
+export const CASTLE_ME_DAMAGED: string | undefined = rootFiles["../assets/castle_player_damaged.png"];
+export const CASTLE_FOE_DAMAGED: string | undefined = rootFiles["../assets/castle_enemy_damaged.png"];
+export const PROP_ALTAR: string | undefined = files["../assets/props/crystal_altar.png"];
+export const PROP_CRATE: string | undefined = files["../assets/props/crate.png"];
+export const PROP_MINE: string | undefined = files["../assets/props/crystal_mine.png"];
+export const FX_METEOR: string | undefined = files["../assets/fx/spell_meteor.png"];
+export const FX_FREEZE: string | undefined = files["../assets/fx/spell_freeze.png"];
+export const PROJ_FIRE: string | undefined = files["../assets/fx/proj_fire.png"];
+export const PROJ_ICE: string | undefined = files["../assets/fx/proj_ice.png"];
+export const PROJ_DARK: string | undefined = files["../assets/fx/proj_dark.png"];
+export const PROJ_ARROW: string | undefined = files["../assets/fx/proj_arrow.png"];
+
+const ALLY: Sprite[] = ["cat", "owl", "fox", "golem", "dragon", "lion", "mouse", "turtle", "rabbit", "frog", "bee", "rhino", "miner"];
+const ENEMY: Sprite[] = ["goblin", "skel", "orc", "boss", "bat", "wolf", "shroom", "troll", "necro"];
+
+export const SHEETS = Object.fromEntries(
+  [...ALLY, ...ENEMY].map((s) => {
+    const prefix = ALLY.includes(s) ? "ally" : "enemy";
+    return [s, files[`../assets/sheets/${prefix}_${s}_sheet.png`] ?? paintSheet(s as Painted)];
+  }),
+) as Record<Sprite, string>;
 
 const cache = new Map<string, HTMLImageElement>();
 export function img(src: string) {
@@ -28,4 +42,4 @@ export function img(src: string) {
   }
   return i;
 }
-[bg, castleMe, castleFoe, ...Object.values(SHEETS)].forEach(img);
+[bg, CASTLE_ME, CASTLE_FOE, ...Object.values(SHEETS)].forEach(img);

@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { SHEETS } from "../game/assets";
+import { FX_FREEZE, FX_METEOR, SHEETS } from "../game/assets";
 import { CARDS, type CardId, type Sprite } from "../game/data";
 
 const ICONS = {
   coin: <><circle cx="12" cy="12" r="9.5" fill="#f7ba2f" /><circle cx="12" cy="12" r="5" fill="#ffdc72" /></>,
-  drop: <path d="M12 2.5C8 8 5.5 11.5 5.5 15a6.5 6.5 0 0013 0C18.500 11.5 16 8 12 2.5z" fill="#d455e4" />,
+  gem: <><path d="M7 3h10l5 6-10 13L2 9z" fill="#2fd0dc" /><path d="M2 9h20M8 9l4 12 4-12-2-6M10 3L8 9" fill="none" strokeWidth="1" /></>,
   crown: <path d="M3 19l-1-12 6 5 4-8 4 8 6-5-1 12z" fill="#f7ba2f" />,
   cup: <path d="M7 3h10v2h4c0 5-2 7-4.500 7.500-.8 1.500-2 2.300-3 2.600V18h3v3H7.500v-3h3v-2.900c-1-.3-2.200-1.100-3-2.600C5 12 3 10 3 5h4z" fill="#f7ba2f" />,
   lock: <><path d="M7 11V8a5 5 0 0110 0v3h-2.500V8a2.500 2.500 0 00-5 0v3z" fill="#d8cfbd" /><rect x="4.5" y="10" width="15" height="11" rx="2.5" fill="#f7ba2f" /></>,
@@ -25,6 +25,9 @@ export function Icon({ name, size = 20, className = "" }: { name: keyof typeof I
 
 export function Portrait({ icon, size }: { icon: Sprite | "meteor" | "freeze"; size: number }) {
   if (icon === "meteor") {
+    if (FX_METEOR) {
+      return <img src={FX_METEOR} alt="" width={size} height={size} className="object-contain" draggable={false} />;
+    }
     return (
       <svg viewBox="0 0 64 64" width={size} height={size} stroke="#2a1a10" strokeWidth="3" strokeLinejoin="round" aria-hidden>
         <path d="M58 4C44 8 34 12 24 24l6 1-12 8c-8 6-10 16-4 22s18 6 23-3l6-11 1 6C54 34 56 20 58 4z" fill="#ff8126" />
@@ -35,6 +38,9 @@ export function Portrait({ icon, size }: { icon: Sprite | "meteor" | "freeze"; s
     );
   }
   if (icon === "freeze") {
+    if (FX_FREEZE) {
+      return <img src={FX_FREEZE} alt="" width={size} height={size} className="object-contain" draggable={false} />;
+    }
     return (
       <svg viewBox="0 0 64 64" width={size} height={size} strokeLinecap="round" fill="none" aria-hidden>
         {[["#2a1a10", 10], ["#8fe3ff", 4.5]].map(([c, w]) => (
@@ -80,7 +86,7 @@ export function CardFace({ id, w = 80, level, dim, locked }: { id: CardId; w?: n
       {w >= 60 && <div className="absolute inset-x-0 bottom-0 border-t-2 border-ink bg-parch-light text-center font-display leading-none" style={{ fontSize: Math.max(10, w * 0.14), padding: "4px 0 3px" }}>
         {c.name}
       </div>}
-      <div className="absolute left-0 top-0 flex items-center justify-center rounded-br-xl border-b-2 border-r-2 border-ink bg-elixir font-display text-white" style={{ width: w * 0.32, height: w * 0.32, fontSize: w * 0.2 }}>
+      <div className="absolute left-0 top-0 flex items-center justify-center rounded-br-xl border-b-2 border-r-2 border-ink bg-crystal font-display text-white" style={{ width: w * 0.32, height: w * 0.32, fontSize: w * 0.2 }}>
         {c.cost}
       </div>
       {level !== undefined && !locked && (

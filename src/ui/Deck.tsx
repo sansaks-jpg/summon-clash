@@ -13,7 +13,7 @@ export default function Deck({ save, onChange, onBack }: { save: Save; onChange:
   const unlocked = isUnlocked(save, sel);
   const inDeck = save.deck.includes(sel);
   const maxed = lvl >= MAX_CARD_LEVEL;
-  const avg = save.deck.reduce((n, id) => n + CARDS[id].cost, 0) / DECK_SIZE;
+  const avg = save.deck.reduce((n, id) => n + CARDS[id].cost, 0) / save.deck.length;
   const bench = PLAYER_CARDS.filter((id) => !save.deck.includes(id));
 
   const pick = (id: CardId) => {
@@ -55,7 +55,7 @@ export default function Deck({ save, onChange, onBack }: { save: Save; onChange:
       <div className="mt-3 flex items-baseline justify-between px-1 text-parch-light">
         <h2 className="font-display text-2xl">{swapping ? "Ketuk kartu yang diganti" : "Pasukan Tempur"}</h2>
         <span className="flex items-center gap-1 text-sm">
-          rata-rata <Icon name="drop" size={16} /> {avg.toFixed(1)}
+          rata-rata <Icon name="gem" size={16} /> {avg.toFixed(1)}
         </span>
       </div>
       <div className="mt-2 grid grid-cols-6 gap-1.5">
@@ -64,10 +64,15 @@ export default function Deck({ save, onChange, onBack }: { save: Save; onChange:
             <CardFace id={id} w={65} level={save.levels[id] ?? 1} />
           </button>
         ))}
+        {Array.from({ length: DECK_SIZE - save.deck.length }, (_, i) => (
+          <div key={i} className="flex h-[81px] items-center justify-center rounded-xl border-[3px] border-dashed border-parch-light/50 font-display text-2xl text-parch-light/60">
+            ?
+          </div>
+        ))}
       </div>
 
       <h3 className="mt-3 px-1 font-display text-lg text-parch-light">Cadangan</h3>
-      <div className="mt-1 flex min-h-[87px] gap-1.5">
+      <div className="mt-1 grid min-h-[87px] shrink-0 grid-cols-6 gap-1.5">
         {bench.map((id) => (
           <button key={id} onClick={() => pick(id)} className={`h-fit rounded-xl ${sel === id ? "ring-4 ring-gold" : ""}`}>
             <CardFace id={id} w={65} level={save.levels[id] ?? 1} locked={!isUnlocked(save, id)} />
@@ -90,7 +95,8 @@ export default function Deck({ save, onChange, onBack }: { save: Save; onChange:
         </div>
         <div className="mt-3 grid grid-cols-2 gap-1.5 text-sm">
           {c.unit && stat("Nyawa", c.unit.hp)}
-          {c.unit && stat("Serangan", c.unit.dmg)}
+          {c.unit && (c.unit.explode ? stat("Ledakan", c.unit.explode.dmg) : stat("Serangan", c.unit.dmg))}
+          {c.unit?.heal && stat("Pulih", c.unit.heal.amount)}
           {c.spell && stat("Ledakan", c.spell.dmg)}
         </div>
 

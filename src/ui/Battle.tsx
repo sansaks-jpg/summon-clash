@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { CARDS, DECK_SIZE, getOpponent, type CardId } from "../game/data";
-import { createMatch, crownsFor, finish, playCard, step, type Lane, type Match } from "../game/engine";
+import {
+  LANE_Y, MINER_BONUS, MINER_COST, STANCE_CD, collectCrate, createMatch, crownsFor, finish, hireMiner,
+  incomeMul, playCard, setStance, step, useUlti, type Lane, type Match, type Stance,
+} from "../game/engine";
 import { consumeEvents, createFx, draw, updateFx, type Aim } from "../game/render";
 import { music, sfx } from "../game/audio";
 import type { Save } from "../game/save";
@@ -98,7 +101,7 @@ export default function Battle({ save, scale, onToggle, onTutorialDone, onEnd, o
             match.events.push({ type: "warn", lane: 1, card: "goblins" });
           }
           if (L.timer > 4.6) {
-            match.me.elixir = Math.max(match.me.elixir, 4);
+            match.me.crystal = Math.max(match.me.crystal, 4);
             goTut(3);
           }
         } else if (L.tut === 4) {
@@ -114,6 +117,12 @@ export default function Battle({ save, scale, onToggle, onTutorialDone, onEnd, o
         else if (e.type === "castle" && e.side === -1) sfx("slash", 0.5);
         else if (e.type === "blast") sfx(e.kind === "meteor" ? "fire" : "ice", 0.9);
         else if (e.type === "warn") sfx("card", 0.5);
+        else if (e.type === "boom") sfx("fire", 0.7);
+        else if (e.type === "miner" && e.side === 1) sfx("coin", 0.6);
+        else if (e.type === "altar") sfx(e.side === 1 ? "evolve" : "card", 0.5);
+        else if (e.type === "crate") sfx("coin", 0.35);
+        else if (e.type === "pickup") sfx("evolve", 0.6);
+        else if (e.type === "ulti") sfx("horn", 0.7);
         else if (e.type === "death" && e.side === -1) sfx("coin", 0.3);
         else if (e.type === "banner") {
           setBanner({ text: e.text, sub: e.sub, k: now });
@@ -197,7 +206,7 @@ export default function Battle({ save, scale, onToggle, onTutorialDone, onEnd, o
       if (L.sel === null || L.paused || L.tut === 0 || L.tut === 5) return false;
       if (L.tut === 1 && lane !== 0) return false;
       if (L.tut === 3 && (lane !== 1 || match.me.hand[L.sel] !== "trio")) return false;
-      if (!playCard(match, 1, L.sel, lane, x)) return false; // eliksir kurang: kartu tetap terpilih
+      if (!playCard(match, 1, L.sel, lane, x)) return false; // kristal kurang: kartu tetap terpilih
       sfx("card");
       live.current.sel = null;
       setSel(null);
@@ -223,6 +232,12 @@ export default function Battle({ save, scale, onToggle, onTutorialDone, onEnd, o
 
   const fieldDown = (e: ReactPointerEvent) => {
     const p = toField(e.clientX, e.clientY);
+    // peti didahulukan daripada mengirim pasukan
+    const crate = match.crates.find((c) => Math.hypot(c.x - p.x, LANE_Y[c.lane] - 18 - p.y) < 36);
+    if (crate && !live.current.paused) {
+      collectCrate(match, crate.id);
+      return;
+    }
     if (p.inside) deploy(p.lane, p.x);
   };
 
@@ -246,11 +261,18 @@ export default function Battle({ save, scale, onToggle, onTutorialDone, onEnd, o
     window.addEventListener("pointercancel", up);
   };
 
-  const toggleHold = () => {
-    if (live.current.tut !== 6 || match.winner !== null) return;
-    match.hold = !match.hold;
-    sfx("horn", 0.4);
-    setFrame((f) => f + 1);
+  const canAct = () => live.current.tut === 6 && !live.current.paused && match.winner === null;
+  const command = (stance: Stance) => {
+    if (canAct() && setStance(match, stance)) {
+      sfx("click");
+      setFrame((f) => f + 1);
+    }
+  };
+  const recruit = () => {
+    if (canAct() && hireMiner(match, 1)) setFrame((f) => f + 1);
+  };
+  const roar = () => {
+    if (canAct() && useUlti(match)) setFrame((f) => f + 1);
   };
 
   useEffect(() => {
@@ -260,9 +282,13 @@ export default function Battle({ save, scale, onToggle, onTutorialDone, onEnd, o
       if (n >= 1 && n <= 4) choose(n - 1);
       else if (e.key === "ArrowUp" || e.key.toLowerCase() === "w") deploy(0, 250);
       else if (e.key === "ArrowDown" || e.key.toLowerCase() === "s") deploy(1, 250);
+      else if (e.key.toLowerCase() === "z") command("back");
+      else if (e.key.toLowerCase() === "x") command("hold");
+      else if (e.key.toLowerCase() === "c") command("charge");
+      else if (e.key.toLowerCase() === "f") recruit();
       else if (e.key === " ") {
         e.preventDefault();
-        toggleHold();
+        roar();
       } else if (e.key === "Escape") setPaused((p) => !p);
     };
     window.addEventListener("keydown", key);
@@ -274,6 +300,9 @@ export default function Battle({ save, scale, onToggle, onTutorialDone, onEnd, o
   const time = Math.max(0, Math.ceil(match.timeLeft));
   const selCard = sel !== null ? CARDS[me.hand[sel]] : null;
   const next = me.queue[0];
+  const minerCost = MINER_COST[me.miners] as number | undefined;
+  const income = incomeMul(match, 1);
+  const rageReady = match.rage >= 100;
 
   const hint =
     tut === 0 ? "Ketuk kartu Ksatria di bawah." :
@@ -300,7 +329,7 @@ export default function Battle({ save, scale, onToggle, onTutorialDone, onEnd, o
         <Icon name="pause" size={18} />
       </button>
       <div className="pointer-events-none absolute right-3 top-[72px] flex flex-col items-end gap-1 font-display text-sm">
-        {match.double && <span className="rounded-lg border-2 border-ink bg-elixir px-2 text-white">Eliksir 2x</span>}
+        {match.double && <span className="rounded-lg border-2 border-ink bg-crystal px-2 text-white">Kristal 2x</span>}
         {opp.modifier.id !== "none" && <span className="rounded-lg border-2 border-ink bg-gold px-2">{opp.modifier.name}</span>}
       </div>
 
@@ -324,46 +353,85 @@ export default function Battle({ save, scale, onToggle, onTutorialDone, onEnd, o
 
       {/* petunjuk kartu terpilih */}
       {selCard && match.winner === null && (
-        <div className="panel pointer-events-none absolute inset-x-8 top-[510px] !rounded-xl px-3 py-1.5 text-center text-[13px] leading-snug">
+        <div className="panel pointer-events-none absolute inset-x-8 top-[122px] !rounded-xl px-3 py-1.5 text-center text-[13px] leading-snug">
           <b className="font-display text-base font-normal">{selCard.name}</b> · {selCard.role}
           <br />
-          {me.elixir < selCard.cost ? (
-            <span className="text-blood">Eliksir belum cukup</span>
+          {me.crystal < selCard.cost ? (
+            <span className="text-blood">Kristal belum cukup</span>
           ) : (
             <span>Ketuk jalur. Kuat lawan: {selCard.good}</span>
           )}
         </div>
       )}
 
+      {/* ekonomi & jurus */}
+      <button
+        onClick={recruit}
+        disabled={tut !== 6 || minerCost === undefined || me.crystal < minerCost}
+        className="btn btn-parch absolute bottom-[244px] left-2 flex h-12 w-[134px] items-center gap-1.5 !rounded-xl px-2 text-left leading-none"
+        aria-label="Rekrut penambang"
+      >
+        <Portrait icon="miner" size={38} />
+        <span className="text-[13px]">
+          Penambang {me.miners}/{MINER_COST.length}
+          <span className="mt-0.5 flex items-center gap-0.5 text-[12px]">
+            {minerCost === undefined ? "Penuh" : <><Icon name="gem" size={13} />{minerCost} · +{MINER_BONUS * 100}%</>}
+          </span>
+        </span>
+      </button>
+      <button
+        onClick={roar}
+        disabled={tut !== 6 || !rageReady}
+        className={`btn absolute bottom-[244px] right-2 h-12 w-[134px] overflow-hidden !rounded-xl leading-none ${rageReady ? "nudge" : "btn-parch"}`}
+        aria-label={`Auman Raja, amarah ${Math.floor(match.rage)} persen`}
+      >
+        {!rageReady && <span className="absolute inset-y-0 left-0 bg-gold/80" style={{ width: `${match.rage}%` }} />}
+        <span className="relative flex items-center justify-center gap-1 text-[15px]">
+          <Icon name="crown" size={20} />
+          <span>
+            Auman Raja
+            <span className="block text-[11px]">{rageReady ? "KETUK SEKARANG!" : `amarah ${Math.floor(match.rage)}%`}</span>
+          </span>
+        </span>
+      </button>
+
       {/* dok komando */}
-      <div className="wood absolute inset-x-0 bottom-0 h-[230px] border-t-4 border-ink px-2.5 pt-2">
+      <div className="wood absolute inset-x-0 bottom-0 h-[234px] border-t-4 border-ink px-2.5 pt-2">
         <div className="flex items-center gap-2">
-          <button
-            onClick={toggleHold}
-            disabled={tut !== 6}
-            className={`btn flex h-11 flex-1 items-center justify-center gap-2 text-lg ${match.hold ? "btn-blue" : "btn-red"}`}
-          >
-            <Icon name={match.hold ? "shield" : "sword"} />
-            {match.hold ? "Menahan: ketuk untuk SERBU" : "Menyerbu: ketuk untuk TAHAN"}
-          </button>
-          <div className="flex items-center gap-1 text-[11px] leading-tight text-parch-light">
-            <span className="text-right">
-              Kartu
-              <br />
-              berikut
-            </span>
-            {next && (
-              <div className={`flex h-11 w-11 items-center justify-center overflow-hidden rounded-lg border-[3px] border-ink ${CARDS[next].spell ? "bg-[#e7a36a]" : "bg-[#9ccbe9]"}`}>
-                <Portrait icon={CARDS[next].icon} size={40} />
-              </div>
-            )}
+          <div className="flex flex-1 gap-1.5">
+            {([["back", "Mundur", "shield", "btn-green"], ["hold", "Tahan", "shield", "btn-blue"], ["charge", "Serbu", "sword", "btn-red"]] as const).map(([id, label, icon, color]) => {
+              const active = match.stance === id;
+              return (
+                <button
+                  key={id}
+                  onClick={() => command(id)}
+                  disabled={tut !== 6}
+                  aria-pressed={active}
+                  className={`btn relative flex h-11 flex-1 items-center justify-center gap-1 overflow-hidden text-[17px] ${active ? `${color} ring-4 ring-gold` : "btn-parch"}`}
+                >
+                  <Icon name={icon} size={17} />
+                  {label}
+                  {!active && match.stanceCd > 0 && (
+                    <span className="absolute inset-y-0 left-0 bg-ink/45" style={{ width: `${(match.stanceCd / STANCE_CD) * 100}%` }} />
+                  )}
+                </button>
+              );
+            })}
           </div>
+          {next && (
+            <div className="flex flex-col items-center text-[10px] leading-none text-parch-light">
+              <div className={`flex h-9 w-10 items-center justify-center overflow-hidden rounded-lg border-[3px] border-ink ${CARDS[next].spell ? "bg-[#e7a36a]" : "bg-[#9ccbe9]"}`}>
+                <Portrait icon={CARDS[next].icon} size={36} />
+              </div>
+              berikut
+            </div>
+          )}
         </div>
 
-        <div className="mt-2.5 flex justify-between px-1">
+        <div className="mt-2.5 flex justify-center gap-3 px-1">
           {me.hand.map((id, i) => {
             const card = CARDS[id];
-            const ready = me.elixir >= card.cost;
+            const ready = me.crystal >= card.cost;
             const guide = (tut === 0 && id === "cat") || (tut === 3 && id === "trio" && sel !== i);
             return (
               <button
@@ -371,12 +439,12 @@ export default function Battle({ save, scale, onToggle, onTutorialDone, onEnd, o
                 onPointerDown={cardDown(i)}
                 onClick={(e) => e.detail === 0 && choose(i)}
                 className={`pop relative touch-none rounded-xl transition-transform ${sel === i ? "-translate-y-3 ring-4 ring-gold" : ""} ${guide ? "nudge" : ""}`}
-                aria-label={`${card.name}, ${card.cost} eliksir`}
+                aria-label={`${card.name}, ${card.cost} kristal`}
               >
                 <CardFace id={id} w={94} level={save.levels[id] ?? 1} dim={!ready} />
                 {!ready && (
                   <div className="absolute inset-x-1 bottom-6 h-1.5 overflow-hidden rounded bg-ink/70">
-                    <div className="h-full bg-elixir" style={{ width: `${(me.elixir / card.cost) * 100}%` }} />
+                    <div className="h-full bg-crystal" style={{ width: `${(me.crystal / card.cost) * 100}%` }} />
                   </div>
                 )}
               </button>
@@ -386,27 +454,30 @@ export default function Battle({ save, scale, onToggle, onTutorialDone, onEnd, o
 
         <div className="mt-2 flex items-center gap-1.5">
           <div className="relative flex h-9 w-9 items-center justify-center">
-            <Icon name="drop" size={38} className="absolute" />
-            <span className="outline-text relative mt-1.5 font-display text-lg">{Math.floor(me.elixir)}</span>
+            <Icon name="gem" size={38} className="absolute" />
+            <span className="outline-text relative font-display text-lg">{Math.floor(me.crystal)}</span>
           </div>
           <div className="flex h-5 flex-1 gap-0.5 rounded-lg border-[3px] border-ink bg-ink p-px">
             {Array.from({ length: 10 }, (_, i) => (
-              <div key={i} className="h-full flex-1 overflow-hidden rounded-[3px] bg-[#4a2a55]">
-                <div className="h-full bg-elixir" style={{ width: `${Math.max(0, Math.min(1, me.elixir - i)) * 100}%` }} />
+              <div key={i} className="h-full flex-1 overflow-hidden rounded-[3px] bg-[#123f46]">
+                <div className="h-full bg-[#2fd0dc]" style={{ width: `${Math.max(0, Math.min(1, me.crystal - i)) * 100}%` }} />
               </div>
             ))}
           </div>
+          <span className="w-10 text-right font-display text-sm text-parch-light">x{income.toFixed(1)}</span>
         </div>
       </div>
 
       {tut === 5 && (
         <Modal>
           <h2 className="font-display text-3xl">Kamu sudah bisa!</h2>
-          <ul className="mt-3 space-y-2 text-left text-[15px] leading-snug">
-            <li><b>Menang:</b> hancurkan benteng lawan, atau sisakan HP benteng lebih banyak saat waktu habis.</li>
-            <li><b>Eliksir</b> terisi sendiri. Jangan dihamburkan, lawan juga menghitung.</li>
-            <li><b>Tombol Tahan</b> mengumpulkan pasukan dulu, lalu serbu bersamaan.</li>
-            <li><b>Golem</b> berjalan lurus ke benteng. Taruh Pemanah di belakangnya.</li>
+          <ul className="mt-3 space-y-1.5 text-left text-[14px] leading-snug">
+            <li><b>Menang:</b> hancurkan benteng lawan, atau sisakan HP lebih banyak saat waktu habis.</li>
+            <li><b>Penambang</b> membuat Kristal terisi lebih cepat.</li>
+            <li><b>Altar di tengah</b> memberi +35% Kristal. Rebut dengan pasukanmu.</li>
+            <li><b>Mundur / Tahan / Serbu</b> mengatur seluruh pasukan. Mundur juga memulihkan HP.</li>
+            <li><b>Peti jatuh?</b> Ketuk cepat sebelum hilang.</li>
+            <li><b>Auman Raja</b> terbuka saat amarah penuh: balikkan keadaan!</li>
           </ul>
           <button
             className="btn mt-5 w-full py-2 text-2xl"

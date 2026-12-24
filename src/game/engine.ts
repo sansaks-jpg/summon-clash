@@ -9,12 +9,21 @@ export const CASTLE_X = { 1: 50, [-1]: 400 } as const;
 export const SPAWN_X = { 1: 100, [-1]: 350 } as const;
 export const GATE_X = { 1: 92, [-1]: 358 } as const;
 export const HOLD_X = 158;
-export const MATCH_TIME = 150;
+export const BACK_X = 100;
+export const STANCE_CD = 3;
+export const MINER_COST = [3, 4, 5] as const;
+export const MINER_BONUS = 0.2;
+export const ALTAR = { x: 225, y: 414, reach: 40, bonus: 0.35 } as const;
+export const MATCH_TIME = 180;
 export const OVERTIME = 45;
-export const DOUBLE_AT = 60; // sisa detik saat eliksir 2x
+export const DOUBLE_AT = 60; // sisa detik saat kristal 2x
 export const UNIT_CAP = 14;
 const CASTLE_RANGE = 100;
-const ELIXIR_SEC = 2.3;
+const CRYSTAL_SEC = 2.5;
+
+export type Stance = "back" | "hold" | "charge";
+export type CrateKind = "crystal" | "bomb" | "heal" | "rage";
+export interface Crate { id: number; x: number; lane: Lane; kind: CrateKind; t: number; life: number }
 
 export interface Unit {
   id: number;
@@ -29,6 +38,7 @@ export interface Unit {
   dmg: number;
   cd: number;
   moving: boolean;
+  face: Side;
   anim: number;
   atk: number; // sisa waktu animasi serang
   hitDone: boolean;
@@ -36,6 +46,10 @@ export interface Unit {
   slow: number;
   frozen: number;
   spawn: number;
+  run: number; // lama berlari (untuk seruduk)
+  buff: number; // sisa waktu auman raja
+  healT: number;
+  summonT: number;
   flash: number;
 }
 
@@ -58,10 +72,18 @@ export type GameEvent =
   | { type: "shot"; kind: Shot["kind"] }
   | { type: "warn"; lane: Lane; card: CardId }
   | { type: "banner"; text: string; sub: string }
+  | { type: "heal"; x: number; y: number }
+  | { type: "boom"; x: number; y: number; radius: number }
+  | { type: "miner"; side: Side }
+  | { type: "altar"; side: Side }
+  | { type: "crate" }
+  | { type: "pickup"; x: number; y: number; text: string }
+  | { type: "ulti" }
   | { type: "end" };
 
 export interface Army {
-  elixir: number;
+  crystal: number;
+  miners: number;
   hand: CardId[];
   queue: CardId[];
   hp: number;
@@ -82,7 +104,13 @@ export interface Match {
   shots: Shot[];
   spells: Spell[];
   pending: { card: CardId; lane: Lane; t: number; x?: number }[];
-  hold: boolean;
+  stance: Stance;
+  stanceCd: number;
+  rage: number; // 0..100
+  altar: number; // -1 (musuh) .. 1 (pemain)
+  altarOwner: Side | 0;
+  crates: Crate[];
+  nextCrate: number;
   events: GameEvent[];
   winner: Side | 0 | null;
   nextId: number;
@@ -121,13 +149,19 @@ export function createMatch(
     timeLeft: MATCH_TIME,
     overtime: false,
     double: false,
-    me: { elixir: 5, hand: mine.slice(0, 4), queue: mine.slice(4), hp: myHp, max: myHp, cool: 0, levels },
-    foe: { elixir: opp.level === 1 ? 2 : 4, hand: theirs.slice(0, 4), queue: theirs.slice(4), hp: foeHp, max: foeHp, cool: 0, levels: {} },
+    me: { crystal: 5, miners: 0, hand: mine.slice(0, 4), queue: mine.slice(4), hp: myHp, max: myHp, cool: 0, levels },
+    foe: { miners: 0, crystal: opp.level === 1 ? 2 : 4, hand: theirs.slice(0, 4), queue: theirs.slice(4), hp: foeHp, max: foeHp, cool: 0, levels: {} },
     units: [],
     shots: [],
     spells: [],
     pending: [],
-    hold: false,
+    stance: "charge",
+    stanceCd: 0,
+    rage: 0,
+    altar: 0,
+    altarOwner: 0,
+    crates: [],
+    nextCrate: 12,
     events: [],
     winner: null,
     nextId: 1,
@@ -145,18 +179,18 @@ export function unitY(u: Unit) {
   return LANE_Y[u.lane] + u.dy;
 }
 
-function spawnUnits(m: Match, side: Side, card: CardId, lane: Lane) {
+function spawnUnits(m: Match, side: Side, card: CardId, lane: Lane, at?: number) {
   const s = CARDS[card].unit!;
   const power = side === 1 ? cardPower(m.me.levels[card] ?? 1) : m.opp.power;
   const room = UNIT_CAP - m.units.filter((u) => u.side === side).length;
   for (let i = 0; i < Math.min(s.count, room); i++) {
-    const x = SPAWN_X[side] - side * i * 13 + (m.rng() - 0.5) * 6;
+    const x = (at ?? SPAWN_X[side]) - side * i * 13 + (m.rng() - 0.5) * 6;
     const dy = s.count > 1 ? [0, -16, 14][i % 3] : (m.rng() - 0.5) * 16;
     m.units.push({
       id: m.nextId++, side, card, s, lane, x, dy,
       hp: s.hp * power, max: s.hp * power, dmg: s.dmg * power,
-      cd: 0.3, moving: false, anim: m.rng() * 4, atk: 0, hitDone: true, target: null,
-      slow: 0, frozen: 0, spawn: 0.45, flash: 0,
+      cd: 0.3, moving: false, face: side, anim: m.rng() * 4, atk: 0, hitDone: true, target: null,
+      slow: 0, frozen: 0, spawn: 0.45, flash: 0, run: 0, buff: 0, healT: 1.2, summonT: 2.5,
     });
     m.events.push({ type: "spawn", x, y: LANE_Y[lane] + dy, side });
   }
@@ -169,10 +203,10 @@ export function playCard(m: Match, side: Side, slot: number, lane: Lane, x?: num
   const id = a.hand[slot];
   if (!id) return false;
   const card = CARDS[id];
-  if (a.elixir < card.cost) return false;
+  if (a.crystal < card.cost) return false;
   if (card.unit && m.units.filter((u) => u.side === side).length >= UNIT_CAP) return false;
 
-  a.elixir -= card.cost;
+  a.crystal -= card.cost;
   a.queue.push(id);
   a.hand[slot] = a.queue.shift()!;
   if (side === 1) m.stats.played++;
@@ -191,10 +225,82 @@ export function playCard(m: Match, side: Side, slot: number, lane: Lane, x?: num
   return true;
 }
 
+/** Ganti komando pasukan. Diberi jeda supaya tidak bisa di-spam. */
+export function setStance(m: Match, stance: Stance): boolean {
+  if (m.winner !== null || m.stance === stance || m.stanceCd > 0) return false;
+  m.stance = stance;
+  m.stanceCd = STANCE_CD;
+  return true;
+}
+
+export function hireMiner(m: Match, side: Side): boolean {
+  const a = army(m, side);
+  if (m.winner !== null || a.miners >= MINER_COST.length || a.crystal < MINER_COST[a.miners]) return false;
+  a.crystal -= MINER_COST[a.miners];
+  a.miners++;
+  m.events.push({ type: "miner", side });
+  return true;
+}
+
+/** Jurus Raja: pulihkan & kobarkan pasukan sendiri, pentalkan lawan. */
+export function useUlti(m: Match): boolean {
+  if (m.winner !== null || m.rage < 100) return false;
+  m.rage = 0;
+  for (const u of m.units) {
+    if (u.side === 1) {
+      u.hp = Math.min(u.max, u.hp + u.max * 0.35);
+      u.buff = 6;
+      u.frozen = 0;
+      u.slow = 0;
+      m.events.push({ type: "heal", x: u.x, y: unitY(u) - u.s.size * 0.5 });
+    } else {
+      u.x = Math.min(SPAWN_X[-1], u.x + 42);
+      u.frozen = Math.max(u.frozen, 1.2);
+      u.atk = 0;
+      hurtUnit(m, u, 60);
+    }
+  }
+  m.events.push({ type: "ulti" });
+  return true;
+}
+
+export function collectCrate(m: Match, id: number): boolean {
+  const i = m.crates.findIndex((c) => c.id === id);
+  if (i < 0 || m.winner !== null) return false;
+  const [c] = m.crates.splice(i, 1);
+  const y = LANE_Y[c.lane];
+  let text = "";
+  if (c.kind === "crystal") {
+    m.me.crystal = Math.min(10, m.me.crystal + 3);
+    text = "+3 Kristal";
+  } else if (c.kind === "rage") {
+    m.rage = Math.min(100, m.rage + 35);
+    text = "+Amarah";
+  } else if (c.kind === "heal") {
+    for (const u of m.units) {
+      if (u.side !== 1) continue;
+      u.hp = Math.min(u.max, u.hp + u.max * 0.3);
+      m.events.push({ type: "heal", x: u.x, y: unitY(u) - u.s.size * 0.5 });
+    }
+    text = "Semua pulih";
+  } else {
+    m.events.push({ type: "boom", x: c.x, y, radius: 60 });
+    for (const u of m.units) if (u.side === -1 && u.lane === c.lane && Math.abs(u.x - c.x) <= 60) hurtUnit(m, u, 130);
+    text = "BOM!";
+  }
+  m.events.push({ type: "pickup", x: c.x, y: y - 40, text });
+  return true;
+}
+
+function addRage(m: Match, n: number) {
+  m.rage = Math.min(100, m.rage + n);
+}
+
 function hurtCastle(m: Match, side: Side, dmg: number) {
   const a = army(m, side);
   const real = Math.min(a.hp, dmg);
   a.hp -= real;
+  addRage(m, real * 0.02);
   if (side === -1) m.stats.dealt += real;
   else m.stats.taken += real;
   m.events.push({ type: "castle", side, dmg: real });
@@ -202,6 +308,7 @@ function hurtCastle(m: Match, side: Side, dmg: number) {
 
 function hurtUnit(m: Match, u: Unit, dmg: number) {
   if (u.hp <= 0) return;
+  addRage(m, Math.min(dmg, u.hp) * (u.side === -1 ? 0.028 : 0.018));
   u.hp -= dmg;
   u.flash = 0.12;
   m.events.push({ type: "hit", x: u.x, y: unitY(u) - u.s.size * 0.6, dmg, side: u.side, big: dmg >= 90 });
@@ -211,7 +318,7 @@ function hurtUnit(m: Match, u: Unit, dmg: number) {
   }
 }
 
-function impact(m: Match, side: Side, target: number | "castle", lane: Lane, dmg: number, splash: number, slow: number) {
+function impact(m: Match, side: Side, target: number | "castle", lane: Lane, dmg: number, splash: number, slow: number, ranged = false) {
   if (target === "castle") {
     hurtCastle(m, -side as Side, dmg);
     return;
@@ -223,7 +330,7 @@ function impact(m: Match, side: Side, target: number | "castle", lane: Lane, dmg
     : [t];
   for (const v of victims) {
     if (slow) v.slow = Math.max(v.slow, slow);
-    hurtUnit(m, v, dmg);
+    hurtUnit(m, v, ranged ? dmg * (1 - (v.s.armor ?? 0)) : dmg);
   }
 }
 
@@ -260,13 +367,53 @@ function findTarget(m: Match, u: Unit): Unit | null {
   return best;
 }
 
+/** Kemampuan yang berjalan sendiri: pulih, menyembuhkan, memanggil. */
+function passives(m: Match, u: Unit, dt: number) {
+  if (u.s.regen) u.hp = Math.min(u.max, u.hp + u.s.regen * dt);
+  if (u.s.heal) {
+    u.healT -= dt;
+    if (u.healT <= 0) {
+      const h = u.s.heal;
+      const hurt = m.units.filter((o) => o.side === u.side && o.lane === u.lane && o.hp > 0 && o.hp < o.max && Math.abs(o.x - u.x) <= h.radius);
+      u.healT = hurt.length ? h.every : 0.4;
+      const power = u.max / u.s.hp;
+      for (const o of hurt) {
+        o.hp = Math.min(o.max, o.hp + h.amount * power);
+        m.events.push({ type: "heal", x: o.x, y: unitY(o) - o.s.size * 0.5 });
+      }
+    }
+  }
+  if (u.s.summon) {
+    u.summonT -= dt;
+    if (u.summonT <= 0) {
+      u.summonT = u.s.summon;
+      spawnUnits(m, u.side, "minion", u.lane, u.x + u.side * 24);
+    }
+  }
+}
+
+function explode(m: Match, u: Unit) {
+  const e = u.s.explode!;
+  const dmg = e.dmg * (u.max / u.s.hp);
+  m.events.push({ type: "boom", x: u.x, y: unitY(u), radius: e.radius });
+  for (const o of m.units) {
+    if (o.side !== u.side && o.lane === u.lane && o.hp > 0 && Math.abs(o.x - u.x) <= e.radius) hurtUnit(m, o, dmg);
+  }
+  const foe = -u.side as Side;
+  if ((GATE_X[foe] - u.x) * u.side <= e.radius * 0.7) hurtCastle(m, foe, dmg * (m.overtime ? 1.6 : 1));
+  u.hp = 0;
+  m.events.push({ type: "death", x: u.x, y: unitY(u), side: u.side });
+}
+
 function stepUnit(m: Match, u: Unit, dt: number) {
   u.flash = Math.max(0, u.flash - dt);
   if (u.spawn > 0) { u.spawn -= dt; return; }
-  if (u.frozen > 0) { u.frozen -= dt; u.moving = false; return; }
+  u.buff = Math.max(0, u.buff - dt);
+  if (u.frozen > 0) { u.frozen -= dt; u.moving = false; u.run = 0; return; }
   u.slow = Math.max(0, u.slow - dt);
+  passives(m, u, dt);
   const fury = m.opp.modifier.id === "fury" ? 1.3 : 1;
-  const k = (u.slow > 0 ? 0.55 : 1) * fury;
+  const k = (u.slow > 0 ? 0.55 : 1) * fury * (u.buff > 0 ? 1.5 : 1);
   u.cd -= dt * k;
 
   if (u.atk > 0) {
@@ -275,6 +422,7 @@ function stepUnit(m: Match, u: Unit, dt: number) {
     // damage keluar di tengah ayunan, bukan di awal
     if (!u.hitDone && u.atk <= 0.22 && u.target !== null) {
       u.hitDone = true;
+      let dmg = u.dmg * (u.buff > 0 ? 1.3 : 1) * (u.target === "castle" && m.overtime ? 1.6 : 1);
       if (u.s.ranged) {
         const t = u.target === "castle" ? null : m.units.find((o) => o.id === u.target);
         const x1 = t ? t.x : CASTLE_X[-u.side as Side] - u.side * 22;
@@ -282,47 +430,87 @@ function stepUnit(m: Match, u: Unit, dt: number) {
         const y0 = unitY(u) - u.s.size * (u.s.flying ? 0.85 : 0.45);
         m.shots.push({
           side: u.side, kind: u.s.ranged, x0: u.x + u.side * 14, y0, x1, y1, t: 0, dur: 0.22,
-          dmg: u.dmg, target: u.target, splash: u.s.splash ?? 0, slow: u.s.slow ?? 0, lane: u.lane,
+          dmg, target: u.target, splash: u.s.splash ?? 0, slow: u.s.slow ?? 0, lane: u.lane,
         });
         m.events.push({ type: "shot", kind: u.s.ranged });
       } else {
-        impact(m, u.side, u.target, u.lane, u.dmg, u.s.splash ?? 0, u.s.slow ?? 0);
+        if (u.s.charge && u.run > 1.2) {
+          dmg *= u.s.charge;
+          const t = m.units.find((o) => o.id === u.target);
+          if (t) t.x += u.side * 22;
+        }
+        u.run = 0;
+        impact(m, u.side, u.target, u.lane, dmg, u.s.splash ?? 0, u.s.slow ?? 0);
       }
     }
     return;
   }
 
   const foeSide = -u.side as Side;
+  const stance = u.side === 1 ? m.stance : "charge";
+  const line = (stance === "back" ? BACK_X + 8 : HOLD_X) - (u.s.ranged ? 26 : 0);
   const tgt = findTarget(m, u);
   const gateDist = (GATE_X[foeSide] - u.x) * u.side;
-  const inReach = tgt && Math.abs(tgt.x - u.x) <= u.s.range;
+  const speed = u.s.speed * k * (u.s.charge && u.run > 1.2 ? 2 : 1);
 
-  if (inReach || (!tgt && gateDist <= u.s.range) || (tgt && gateDist <= u.s.range && u.s.siege)) {
+  if (stance === "back" && u.x < BACK_X + 45) u.hp = Math.min(u.max, u.hp + u.max * 0.05 * dt);
+
+  // Pasukan jarak jauh yang belum di garis tahan/mundur wajib mundur dulu sebelum menembak.
+  // Saat stance "back", semua pasukan yang masih di depan garis wajib mundur dulu.
+  const mustPullBack =
+    u.side === 1 &&
+    stance !== "charge" &&
+    u.x > line + 2 &&
+    (stance === "back" || !!u.s.ranged);
+
+  if (mustPullBack) {
+    u.run = 0;
+    u.moving = true;
+    u.face = -1;
+    u.x -= speed * (stance === "back" ? 1.5 : 1) * dt;
+    u.anim += dt * k * (u.s.speed / 4.6);
+    return;
+  }
+
+  // saat mundur, hanya melawan yang benar-benar menempel di garis belakang
+  const inReach = tgt && Math.abs(tgt.x - u.x) <= (stance === "back" ? Math.min(u.s.range, 40) : u.s.range);
+
+  if (inReach || (stance === "charge" && ((!tgt && gateDist <= u.s.range) || (tgt && gateDist <= u.s.range && u.s.siege)))) {
     u.moving = false;
+    if (u.s.explode) { explode(m, u); return; }
     if (u.cd <= 0) {
       u.cd = u.s.cd;
       u.atk = 0.5;
       u.hitDone = false;
       u.target = inReach ? tgt!.id : "castle";
+      u.face = inReach ? (tgt!.x >= u.x ? 1 : -1) : u.side;
     }
     return;
   }
 
-  // Posisi tahan: kumpulkan pasukan di depan benteng sebelum menyerbu
-  if (u.side === 1 && m.hold) {
-    const line = HOLD_X - (u.s.ranged ? 26 : 0);
-    const chasing = tgt && tgt.x <= HOLD_X + 40;
+  // Posisi tahan / mundur: berkumpul di garis sendiri
+  if (u.side === 1 && stance !== "charge") {
+    const chasing = stance === "hold" && tgt && tgt.x <= HOLD_X + 40;
     if (!chasing && u.x >= line - 1) {
-      u.moving = u.x > line + 2; // yang sudah maju mundur ke garis tahan
-      if (u.moving) u.x -= u.s.speed * k * dt;
+      u.run = 0;
+      u.moving = u.x > line + 2;
+      if (u.moving) {
+        u.face = -1;
+        u.x -= speed * (stance === "back" ? 1.5 : 1) * dt;
+        u.anim += dt * k * (u.s.speed / 4.6);
+      } else {
+        u.face = u.side;
+      }
       return;
     }
   }
 
-  const dir = tgt && (tgt.x - u.x) * u.side < 0 ? -u.side : u.side;
-  u.x += dir * u.s.speed * k * dt;
+  const dir = (tgt && (tgt.x - u.x) * u.side < 0 ? -u.side : u.side) as Side;
+  u.face = dir;
+  u.x += dir * speed * dt;
   u.moving = true;
-  u.anim += dt * k * (u.s.speed / 4.6);
+  u.run += dt;
+  u.anim += dt * k * (speed / k / 4.6);
 }
 
 function castleFire(m: Match, side: Side, dt: number) {
@@ -366,7 +554,8 @@ function counterScore(card: CardId, foes: Unit[]) {
   const swarm = foes.length >= 3;
   const heavy = foes.some((f) => f.max > 420);
   const shooters = foes.some((f) => f.s.ranged);
-  if (swarm && s.splash) score += 4;
+  if (swarm && (s.splash || s.explode)) score += 4;
+  if (s.heal) score -= 0.5;
   if (heavy && s.count >= 3) score += 4;
   if (heavy && s.ranged) score += 1.5;
   if (flying && s.ranged) score += 4;
@@ -379,7 +568,13 @@ function counterScore(card: CardId, foes: Unit[]) {
 export function think(m: Match, side: Side, skill: number, patience: number, memo: { push: Match["aiPush"] }) {
   const a = army(m, side);
   const enemy = -side as Side;
-  const affordable = a.hand.map((id, i) => ({ id, i, c: CARDS[id] })).filter((h) => h.c.cost <= a.elixir);
+  // Ekonomi: rekrut penambang saat keadaan aman
+  const maxMiners = m.opp.level <= 1 ? 0 : m.opp.level <= 3 ? 1 : 2;
+  const safe = !m.units.some((u) => u.side === enemy && (u.x - 225) * enemy > 0);
+  if (safe && a.miners < (side === 1 ? 2 : maxMiners) && a.crystal >= MINER_COST[a.miners] + 1 && m.rng() < 0.12 + skill * 0.15) {
+    if (hireMiner(m, side)) return;
+  }
+  const affordable = a.hand.map((id, i) => ({ id, i, c: CARDS[id] })).filter((h) => h.c.cost <= a.crystal);
   if (!affordable.length) return;
 
   // 1) Mantra ke gerombolan
@@ -422,8 +617,8 @@ export function think(m: Match, side: Side, skill: number, patience: number, mem
     }
   }
 
-  // 3) Menyerang: kumpulkan eliksir, tank dulu, lalu pendukung
-  if (!memo.push && a.elixir >= Math.min(9.6, patience)) {
+  // 3) Menyerang: kumpulkan kristal, tank dulu, lalu pendukung
+  if (!memo.push && a.crystal >= Math.min(9.6, patience)) {
     let lane: Lane = m.rng() < 0.5 ? 0 : 1;
     if (m.rng() < skill) lane = laneThreat(m, 0, enemy) <= laneThreat(m, 1, enemy) ? 0 : 1;
     memo.push = { lane, left: skill > 0.45 ? 2 : 1 };
@@ -445,6 +640,44 @@ export function finish(m: Match, winner: Side | 0) {
   m.events.push({ type: "end" });
 }
 
+export function incomeMul(m: Match, side: Side) {
+  return 1 + army(m, side).miners * MINER_BONUS + (m.altarOwner === side ? ALTAR.bonus : 0);
+}
+
+/** Pasukan di tengah arena merebut altar kristal. */
+function stepAltar(m: Match, dt: number) {
+  let mine = 0;
+  let theirs = 0;
+  for (const u of m.units) {
+    if (Math.abs(u.x - ALTAR.x) > ALTAR.reach) continue;
+    if (u.side === 1) mine++;
+    else theirs++;
+  }
+  const dir = Math.sign(mine - theirs);
+  if (!dir) return;
+  const before = m.altar;
+  m.altar = Math.max(-1, Math.min(1, m.altar + (dir * dt) / 2.2));
+  if (m.altarOwner && Math.sign(m.altar) !== m.altarOwner) m.altarOwner = 0;
+  if (Math.abs(m.altar) >= 1 && Math.abs(before) < 1 && m.altarOwner !== dir) {
+    m.altarOwner = dir as Side;
+    m.events.push({ type: "altar", side: dir as Side });
+  }
+}
+
+function stepCrates(m: Match, dt: number) {
+  for (const c of m.crates) c.t += dt;
+  m.crates = m.crates.filter((c) => c.t < c.life);
+  m.nextCrate -= dt;
+  if (m.nextCrate > 0 || m.crates.length) return;
+  m.nextCrate = 14 + m.rng() * 7;
+  const kinds: CrateKind[] = ["crystal", "bomb", "heal", "rage"];
+  m.crates.push({
+    id: m.nextId++, kind: kinds[Math.floor(m.rng() * kinds.length)],
+    lane: m.rng() < 0.5 ? 0 : 1, x: 170 + m.rng() * 110, t: 0, life: 7,
+  });
+  m.events.push({ type: "crate" });
+}
+
 export function step(m: Match, dt: number) {
   if (m.winner !== null) return;
   m.t += dt;
@@ -452,7 +685,7 @@ export function step(m: Match, dt: number) {
 
   if (!m.double && m.timeLeft <= DOUBLE_AT) {
     m.double = true;
-    m.events.push({ type: "banner", text: "ELIKSIR 2x", sub: "Satu menit terakhir" });
+    m.events.push({ type: "banner", text: "KRISTAL 2x", sub: "Satu menit terakhir" });
   }
   if (m.timeLeft <= 0) {
     const a = m.me.hp / m.me.max;
@@ -467,9 +700,15 @@ export function step(m: Match, dt: number) {
     }
   }
 
-  const rate = (dt / ELIXIR_SEC) * (m.double ? 2 : 1) * (m.opp.modifier.id === "flood" ? 1.4 : 1);
-  m.me.elixir = Math.min(10, m.me.elixir + rate);
-  m.foe.elixir = Math.min(10, m.foe.elixir + rate * m.opp.elixirRate);
+  const base = (dt / CRYSTAL_SEC) * (m.double ? 2 : 1) * (m.opp.modifier.id === "flood" ? 1.4 : 1);
+  m.me.crystal = Math.min(10, m.me.crystal + base * incomeMul(m, 1));
+  m.foe.crystal = Math.min(10, m.foe.crystal + base * incomeMul(m, -1) * m.opp.crystalRate);
+  m.stanceCd = Math.max(0, m.stanceCd - dt);
+  if (m.aiEnabled) {
+    addRage(m, dt * 0.8);
+    stepAltar(m, dt);
+    stepCrates(m, dt);
+  }
 
   if (m.aiEnabled) {
     m.aiThink -= dt;
@@ -493,7 +732,7 @@ export function step(m: Match, dt: number) {
 
   for (const s of m.shots) {
     s.t += dt;
-    if (s.t >= s.dur) impact(m, s.side, s.target, s.lane, s.dmg * (s.target === "castle" && m.overtime ? 1.6 : 1), s.splash, s.slow);
+    if (s.t >= s.dur) impact(m, s.side, s.target, s.lane, s.dmg, s.splash, s.slow, true);
   }
   m.shots = m.shots.filter((s) => s.t < s.dur);
 

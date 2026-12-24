@@ -1,0 +1,170 @@
+SUMMON CLASH - PROMPT FLOW AI
+
+CARA PAKAI
+1. Generate satu per satu. Sheet pasukan: rasio 16:9 atau 2:1. Benteng/benda: rasio 1:1.
+2. Agar gaya seragam, lampirkan sheet Ksatria Kucing sebagai gambar referensi gaya.
+   Untuk karakter yang sudah ada (cat, golem, goblin, dll) lampirkan sheet lamanya sebagai referensi.
+3. Simpan hasil ke folder art-raw/ dengan NAMA FILE persis seperti yang tertulis (png/jpg/webp).
+4. Jalankan:  node scripts/import-sheets.mjs   lalu   npm run build
+   Latar putih otomatis dihapus, 8 frame dirapikan, dan game langsung memakainya.
+5. Cek hasil: pasukan sendiri HARUS menghadap KANAN, musuh HARUS menghadap KIRI.
+
+Sudah punya gambar (boleh dilewati): cat, owl, golem, fox, dragon, lion, goblin, skel, orc, boss, dan 2 benteng.
+Masih gambar manual di game (PRIORITAS): rabbit, turtle, mouse, frog, bee, rhino, miner, wolf, bat, shroom, troll, necro.
+
+======================================================================
+PASUKAN SENDIRI (menghadap KANAN)
+======================================================================
+
+[1] Ksatria (dipakai juga oleh Trio Kucing)
+Nama file: ally_cat_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same armored orange cat knight with silver helmet, blue cape, blue paw-crest shield, and steel sword from the reference image. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face RIGHT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing right (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame sword attack cycle (pulling sword back in wind-up, lunging forward, full dynamic forward sword slash swing, recovering back to guard stance), all facing right.
+
+[2] Pemanah
+Nama file: ally_owl_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same chibi brown owl archer with green hooded cloak, leather quiver and wooden longbow. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face RIGHT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing right (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame bow attack cycle (nocking an arrow, drawing the bowstring fully, releasing the arrow, lowering the bow to ready stance), all facing right.
+
+[3] Golem
+Nama file: ally_golem_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same chunky mossy stone golem with glowing blue rune core and huge boulder fists. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face RIGHT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing right (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame smash attack (raising both fists, fists high overhead, slamming fists forward down, pulling back up), all facing right.
+
+[4] Kelinci Tombak
+Nama file: ally_rabbit_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same chibi cream-white rabbit spearman with long ears, red headband, green tunic and long wooden spear with steel tip and red tassel. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face RIGHT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing right (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame spear thrust (pulling spear back, stepping forward, full spear thrust, retracting to guard), all facing right.
+
+[5] Penyu Perisai
+Nama file: ally_turtle_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same chibi green turtle guardian with a big brown hexagon shell, steel helmet and large blue shield with golden diamond emblem. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face RIGHT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing right (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame shield bash (pulling shield back, leaning forward, strong forward shield bash, recovering), all facing right.
+
+[6] Tikus Bom
+Nama file: ally_mouse_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same chibi grey mouse bomber with red headband carrying a huge round black bomb with a lit sparking fuse on its back. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face RIGHT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing right (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame pre-explosion cycle (crouching, fuse sparking bigger, bomb swelling and glowing red, panicked leap forward with huge sparks), all facing right.
+
+[7] Kodok Tabib
+Nama file: ally_frog_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same chibi green frog healer wearing a white robe with a green cross and holding a wooden staff with a glowing mint-green orb. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face RIGHT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing right (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame healing cast (lifting staff, orb glowing brighter, thrusting staff forward with green sparkles, lowering staff), all facing right.
+
+[8] Rubah Es
+Nama file: ally_fox_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same chibi orange fox ice mage with blue wizard robe, pointed hat and crystal ice staff. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face RIGHT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing right (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame ice spell cast (raising staff, frost gathering, releasing ice blast forward, recovering), all facing right.
+
+[9] Regu Lebah
+Nama file: ally_bee_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same ONE single chibi yellow and brown striped bee warrior with angry cute eyes, translucent wings and a sharp silver stinger lance. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face RIGHT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame flying cycle facing right (wings fully up, wings middle, wings fully down, wings middle, body gently bobbing). Bottom row (4 frames left to right): smooth 4-frame sting attack (pulling back, diving forward, stinger strike, bouncing back), all facing right.
+
+[10] Naga Api
+Nama file: ally_dragon_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same chibi red baby dragon with golden belly and small horns, flying with spread wings. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face RIGHT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame flying cycle facing right (wings fully up, wings middle, wings fully down, wings middle, body gently bobbing). Bottom row (4 frames left to right): smooth 4-frame fire breath attack (inhaling, mouth glowing, breathing a short burst of fire forward, recovering), all facing right.
+
+[11] Badak Seruduk
+Nama file: ally_rhino_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same stocky grey-blue rhino charger with a large ivory horn, red saddle cloth with gold trim and a steel forehead plate. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face RIGHT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing right (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame horn charge attack (lowering head, lunging forward, violent upward horn toss, settling back), all facing right.
+
+[12] Raja Singa
+Nama file: ally_lion_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same majestic chibi lion king hero with golden mane, royal golden armor, red cape and a giant golden greatsword. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face RIGHT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing right (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame greatsword attack (raising sword, leaping forward, massive downward slash, recovering), all facing right.
+
+[13] Penambang
+Nama file: ally_miner_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same small chibi hamster crystal miner with yellow hard hat with lamp, orange shirt, brown backpack holding a cyan crystal, and a steel pickaxe. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face RIGHT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing right (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame mining cycle (pickaxe raised behind head, swinging down, pickaxe hitting a rock with small sparks, pulling back), all facing right.
+
+======================================================================
+MUSUH (menghadap KIRI)
+======================================================================
+
+[14] Goblin
+Nama file: enemy_goblin_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same small mischievous green goblin raider with ragged leather vest, pointed ears and a crude jagged dagger. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face LEFT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing left (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame dagger slash (wind-up, hop forward, slash, recover), all facing left.
+
+[15] Serigala
+Nama file: enemy_wolf_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same lean grey dire wolf with sharp fangs, angry eyes and a red bandana. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face LEFT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing left (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame bite attack (crouch, pounce, jaws snapping, landing), all facing left.
+
+[16] Pemanah & Dukun Tulang
+Nama file: enemy_skel_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same hooded skeleton archer with tattered dark purple cloak and a bone bow glowing purple. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face LEFT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing left (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame dark arrow shot (nock, draw, release, recover), all facing left.
+
+[17] Orc Baja & Pendobrak
+Nama file: enemy_orc_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same armored dark green orc warrior with spiked crimson shoulder plates and a double-bladed battle axe. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face LEFT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing left (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame axe attack (raising axe, overhead peak, heavy chop, recover), all facing left.
+
+[18] Kelelawar
+Nama file: enemy_bat_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same ONE single chibi purple bat with big ears, sharp fangs and leathery wings. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face LEFT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame flying cycle facing left (wings fully up, wings middle, wings fully down, wings middle, body gently bobbing). Bottom row (4 frames left to right): smooth 4-frame bite attack (pull back, dive, bite, bounce back), all facing left.
+
+[19] Jamur Meledak
+Nama file: enemy_shroom_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same grumpy walking mushroom creature with a crimson cap with cream spots and a stubby cream body. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face LEFT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing left (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame self-destruct build-up (bracing, cap swelling, cap turning bright orange, about to burst with sparks), all facing left.
+
+[20] Troll Rawa
+Nama file: enemy_troll_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same huge hunched mossy-green swamp troll with tusks, ragged brown loincloth and a spiked wooden club. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face LEFT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing left (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame club smash (lifting club back, overhead peak, ground smash forward, recover), all facing left.
+
+[21] Pemanggil Arwah
+Nama file: enemy_necro_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same skeletal necromancer in a deep violet hooded robe holding a staff topped with a small skull glowing purple. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face LEFT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing left (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame summoning cast (raising staff, purple energy gathering, thrusting staff forward with spirit flames, lowering), all facing left.
+
+[22] Raja Iblis (bos)
+Nama file: enemy_boss_sheet.png
+Prompt:
+2D game animation sprite sheet arranged in an exact 4 columns by 2 rows grid (8 separate frames total) of the exact same towering demon king with curved black horns, black and crimson royal armor, tattered red cape and a flaming dark greatsword. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, and generous even white space between every frame so no sprites touch. All 8 frames strictly face LEFT and keep identical character scale, identical design and identical colors. Top row (4 frames left to right): smooth 4-frame battle march/run cycle facing left (left foot forward, passing mid-stride high, right foot forward, passing low). Bottom row (4 frames left to right): smooth 4-frame greatsword attack (raising sword, flames flaring, devastating downward slash, recover), all facing left.
+
+======================================================================
+ISTANA & BENDA (satu gambar, bukan sprite sheet)
+======================================================================
+
+[23] Benteng pemain
+Nama file: castle_player.png
+Prompt:
+A single friendly royal fantasy castle for the player side: white-blue stone walls, blue cone roofs, blue banner with a golden paw crest, wooden gate. 2D game asset, slight front three-quarter side view, the whole object fully visible and centered. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, generous white margin around the object.
+
+[24] Benteng pemain rusak (HP < 50%, opsional)
+Nama file: castle_player_damaged.png
+Prompt:
+The exact same blue-roofed royal castle from the reference image but battle damaged: cracked walls, broken tower roof, scorch marks, small flames and smoke attached to the building. 2D game asset, slight front three-quarter side view, the whole object fully visible and centered. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, generous white margin around the object.
+
+[25] Benteng musuh
+Nama file: castle_enemy.png
+Prompt:
+A single evil fantasy fortress for the enemy side: dark obsidian stone, spiked towers, crimson banners, iron portcullis gate, glowing red windows. 2D game asset, slight front three-quarter side view, the whole object fully visible and centered. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, generous white margin around the object.
+
+[26] Benteng musuh rusak (HP < 50%, opsional)
+Nama file: castle_enemy_damaged.png
+Prompt:
+The exact same dark spiked fortress from the reference image but battle damaged: cracked walls, broken spikes, fallen stones, fire and smoke attached to the building. 2D game asset, slight front three-quarter side view, the whole object fully visible and centered. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, generous white margin around the object.
+
+[27] Altar Kristal (tengah arena)
+Nama file: crystal_altar.png
+Prompt:
+A small ancient round stone altar with one large floating cyan crystal above it. 2D game asset, slight front three-quarter side view, the whole object fully visible and centered. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, generous white margin around the object.
+
+[28] Tambang Kristal
+Nama file: crystal_mine.png
+Prompt:
+A small cluster of bright cyan crystals growing from a few grey rocks. 2D game asset, slight front three-quarter side view, the whole object fully visible and centered. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, generous white margin around the object.
+
+[29] Peti kejutan
+Nama file: crate.png
+Prompt:
+A small cute wooden treasure crate with golden metal corners and a small parachute, front view. 2D game asset, slight front three-quarter side view, the whole object fully visible and centered. Hand-drawn storybook fantasy game illustration style with bold #241810 dark ink outlines and warm vibrant shading. Pure solid flat white (#FFFFFF) background with ZERO grid lines, ZERO borders, ZERO text, ZERO labels, ZERO ground shadows, generous white margin around the object.

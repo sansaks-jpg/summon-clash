@@ -2,11 +2,15 @@
 
 export type Sprite =
   | "cat" | "owl" | "fox" | "golem" | "dragon" | "lion"
-  | "goblin" | "skel" | "orc" | "boss";
+  | "mouse" | "turtle" | "rabbit" | "frog" | "bee" | "rhino" | "miner"
+  | "goblin" | "skel" | "orc" | "boss"
+  | "bat" | "wolf" | "shroom" | "troll" | "necro";
 
 export type CardId =
   | "cat" | "trio" | "owl" | "golem" | "fox" | "meteor" | "dragon" | "freeze" | "lion"
-  | "goblins" | "gobRunner" | "archer" | "orc" | "shaman" | "ogre" | "boss";
+  | "mouse" | "turtle" | "rabbit" | "frog" | "bee" | "rhino"
+  | "goblins" | "gobRunner" | "archer" | "orc" | "shaman" | "ogre" | "boss"
+  | "bats" | "wolf" | "shroom" | "troll" | "necro" | "minion";
 
 export interface UnitStats {
   sprite: Sprite;
@@ -22,6 +26,18 @@ export interface UnitStats {
   flying?: boolean;
   siege?: boolean; // hanya menyerang benteng
   ranged?: "arrow" | "ice" | "fire" | "dark";
+  /** meledak saat mencapai sasaran */
+  explode?: { radius: number; dmg: number };
+  /** memulihkan kawan di sekitarnya */
+  heal?: { amount: number; radius: number; every: number };
+  /** setelah berlari sebentar: melaju 2x dan pukulan pertama dikali angka ini */
+  charge?: number;
+  /** pengurangan damage dari tembakan (0..1) */
+  armor?: number;
+  /** memanggil kerangka tiap sekian detik */
+  summon?: number;
+  /** HP pulih per detik */
+  regen?: number;
 }
 
 export interface SpellStats {
@@ -91,6 +107,37 @@ export const CARDS: Record<CardId, Card> = {
     unit: { sprite: "lion", count: 1, hp: 820, dmg: 130, cd: 1.25, range: 28, speed: 21, size: 96, splash: 26 },
   },
 
+  mouse: {
+    id: "mouse", name: "Tikus Bom", cost: 3, icon: "mouse", role: "Berlari lalu MELEDAK",
+    good: "Gerombolan, benteng", bad: "Pemanah",
+    unit: { sprite: "mouse", count: 1, hp: 120, dmg: 0, cd: 1, range: 20, speed: 42, size: 60, explode: { radius: 46, dmg: 210 } },
+  },
+  turtle: {
+    id: "turtle", name: "Penyu Perisai", cost: 4, icon: "turtle", role: "Tameng: tahan panah",
+    good: "Pemanah, sihir", bad: "Damage-nya kecil",
+    unit: { sprite: "turtle", count: 1, hp: 700, dmg: 34, cd: 1.3, range: 22, speed: 20, size: 74, armor: 0.6 },
+  },
+  rabbit: {
+    id: "rabbit", name: "Kelinci Tombak", cost: 2, icon: "rabbit", role: "Murah dan lincah",
+    good: "Pemanah, dukun", bad: "Petarung berat",
+    unit: { sprite: "rabbit", count: 1, hp: 150, dmg: 36, cd: 0.85, range: 34, speed: 40, size: 66 },
+  },
+  frog: {
+    id: "frog", name: "Kodok Tabib", cost: 4, icon: "frog", role: "Menyembuhkan kawan",
+    good: "Serangan area", bad: "Diserbu sendirian",
+    unit: { sprite: "frog", count: 1, hp: 220, dmg: 22, cd: 1.3, range: 76, speed: 22, size: 68, ranged: "ice", heal: { amount: 45, radius: 80, every: 2.2 } },
+  },
+  bee: {
+    id: "bee", name: "Regu Lebah", cost: 3, icon: "bee", role: "3 lebah terbang",
+    good: "Golem, Orc", bad: "Pemanah, area",
+    unit: { sprite: "bee", count: 3, hp: 62, dmg: 20, cd: 0.8, range: 18, speed: 34, size: 46, flying: true },
+  },
+  rhino: {
+    id: "rhino", name: "Badak Seruduk", cost: 5, icon: "rhino", role: "Seruduk 2,5x damage",
+    good: "Pemanah, dukun", bad: "Gerombolan",
+    unit: { sprite: "rhino", count: 1, hp: 620, dmg: 74, cd: 1.2, range: 24, speed: 25, size: 86, charge: 2.5 },
+  },
+
   // ---- Pasukan musuh ----
   gobRunner: {
     id: "gobRunner", name: "Goblin", cost: 2, icon: "goblin", role: "Cepat", good: "", bad: "",
@@ -120,13 +167,40 @@ export const CARDS: Record<CardId, Card> = {
     id: "boss", name: "Raja Iblis", cost: 7, icon: "boss", role: "Bos", good: "", bad: "",
     unit: { sprite: "boss", count: 1, hp: 1100, dmg: 105, cd: 1.35, range: 32, speed: 16, size: 112, splash: 44 },
   },
+  bats: {
+    id: "bats", name: "Kelelawar", cost: 3, icon: "bat", role: "Terbang", good: "", bad: "",
+    unit: { sprite: "bat", count: 3, hp: 55, dmg: 18, cd: 0.85, range: 18, speed: 32, size: 48, flying: true },
+  },
+  wolf: {
+    id: "wolf", name: "Serigala", cost: 3, icon: "wolf", role: "Penyeruduk", good: "", bad: "",
+    unit: { sprite: "wolf", count: 1, hp: 240, dmg: 38, cd: 0.95, range: 22, speed: 32, size: 68, charge: 2 },
+  },
+  shroom: {
+    id: "shroom", name: "Jamur Meledak", cost: 3, icon: "shroom", role: "Meledak", good: "", bad: "",
+    unit: { sprite: "shroom", count: 1, hp: 170, dmg: 0, cd: 1, range: 20, speed: 30, size: 60, explode: { radius: 46, dmg: 180 } },
+  },
+  troll: {
+    id: "troll", name: "Troll Rawa", cost: 5, icon: "troll", role: "Pulih sendiri", good: "", bad: "",
+    unit: { sprite: "troll", count: 1, hp: 720, dmg: 78, cd: 1.5, range: 26, speed: 18, size: 96, splash: 24, regen: 18 },
+  },
+  necro: {
+    id: "necro", name: "Pemanggil Arwah", cost: 5, icon: "necro", role: "Memanggil kerangka", good: "", bad: "",
+    unit: { sprite: "necro", count: 1, hp: 240, dmg: 30, cd: 1.4, range: 90, speed: 17, size: 82, ranged: "dark", summon: 5.5 },
+  },
+  minion: {
+    id: "minion", name: "Kerangka", cost: 1, icon: "skel", role: "Panggilan", good: "", bad: "",
+    unit: { sprite: "skel", count: 1, hp: 60, dmg: 18, cd: 1, range: 18, speed: 30, size: 46 },
+  },
 };
 
-export const PLAYER_CARDS: CardId[] = ["cat", "trio", "owl", "golem", "fox", "meteor", "dragon", "freeze", "lion"];
+/** Urutan = urutan terbuka. */
+export const PLAYER_CARDS: CardId[] = ["cat", "trio", "owl", "golem", "rabbit", "meteor", "turtle", "mouse", "frog", "fox", "bee", "freeze", "dragon", "rhino", "lion"];
 export const DECK_SIZE = 6;
-export const START_DECK: CardId[] = ["cat", "trio", "owl", "golem", "fox", "meteor"];
-/** Kartu terbuka setelah mengalahkan babak sekian. */
-export const UNLOCK_AT: Partial<Record<CardId, number>> = { dragon: 2, freeze: 4, lion: 6 };
+export const START_DECK: CardId[] = ["cat", "trio", "owl"];
+/** Kartu terbuka setelah mengalahkan babak sekian: satu kartu baru tiap babak. */
+export const UNLOCK_AT: Partial<Record<CardId, number>> = Object.fromEntries(
+  PLAYER_CARDS.slice(START_DECK.length).map((id, i) => [id, i + 1]),
+);
 
 export interface Modifier {
   id: "none" | "flood" | "glass" | "fury";
@@ -135,7 +209,7 @@ export interface Modifier {
 }
 export const MODIFIERS: Record<Modifier["id"], Modifier> = {
   none: { id: "none", name: "Pertempuran Biasa", desc: "Tidak ada aturan khusus." },
-  flood: { id: "flood", name: "Eliksir Deras", desc: "Eliksir kedua pihak terisi 40% lebih cepat." },
+  flood: { id: "flood", name: "Kristal Deras", desc: "Kristal kedua pihak terisi 40% lebih cepat." },
   glass: { id: "glass", name: "Benteng Retak", desc: "HP kedua benteng berkurang 35%." },
   fury: { id: "fury", name: "Bulan Merah", desc: "Semua pasukan bergerak dan menyerang lebih cepat." },
 };
@@ -146,12 +220,12 @@ export interface Opponent {
   face: Sprite;
   tip: string;
   deck: CardId[];
-  /** Eliksir yang dikumpulkan sebelum menyerang */
+  /** Kristal yang dikumpulkan sebelum menyerang */
   patience: number;
   level: number;
   power: number; // pengali hp & damage
   skill: number; // 0..1 kecerdasan AI
-  elixirRate: number;
+  crystalRate: number;
   castleHp: number;
   modifier: Modifier;
   isBoss: boolean;
@@ -166,15 +240,27 @@ interface Commander {
   patience: number;
 }
 
+/** Pasukan musuh baru muncul bertahap. Sebelum waktunya diganti kartu cadangan. */
+const FOE_FROM: Partial<Record<CardId, [number, CardId]>> = {
+  wolf: [2, "gobRunner"], orc: [2, "goblins"], shaman: [3, "archer"], bats: [3, "goblins"],
+  ogre: [4, "orc"], meteor: [4, "archer"], shroom: [5, "gobRunner"], troll: [6, "orc"], necro: [8, "shaman"],
+};
+
 const ROTATION: Commander[] = [
   { name: "Gruk", title: "Kepala Goblin", face: "goblin", patience: 5, tip: "Suka menyerang cepat. Jawab di jalur yang sama.",
     deck: ["gobRunner", "goblins", "gobRunner", "archer", "goblins", "orc"] },
-  { name: "Nyi Balung", title: "Pemimpin Pemanah", face: "skel", patience: 7, tip: "Banyak pemanah. Meteor atau serbu dari dekat.",
+  { name: "Taring", title: "Pawang Serigala", face: "wolf", patience: 6, tip: "Serigala menyeruduk. Hadang sebelum sempat berlari.",
+    deck: ["wolf", "goblins", "wolf", "archer", "gobRunner", "orc"] },
+  { name: "Nyi Balung", title: "Pemimpin Pemanah", face: "skel", patience: 7, tip: "Banyak pemanah. Serbu dari dekat atau pakai tameng.",
     deck: ["archer", "shaman", "gobRunner", "archer", "orc", "goblins"] },
   { name: "Bogrok", title: "Panglima Pendobrak", face: "orc", patience: 8, tip: "Pendobrak mengincar benteng. Keroyok pakai Trio.",
-    deck: ["ogre", "archer", "goblins", "orc", "gobRunner", "shaman"] },
-  { name: "Mak Dukun", title: "Peramu Tulang", face: "skel", patience: 7, tip: "Serangan area. Jangan tumpuk pasukan.",
-    deck: ["shaman", "orc", "goblins", "ogre", "archer", "meteor"] },
+    deck: ["ogre", "archer", "goblins", "orc", "wolf", "shaman"] },
+  { name: "Ratu Malam", title: "Penguasa Gua", face: "bat", patience: 6, tip: "Kelelawar terbang. Siapkan pasukan jarak jauh.",
+    deck: ["bats", "troll", "bats", "archer", "wolf", "goblins"] },
+  { name: "Mbah Jamur", title: "Penjaga Rawa", face: "shroom", patience: 7, tip: "Jamur meledak. Hentikan dari jauh, jangan menumpuk.",
+    deck: ["shroom", "troll", "shroom", "shaman", "goblins", "meteor"] },
+  { name: "Ki Arwah", title: "Pemanggil Kerangka", face: "necro", patience: 7, tip: "Kejar sang pemanggil sebelum kerangkanya menumpuk.",
+    deck: ["necro", "orc", "bats", "ogre", "necro", "wolf"] },
 ];
 
 const BOSS: Commander = {
@@ -193,12 +279,17 @@ export function getOpponent(level: number): Opponent {
   const modifier = MODIFIERS[special ? cycle[level % 3] : "none"];
   return {
     ...c,
+    deck: c.deck.map((id) => {
+      let card = id;
+      while (FOE_FROM[card] && level < FOE_FROM[card]![0]) card = FOE_FROM[card]![1];
+      return card;
+    }),
     level,
     isBoss,
     modifier,
-    power: (level === 1 ? 0.75 : level === 2 ? 0.88 : 0.93 + (level - 3) * 0.027) * (isBoss && level >= 10 ? 0.955 : 1),
+    power: (level === 1 ? 0.75 : level === 2 ? 0.88 : 0.95 + (level - 3) * 0.038) * (isBoss && level >= 10 ? 0.93 : 1),
     skill: level === 1 ? 0.15 : Math.min(1, 0.4 + (level - 2) * 0.1),
-    elixirRate: level === 1 ? 0.65 : level === 2 ? 0.88 : Math.min(1.22, 1 + (level - 3) * 0.015),
+    crystalRate: level === 1 ? 0.65 : level === 2 ? 0.88 : Math.min(1.22, 1 + (level - 3) * 0.015),
     castleHp: Math.round((level === 1 ? 1700 : 1900 + Math.min(level, 30) * 90) * (isBoss ? 0.95 : 1)),
   };
 }

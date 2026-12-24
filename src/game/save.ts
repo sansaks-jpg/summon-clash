@@ -15,7 +15,7 @@ export interface Save {
   sound: boolean;
 }
 
-const KEY = "summonClash_web_v1";
+const KEY = "summonClash_web_v2";
 
 const fresh = (): Save => ({
   level: 1, gold: 0, trophies: 0, streak: 0, chest: 0, chestsOpened: 0,
@@ -24,6 +24,16 @@ const fresh = (): Save => ({
 
 export function isUnlocked(s: Save, id: CardId) {
   return s.level > (UNLOCK_AT[id] ?? 0);
+}
+
+/** Lengkapi pasukan sampai 6 kartu (atau sebanyak yang sudah terbuka). */
+export function fillDeck(s: Save, deck: CardId[]): CardId[] {
+  const out = deck.slice(0, DECK_SIZE);
+  for (const id of PLAYER_CARDS) {
+    if (out.length >= DECK_SIZE) break;
+    if (!out.includes(id) && isUnlocked(s, id)) out.push(id);
+  }
+  return out.length ? out : START_DECK.slice();
 }
 
 export function loadSave(): Save {
@@ -38,7 +48,7 @@ export function loadSave(): Save {
     const deck = Array.isArray(s.deck)
       ? [...new Set(s.deck)].filter((c) => PLAYER_CARDS.includes(c) && CARDS[c] && isUnlocked(s, c))
       : [];
-    s.deck = deck.length === DECK_SIZE ? deck : START_DECK.slice();
+    s.deck = fillDeck(s, deck);
     s.levels = s.levels && typeof s.levels === "object" ? s.levels : {};
     return s;
   } catch {
@@ -96,6 +106,7 @@ export function applyResult(s: Save, winner: number, crowns: number, level: numb
     gold = 15 + level * 2;
     trophies = draw ? 0 : -Math.min(s.trophies, 14);
   }
+  next.deck = fillDeck(next, next.deck);
   next.gold = s.gold + gold + chestGold;
   next.trophies = s.trophies + trophies;
   return { save: next, reward: { won, draw, crowns, gold, trophies, firstWin, streak: next.streak, chestGold, unlocked } };

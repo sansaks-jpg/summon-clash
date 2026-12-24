@@ -54,10 +54,20 @@ export function unlockAudio() {
   syncMusic();
 }
 
+// Jeda minimal tiap suara (ms) supaya aksi beruntun tidak jadi bising
+const GAP: Partial<Record<SfxName, number>> = {
+  horn: 6000, click: 120, card: 220, summon: 280, hit: 140, crit: 320, arrow: 220,
+  fire: 300, ice: 300, slash: 320, coin: 350, evolve: 400,
+};
+const MAX_VOICES = 5;
+let voices = 0;
+
 export function sfx(name: SfxName, volume = 0.7) {
   if (!soundOn || !ctx || document.hidden) return;
   const now = performance.now();
-  if (now - (last[name] ?? 0) < 90) return; // cegah suara menumpuk jadi bising
+  if (now - (last[name] ?? -1e9) < (GAP[name] ?? 150)) return;
+  const important = name === "victory" || name === "defeat" || name === "evolve";
+  if (voices >= MAX_VOICES && !important) return;
   last[name] = now;
   void load(SFX[name]).then((buf) => {
     if (!buf || !ctx) return;
@@ -67,6 +77,8 @@ export function sfx(name: SfxName, volume = 0.7) {
     s.playbackRate.value = 0.95 + Math.random() * 0.1;
     g.gain.value = volume;
     s.connect(g).connect(ctx.destination);
+    voices++;
+    s.onended = () => voices--;
     s.start();
   });
 }

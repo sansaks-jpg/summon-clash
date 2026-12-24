@@ -1,56 +1,42 @@
-// Uji keseimbangan tanpa tampilan: npm exec esbuild lalu jalankan dengan node.
-import { CARDS, START_DECK, getOpponent, type CardId } from "../src/game/data";
-import { createMatch, playCard, step, think, type Lane, type Match } from "../src/game/engine";
+// Bot melawan AI di tiap babak, untuk mengecek keseimbangan.
+import { getOpponent } from "../src/game/data";
+import { createMatch, step, think, setStance, useUlti, collectCrate, type Match } from "../src/game/engine";
+import { fillDeck, type Save } from "../src/game/save";
 
-let seed = 1;
-const rng = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+function rngFrom(seed: number) {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
 
-type Bot = (m: Match, memo: { push: Match["aiPush"]; wait: number }) => void;
-const bots: Record<string, Bot> = {
-  diam: () => {},
-  asal: (m) => {
-    const ok = m.me.hand.map((id, i) => [id, i] as const).filter(([id]) => CARDS[id].cost <= m.me.elixir);
-    if (ok.length) {
-      const [id, i] = ok[Math.floor(rng() * ok.length)];
-      playCard(m, 1, i, (rng() < 0.5 ? 0 : 1) as Lane, CARDS[id].spell ? 120 + rng() * 210 : undefined);
-    }
-  },
-  satuJalur: (m) => {
-    const i = m.me.hand.findIndex((id) => !CARDS[id].spell && CARDS[id].cost <= m.me.elixir);
-    if (i >= 0) playCard(m, 1, i, 0);
-  },
-  pintar: (m, memo) => think(m, 1, 0.9, 6, memo),
-  turtle: (m, memo) => { m.hold = true; think(m, 1, 0.9, 6, memo); },
-  gelombang: (m, memo) => {
-    const n = m.units.filter((u) => u.side === 1).length;
-    if (n >= 4) m.hold = false;
-    else if (n <= 1) m.hold = true;
-    think(m, 1, 0.9, 6, memo);
-  },
-};
-
-const N = 200;
-const levels = process.argv.slice(2).map(Number);
-for (const L of levels.length ? levels : [1, 2, 3, 5, 7, 10]) {
-  const out: string[] = [];
-  for (const [name, bot] of Object.entries(bots)) {
-    let win = 0, dur = 0;
-    for (let n = 0; n < N; n++) {
-      seed = 1000 + n * 77 + L;
-      const lv = 1 + Math.floor((L - 1) / 3);
-      const deck: CardId[] = L > 2 ? ["cat", "trio", "owl", "golem", "dragon", "meteor"] : START_DECK;
-      const m = createMatch(getOpponent(L), deck, Object.fromEntries(deck.map((d) => [d, lv])), { rng });
-      const memo = { push: null as Match["aiPush"], wait: 0 };
+for (const skill of [0.35, 0.8]) {
+  console.log(`--- bot skill ${skill} ---`);
+  for (const level of [1, 2, 3, 4, 5, 6, 8, 10, 13, 16]) {
+    let win = 0, time = 0;
+    const N = 60;
+    for (let i = 0; i < N; i++) {
+      const cardLv = 1 + Math.floor(level / 4);
+      const save = { level } as Save;
+      const deck = fillDeck(save, level > 8 ? ["lion", "dragon", "owl", "turtle", "frog", "meteor"] : ["cat", "trio", "owl"]);
+      const m: Match = createMatch(getOpponent(level), deck, Object.fromEntries(deck.map((c) => [c, cardLv])), { rng: rngFrom(i * 977 + level) });
+      const memo = { push: m.aiPush };
+      let think_t = 0;
       while (m.winner === null) {
-        memo.wait -= 0.05;
-        if (memo.wait <= 0) { memo.wait = 0.6; bot(m, memo); }
-        step(m, 0.05);
+        think_t -= 1 / 40;
+        if (think_t <= 0) {
+          think_t = 1;
+          think(m, 1, skill, 7, memo);
+          if (m.rage >= 100) useUlti(m);
+          if (m.crates.length && skill > 0.5) collectCrate(m, m.crates[0].id);
+          setStance(m, "charge");
+        }
+        step(m, 1 / 40);
         m.events.length = 0;
       }
       if (m.winner === 1) win++;
-      dur += m.t;
+      time += m.t;
     }
-    out.push(`${name} ${String(Math.round((win / N) * 100)).padStart(3)}% (${Math.round(dur / N)}s)`);
+    console.log(`babak ${level}: menang ${Math.round((win / N) * 100)}%  durasi ${Math.round(time / N)}s`);
   }
-  console.log(`Babak ${L}: ` + out.join(" | "));
 }

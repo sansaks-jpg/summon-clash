@@ -85,7 +85,7 @@ export default function Result({ save, summary, reward, onAgain, onMenu, onDeck 
             <CardFace id={reward.unlocked} w={62} />
             <div>
               <div className="font-display text-xl">Kartu baru: {CARDS[reward.unlocked].name}</div>
-              <div className="text-sm">{CARDS[reward.unlocked].role}. Pasang lewat menu Pasukan.</div>
+              <div className="text-sm">{CARDS[reward.unlocked].role}. {save.deck.includes(reward.unlocked) ? "Sudah masuk pasukanmu." : "Pasang lewat menu Pasukan."}</div>
             </div>
           </div>
         )}
