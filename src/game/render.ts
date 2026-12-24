@@ -1,6 +1,6 @@
 // Renderer canvas untuk arena 450x800 (koordinat logis).
 import { BG, CASTLE_FOE, CASTLE_FOE_DAMAGED, CASTLE_ME, CASTLE_ME_DAMAGED, FX_FREEZE, FX_METEOR, PROJ_ARROW, PROJ_DARK, PROJ_FIRE, PROJ_ICE, PROP_ALTAR, PROP_CRATE, PROP_MINE, SHEETS, img } from "./assets";
-import { CARDS } from "./data";
+import { CARDS, HEROES, chapterInfo } from "./data";
 import { ALTAR, BACK_X, CASTLE_X, HOLD_X, LANE_Y, unitY, type Crate, type Lane, type Match, type Unit } from "./engine";
 
 interface Particle { x: number; y: number; vx: number; vy: number; t: number; max: number; col: string; r: number }
@@ -16,10 +16,11 @@ export interface Fx {
   meteors: { x: number; y: number; t: number }[];
   shake: number;
   roar: number;
+  roarCol: string;
   flash: { me: number; foe: number };
 }
 
-export const createFx = (): Fx => ({ parts: [], texts: [], rings: [], warns: [], meteors: [], shake: 0, roar: 0, flash: { me: 0, foe: 0 } });
+export const createFx = (): Fx => ({ parts: [], texts: [], rings: [], warns: [], meteors: [], shake: 0, roar: 0, roarCol: "#ffcd3c", flash: { me: 0, foe: 0 } });
 
 function burst(fx: Fx, x: number, y: number, col: string, n: number, speed: number) {
   for (let i = 0; i < n && fx.parts.length < 220; i++) {
@@ -79,7 +80,14 @@ export function consumeEvents(m: Match, fx: Fx) {
         fx.texts.push({ x: e.x, y: e.y, t: -0.4, text: e.text, col: "#ffe27a", size: 22 });
         burst(fx, e.x, e.y + 26, "#ffe27a", 16, 110);
         break;
+      case "combo":
+        fx.texts.push({ x: e.x, y: e.y, t: -0.5, text: `${e.n}x COMBO! +◆`, col: "#7ff3ff", size: Math.min(30, 17 + e.n * 2.5) });
+        break;
+      case "elite":
+        fx.shake = Math.max(fx.shake, 4);
+        break;
       case "ulti":
+        fx.roarCol = HEROES[e.hero].color;
         fx.roar = 0.8;
         fx.shake = 9;
         break;
@@ -148,6 +156,20 @@ function drawUnit(c: CanvasRenderingContext2D, u: Unit, T: number) {
   c.lineWidth = 2.5;
   ellipse(c, u.x, y, box * 0.26, box * 0.085);
   c.stroke();
+
+  if (u.elite) {
+    c.fillStyle = `rgba(255,214,70,${0.34 + Math.sin(T * 6) * 0.1})`;
+    ellipse(c, u.x, y, box * 0.36, box * 0.13);
+    c.fill();
+    c.font = '14px "Lilita One", sans-serif';
+    c.textAlign = "center";
+    c.lineWidth = 3.5;
+    c.strokeStyle = "#2a1a10";
+    const sy0 = y - u.s.size - 4 - lift + Math.sin(T * 4) * 2;
+    c.strokeText("★ ELIT", u.x, sy0);
+    c.fillStyle = "#ffdc55";
+    c.fillText("★ ELIT", u.x, sy0);
+  }
 
   if (u.buff > 0 || (u.s.charge && u.run > 1.2)) {
     c.fillStyle = u.buff > 0 ? "rgba(255,205,60,.45)" : "rgba(255,255,255,.4)";
@@ -343,6 +365,11 @@ export function draw(c: CanvasRenderingContext2D, m: Match, fx: Fx, aim: Aim, T:
   const bg = img(BG);
   if (fx.shake > 0) c.translate((Math.random() - 0.5) * fx.shake, (Math.random() - 0.5) * fx.shake);
   if (bg.complete) c.drawImage(bg, -6, -6, 462, 812);
+  const tintCol = chapterInfo(m.opp.chapter).tint;
+  if (tintCol) {
+    c.fillStyle = tintCol;
+    c.fillRect(-6, -6, 462, 812);
+  }
   if (m.opp.modifier.id === "fury") {
     c.fillStyle = "rgba(130,20,30,.2)";
     c.fillRect(-6, -6, 462, 812);
@@ -440,7 +467,7 @@ export function draw(c: CanvasRenderingContext2D, m: Match, fx: Fx, aim: Aim, T:
   drawCastle(c, -1, m.foe.hp / m.foe.max, fx.flash.foe);
   const sorted = [...m.units].sort((a, b) => unitY(a) - unitY(b));
   for (const u of sorted) if (u.lane === 0) drawUnit(c, u, T);
-  drawAltar(c, m, T);
+  if (m.opp.feats.altar) drawAltar(c, m, T);
   for (const u of sorted) if (u.lane === 1) drawUnit(c, u, T);
   for (const cr of m.crates) drawCrate(c, cr, T);
 
@@ -520,12 +547,15 @@ export function draw(c: CanvasRenderingContext2D, m: Match, fx: Fx, aim: Aim, T:
 
   if (fx.roar > 0) {
     const k = 1 - fx.roar / 0.8;
-    c.strokeStyle = `rgba(255,205,60,${1 - k})`;
+    c.globalAlpha = 1 - k;
+    c.strokeStyle = fx.roarCol;
     c.lineWidth = 14 * (1 - k) + 2;
     ellipse(c, CASTLE_X[1], 420, k * 440, k * 200);
     c.stroke();
-    c.fillStyle = `rgba(255,190,50,${(1 - k) * 0.18})`;
+    c.globalAlpha = (1 - k) * 0.2;
+    c.fillStyle = fx.roarCol;
     c.fillRect(-6, -6, 462, 812);
+    c.globalAlpha = 1;
   }
 
   // peringatan: lawan sedang memanggil pasukan

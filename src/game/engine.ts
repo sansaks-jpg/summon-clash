@@ -1,5 +1,5 @@
 // Simulasi pertempuran murni (tanpa DOM). Tampilan & suara membaca `events`.
-import { CARDS, type CardId, type Opponent, type Sprite, type UnitStats, cardPower } from "./data";
+import { CARDS, type CardId, type Opponent, type Sprite, type UnitStats, type HeroId, cardPower } from "./data";
 
 export type Side = 1 | -1; // 1 = pemain (kiri), -1 = musuh (kanan)
 export type Lane = 0 | 1;
@@ -14,12 +14,14 @@ export const STANCE_CD = 3;
 export const MINER_COST = [3, 4, 5] as const;
 export const MINER_BONUS = 0.2;
 export const ALTAR = { x: 225, y: 414, reach: 40, bonus: 0.35 } as const;
-export const MATCH_TIME = 180;
 export const OVERTIME = 45;
 export const DOUBLE_AT = 60; // sisa detik saat kristal 2x
 export const UNIT_CAP = 14;
 const CASTLE_RANGE = 100;
-const CRYSTAL_SEC = 2.5;
+const CRYSTAL_SEC = 2.4;
+/** Setelah kartu dimainkan sekian kali, mainan berikutnya menjadi ELIT. */
+export const ELITE_CHARGE = 2;
+export const ELITE_BOOST = 1.45;
 
 export type Stance = "back" | "hold" | "charge";
 export type CrateKind = "crystal" | "bomb" | "heal" | "rage";
@@ -51,6 +53,7 @@ export interface Unit {
   healT: number;
   summonT: number;
   flash: number;
+  elite: boolean;
 }
 
 export interface Shot {
@@ -78,7 +81,9 @@ export type GameEvent =
   | { type: "altar"; side: Side }
   | { type: "crate" }
   | { type: "pickup"; x: number; y: number; text: string }
-  | { type: "ulti" }
+  | { type: "ulti"; hero: HeroId }
+  | { type: "combo"; n: number; x: number; y: number }
+  | { type: "elite"; side: Side; card: CardId }
   | { type: "end" };
 
 export interface Army {
@@ -114,11 +119,15 @@ export interface Match {
   events: GameEvent[];
   winner: Side | 0 | null;
   nextId: number;
+  hero: HeroId;
+  /** progres kartu menuju ELIT */
+  charge: Partial<Record<CardId, number>>;
+  combo: { n: number; t: number };
   aiThink: number;
   aiPush: { lane: Lane; left: number } | null;
   aiEnabled: boolean;
   rng: () => number;
-  stats: { dealt: number; taken: number; played: number; kills: number };
+  stats: { dealt: number; taken: number; played: number; kills: number; combo: number };
 }
 
 function shuffle<T>(a: T[], rng: () => number) {
@@ -134,22 +143,25 @@ export function createMatch(
   opp: Opponent,
   deck: CardId[],
   levels: Partial<Record<CardId, number>>,
-  opts: { rng?: () => number; ordered?: boolean } = {},
+  opts: { rng?: () => number; ordered?: boolean; hero?: HeroId; assist?: number } = {},
 ): Match {
   const rng = opts.rng ?? Math.random;
+  // Bantuan setelah kalah beruntun di babak yang sama
+  const assist = Math.min(3, opts.assist ?? 0);
+  if (assist) opp = { ...opp, power: opp.power * (1 - 0.05 * assist) };
   const mine = opts.ordered ? deck.slice() : shuffle(deck, rng);
   const theirs = shuffle(opp.deck, rng);
   const hpMul = opp.modifier.id === "glass" ? 0.65 : 1;
   const avg = deck.reduce((n, c) => n + (levels[c] ?? 1), 0) / deck.length;
-  const myHp = Math.round((2300 + (avg - 1) * 180) * hpMul);
+  const myHp = Math.round((2300 + (avg - 1) * 180) * (1 + assist * 0.1) * hpMul * (opp.kind === "rush" ? 0.65 : 1));
   const foeHp = Math.round(opp.castleHp * hpMul);
   return {
     opp,
     t: 0,
-    timeLeft: MATCH_TIME,
+    timeLeft: opp.duration,
     overtime: false,
     double: false,
-    me: { crystal: 5, miners: 0, hand: mine.slice(0, 4), queue: mine.slice(4), hp: myHp, max: myHp, cool: 0, levels },
+    me: { crystal: 5 + assist, miners: 0, hand: mine.slice(0, 4), queue: mine.slice(4), hp: myHp, max: myHp, cool: 0, levels },
     foe: { miners: 0, crystal: opp.level === 1 ? 2 : 4, hand: theirs.slice(0, 4), queue: theirs.slice(4), hp: foeHp, max: foeHp, cool: 0, levels: {} },
     units: [],
     shots: [],
@@ -165,11 +177,14 @@ export function createMatch(
     events: [],
     winner: null,
     nextId: 1,
+    hero: opts.hero ?? "roar",
+    charge: {},
+    combo: { n: 0, t: 0 },
     aiThink: 2,
     aiPush: null,
     aiEnabled: true,
     rng,
-    stats: { dealt: 0, taken: 0, played: 0, kills: 0 },
+    stats: { dealt: 0, taken: 0, played: 0, kills: 0, combo: 0 },
   };
 }
 
@@ -179,9 +194,10 @@ export function unitY(u: Unit) {
   return LANE_Y[u.lane] + u.dy;
 }
 
-function spawnUnits(m: Match, side: Side, card: CardId, lane: Lane, at?: number) {
-  const s = CARDS[card].unit!;
-  const power = side === 1 ? cardPower(m.me.levels[card] ?? 1) : m.opp.power;
+function spawnUnits(m: Match, side: Side, card: CardId, lane: Lane, at?: number, elite = false) {
+  const base = CARDS[card].unit!;
+  const s = elite ? { ...base, size: base.size * 1.18 } : base;
+  const power = (side === 1 ? cardPower(m.me.levels[card] ?? 1) : m.opp.power) * (elite ? ELITE_BOOST : 1);
   const room = UNIT_CAP - m.units.filter((u) => u.side === side).length;
   for (let i = 0; i < Math.min(s.count, room); i++) {
     const x = (at ?? SPAWN_X[side]) - side * i * 13 + (m.rng() - 0.5) * 6;
@@ -190,7 +206,7 @@ function spawnUnits(m: Match, side: Side, card: CardId, lane: Lane, at?: number)
       id: m.nextId++, side, card, s, lane, x, dy,
       hp: s.hp * power, max: s.hp * power, dmg: s.dmg * power,
       cd: 0.3, moving: false, face: side, anim: m.rng() * 4, atk: 0, hitDone: true, target: null,
-      slow: 0, frozen: 0, spawn: 0.45, flash: 0, run: 0, buff: 0, healT: 1.2, summonT: 2.5,
+      slow: 0, frozen: 0, spawn: 0.45, flash: 0, run: 0, buff: 0, healT: 1.2, summonT: 2.5, elite,
     });
     m.events.push({ type: "spawn", x, y: LANE_Y[lane] + dy, side });
   }
@@ -209,10 +225,17 @@ export function playCard(m: Match, side: Side, slot: number, lane: Lane, x?: num
   a.crystal -= card.cost;
   a.queue.push(id);
   a.hand[slot] = a.queue.shift()!;
-  if (side === 1) m.stats.played++;
+  let elite = false;
+  if (side === 1) {
+    m.stats.played++;
+    const n = m.charge[id] ?? 0;
+    elite = n >= ELITE_CHARGE;
+    m.charge[id] = elite ? 0 : n + 1;
+    if (elite) m.events.push({ type: "elite", side, card: id });
+  }
 
   if (card.spell) {
-    const power = side === 1 ? cardPower(a.levels[id] ?? 1) : m.opp.power;
+    const power = (side === 1 ? cardPower(a.levels[id] ?? 1) : m.opp.power) * (elite ? ELITE_BOOST : 1);
     const tx = Math.max(70, Math.min(380, x ?? 225));
     m.spells.push({ side, card: id, lane, x: tx, t: 0, dur: card.spell.delay + (side === -1 ? 0.6 : 0), power });
   } else if (side === -1) {
@@ -220,14 +243,14 @@ export function playCard(m: Match, side: Side, slot: number, lane: Lane, x?: num
     m.pending.push({ card: id, lane, t: 0.9 });
     m.events.push({ type: "warn", lane, card: id });
   } else {
-    spawnUnits(m, side, id, lane);
+    spawnUnits(m, side, id, lane, undefined, elite);
   }
   return true;
 }
 
 /** Ganti komando pasukan. Diberi jeda supaya tidak bisa di-spam. */
 export function setStance(m: Match, stance: Stance): boolean {
-  if (m.winner !== null || m.stance === stance || m.stanceCd > 0) return false;
+  if (m.winner !== null || !m.opp.feats.stance || m.stance === stance || m.stanceCd > 0) return false;
   m.stance = stance;
   m.stanceCd = STANCE_CD;
   return true;
@@ -235,32 +258,50 @@ export function setStance(m: Match, stance: Stance): boolean {
 
 export function hireMiner(m: Match, side: Side): boolean {
   const a = army(m, side);
-  if (m.winner !== null || a.miners >= MINER_COST.length || a.crystal < MINER_COST[a.miners]) return false;
+  if (m.winner !== null || !m.opp.feats.miners || a.miners >= MINER_COST.length || a.crystal < MINER_COST[a.miners]) return false;
   a.crystal -= MINER_COST[a.miners];
   a.miners++;
   m.events.push({ type: "miner", side });
   return true;
 }
 
-/** Jurus Raja: pulihkan & kobarkan pasukan sendiri, pentalkan lawan. */
+/** Jurus pamungkas hero yang dipilih. */
 export function useUlti(m: Match): boolean {
   if (m.winner !== null || m.rage < 100) return false;
   m.rage = 0;
+  m.events.push({ type: "ulti", hero: m.hero });
+  const avg = Object.values(m.me.levels).reduce((n, l) => Math.max(n, l ?? 1), 1);
+  const pow = cardPower(avg);
+  const hero = m.hero;
+  if (hero === "fortress") {
+    m.me.hp = Math.min(m.me.max, m.me.hp + m.me.max * 0.25);
+  }
   for (const u of m.units) {
     if (u.side === 1) {
-      u.hp = Math.min(u.max, u.hp + u.max * 0.35);
-      u.buff = 6;
-      u.frozen = 0;
-      u.slow = 0;
-      m.events.push({ type: "heal", x: u.x, y: unitY(u) - u.s.size * 0.5 });
-    } else {
+      if (hero === "roar" || hero === "fortress") {
+        u.hp = Math.min(u.max, u.hp + u.max * (hero === "roar" ? 0.35 : 0.6));
+        u.buff = hero === "roar" ? 6 : 8;
+        u.frozen = 0;
+        u.slow = 0;
+        m.events.push({ type: "heal", x: u.x, y: unitY(u) - u.s.size * 0.5 });
+      }
+    } else if (hero === "roar") {
       u.x = Math.min(SPAWN_X[-1], u.x + 42);
       u.frozen = Math.max(u.frozen, 1.2);
       u.atk = 0;
-      hurtUnit(m, u, 60);
+      hurtUnit(m, u, 60 * pow);
+    } else if (hero === "blizzard") {
+      u.frozen = 4;
+      u.atk = 0;
+      m.events.push({ type: "blast", x: u.x, y: unitY(u), kind: "freeze", radius: 26 });
+      hurtUnit(m, u, 90 * pow);
+    } else if (hero === "inferno") {
+      m.events.push({ type: "boom", x: u.x, y: unitY(u), radius: 34 });
+      hurtUnit(m, u, 210 * pow);
     }
   }
-  m.events.push({ type: "ulti" });
+  if (hero === "inferno") hurtCastle(m, -1, 160 * pow);
+  m.rage = 0; // jurus tidak boleh mengisi dirinya sendiri
   return true;
 }
 
@@ -313,7 +354,17 @@ function hurtUnit(m: Match, u: Unit, dmg: number) {
   u.flash = 0.12;
   m.events.push({ type: "hit", x: u.x, y: unitY(u) - u.s.size * 0.6, dmg, side: u.side, big: dmg >= 90 });
   if (u.hp <= 0) {
-    if (u.side === -1) m.stats.kills++;
+    if (u.side === -1) {
+      m.stats.kills++;
+      // Tumbang beruntun dalam waktu singkat memberi bonus kristal
+      m.combo.n = m.combo.t > 0 ? m.combo.n + 1 : 1;
+      m.combo.t = 2.5;
+      m.stats.combo = Math.max(m.stats.combo, m.combo.n);
+      if (m.combo.n >= 2) {
+        m.me.crystal = Math.min(10, m.me.crystal + 0.5);
+        m.events.push({ type: "combo", n: m.combo.n, x: u.x, y: unitY(u) - 50 });
+      }
+    }
     m.events.push({ type: "death", x: u.x, y: unitY(u), side: u.side });
   }
 }
@@ -569,7 +620,7 @@ export function think(m: Match, side: Side, skill: number, patience: number, mem
   const a = army(m, side);
   const enemy = -side as Side;
   // Ekonomi: rekrut penambang saat keadaan aman
-  const maxMiners = m.opp.level <= 1 ? 0 : m.opp.level <= 3 ? 1 : 2;
+  const maxMiners = m.opp.level <= 2 ? 0 : m.opp.level <= 3 ? 1 : 2;
   const safe = !m.units.some((u) => u.side === enemy && (u.x - 225) * enemy > 0);
   if (safe && a.miners < (side === 1 ? 2 : maxMiners) && a.crystal >= MINER_COST[a.miners] + 1 && m.rng() < 0.12 + skill * 0.15) {
     if (hireMiner(m, side)) return;
@@ -669,7 +720,7 @@ function stepCrates(m: Match, dt: number) {
   m.crates = m.crates.filter((c) => c.t < c.life);
   m.nextCrate -= dt;
   if (m.nextCrate > 0 || m.crates.length) return;
-  m.nextCrate = 14 + m.rng() * 7;
+  m.nextCrate = m.opp.kind === "bounty" ? 6 + m.rng() * 3 : 14 + m.rng() * 7;
   const kinds: CrateKind[] = ["crystal", "bomb", "heal", "rage"];
   m.crates.push({
     id: m.nextId++, kind: kinds[Math.floor(m.rng() * kinds.length)],
@@ -704,10 +755,11 @@ export function step(m: Match, dt: number) {
   m.me.crystal = Math.min(10, m.me.crystal + base * incomeMul(m, 1));
   m.foe.crystal = Math.min(10, m.foe.crystal + base * incomeMul(m, -1) * m.opp.crystalRate);
   m.stanceCd = Math.max(0, m.stanceCd - dt);
+  m.combo.t = Math.max(0, m.combo.t - dt);
   if (m.aiEnabled) {
     addRage(m, dt * 0.8);
-    stepAltar(m, dt);
-    stepCrates(m, dt);
+    if (m.opp.feats.altar) stepAltar(m, dt);
+    if (m.opp.feats.crates) stepCrates(m, dt);
   }
 
   if (m.aiEnabled) {

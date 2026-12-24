@@ -48,19 +48,22 @@ img { -webkit-user-drag: none; }
   background: var(--face);
   border: 3px solid var(--color-ink);
   border-radius: 14px;
-  box-shadow: 0 6px 0 var(--lip), 0 9px 0 var(--color-ink), inset 0 3px 0 rgb(255 255 255 / 0.4);
+  box-shadow: 0 5px 0 var(--lip), 0 8px 0 var(--color-ink), inset 0 2px 0 rgb(255 255 255 / 0.35);
   font-family: var(--font-display);
   letter-spacing: 0.02em;
-  transition: transform 0.06s, box-shadow 0.06s;
+  transition: transform 0.08s ease-out, box-shadow 0.08s ease-out, filter 0.12s ease-out;
+}
+.btn:hover:not(:disabled) {
+  filter: brightness(1.04);
 }
 .btn:active:not(:disabled) {
-  transform: translateY(5px);
-  box-shadow: 0 1px 0 var(--lip), 0 4px 0 var(--color-ink), inset 0 3px 0 rgb(255 255 255 / 0.4);
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--lip), 0 4px 0 var(--color-ink), inset 0 2px 0 rgb(255 255 255 / 0.35);
 }
 .btn:disabled { --face: #b9ab92; --lip: #7d715e; color: #5a4d3c; }
 .btn-blue { --face: #3d97ee; --lip: #1c5a9e; color: #fff; }
 .btn-red { --face: #e0554a; --lip: #932419; color: #fff; }
-.btn-green { --face: #66bd47; --lip: #35751f; color: #fff; }
+.btn-green { --face: #5bb33e; --lip: #326e1d; color: #fff; }
 .btn-parch { --face: var(--color-parch-light); --lip: #bd9f66; }
 
 .panel {
@@ -73,6 +76,19 @@ img { -webkit-user-drag: none; }
   background-color: var(--color-wood);
   background-image: repeating-linear-gradient(0deg, transparent 0 30px, rgb(42 26 16 / 0.28) 30px 33px);
 }
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px 0 6px;
+  border: 2.5px solid var(--color-ink);
+  border-radius: 999px;
+  background: rgb(30 22 46 / 0.85);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 18px;
+}
 .outline-text {
   color: #fff;
   -webkit-text-stroke: 5px var(--color-ink);
@@ -80,16 +96,25 @@ img { -webkit-user-drag: none; }
 }
 }
 
-@keyframes pop { from { transform: scale(0.55); opacity: 0; } 70% { transform: scale(1.06); opacity: 1; } to { transform: scale(1); } }
-@keyframes bob { 50% { transform: translateY(-7px); } }
-@keyframes nudge { 50% { box-shadow: 0 0 0 7px rgb(255 226 90 / 0.9); } }
-@keyframes banner { 0% { transform: translateX(-60px); opacity: 0; } 12%, 85% { transform: none; opacity: 1; } 100% { transform: translateX(60px); opacity: 0; } }
-.pop { animation: pop 0.35s ease-out both; }
-.bob { animation: bob 1.6s ease-in-out infinite; }
-.nudge { animation: nudge 0.9s ease-in-out infinite; }
-.banner { animation: banner 2s ease-out both; }
+@keyframes pop { from { transform: scale(0.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes shine { 0%, 60% { transform: translateX(-180%) skewX(-20deg); } 100% { transform: translateX(520%) skewX(-20deg); } }
+@keyframes banner { 0% { transform: translateY(-14px); opacity: 0; } 12%, 85% { transform: none; opacity: 1; } 100% { transform: translateY(-10px); opacity: 0; } }
+@keyframes sprite { 0% { background-position-x: 0%; } 25% { background-position-x: 33.333%; } 50% { background-position-x: 66.666%; } 75%, 100% { background-position-x: 100%; } }
+@keyframes slide-l { from { transform: translateX(-100%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes slide-r { from { transform: translateX(100%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rise { from { transform: translateY(18px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sprite-anim { animation: sprite .7s steps(1) infinite; }
+.shine { position: relative; overflow: hidden; }
+.shine::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 22%; background: rgb(255 255 255 / .42); animation: shine 2.8s ease-in-out infinite; pointer-events: none; }
+.elite-frame { box-shadow: 0 0 0 3px #ffd23f, 0 4px 10px rgb(42 26 16 / 0.55); }
+.slide-l { animation: slide-l .28s cubic-bezier(.22, 1, .36, 1) both; }
+.slide-r { animation: slide-r .28s cubic-bezier(.22, 1, .36, 1) both; }
+.rise { animation: rise .22s cubic-bezier(.22, 1, .36, 1) both; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.pop { animation: pop .2s cubic-bezier(.22, 1, .36, 1) both; }
+.banner { animation: banner 1.8s ease-out both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .bob, .pop, .banner { animation-duration: 0.01ms; animation-iteration-count: 1; }
+  .pop, .banner, .rise, .slide-l, .slide-r { animation-duration: 0.01ms; animation-iteration-count: 1; }
   .banner { opacity: 1; }
 }

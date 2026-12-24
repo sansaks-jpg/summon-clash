@@ -1,4 +1,17 @@
-import { CARDS, PLAYER_CARDS, START_DECK, UNLOCK_AT, DECK_SIZE, CHEST_CROWNS, type CardId } from "./data";
+import {
+  CARDS, CHEST_CROWNS, DECK_SIZE, HEROES, HERO_IDS, MAX_CARD_LEVEL, PLAYER_CARDS, RARITY, START_DECK, UNLOCK_AT,
+  copiesNeeded, getOpponent, rarityOf, upgradeCost, type CardId, type HeroId,
+} from "./data";
+
+export interface CardDrop { id: CardId; n: number }
+export type ChestTier = "wood" | "gold" | "magic";
+
+/** Hadiah yang belum diambil. Disimpan agar tidak hilang kalau game ditutup. */
+export type Pending =
+  | { kind: "unlock"; card: CardId }
+  | { kind: "hero"; hero: HeroId }
+  | { kind: "draft"; options: CardDrop[] }
+  | { kind: "chest"; tier: ChestTier; title: string; gold: number; cards: CardDrop[] };
 
 export interface Save {
   level: number; // babak yang sedang dihadapi
@@ -9,7 +22,14 @@ export interface Save {
   chestsOpened: number;
   deck: CardId[];
   levels: Partial<Record<CardId, number>>;
+  copies: Partial<Record<CardId, number>>;
+  stars: Record<number, number>;
+  fails: number; // kalah beruntun di babak saat ini
+  hero: HeroId;
+  pending: Pending[];
+  lastDaily: string;
   lastWinDay: string;
+  speed: number;
   tutorialDone: boolean;
   music: boolean;
   sound: boolean;
@@ -19,11 +39,32 @@ const KEY = "summonClash_web_v2";
 
 const fresh = (): Save => ({
   level: 1, gold: 0, trophies: 0, streak: 0, chest: 0, chestsOpened: 0,
-  deck: START_DECK.slice(), levels: {}, lastWinDay: "", tutorialDone: false, music: true, sound: true,
+  deck: START_DECK.slice(), levels: {}, copies: {}, stars: {}, fails: 0, hero: "roar", pending: [],
+  lastDaily: "", lastWinDay: "", speed: 1, tutorialDone: false, music: true, sound: true,
 });
 
-export function isUnlocked(s: Save, id: CardId) {
-  return s.level > (UNLOCK_AT[id] ?? 0);
+export const today = () => new Date().toLocaleDateString("en-CA");
+
+export const isUnlocked = (s: Save, id: CardId) => s.level > (UNLOCK_AT[id] ?? 0);
+export const heroUnlocked = (s: Save, id: HeroId) => s.level > HEROES[id].unlock;
+export const cardLevel = (s: Save, id: CardId) => s.levels[id] ?? 1;
+export const cardCopies = (s: Save, id: CardId) => s.copies[id] ?? 0;
+
+export function canUpgrade(s: Save, id: CardId) {
+  const l = cardLevel(s, id);
+  return isUnlocked(s, id) && l < MAX_CARD_LEVEL && cardCopies(s, id) >= copiesNeeded(l) && s.gold >= upgradeCost(l);
+}
+export const upgradableCount = (s: Save) => PLAYER_CARDS.filter((id) => canUpgrade(s, id)).length;
+
+export function upgradeCard(s: Save, id: CardId): Save {
+  if (!canUpgrade(s, id)) return s;
+  const l = cardLevel(s, id);
+  return {
+    ...s,
+    gold: s.gold - upgradeCost(l),
+    levels: { ...s.levels, [id]: l + 1 },
+    copies: { ...s.copies, [id]: cardCopies(s, id) - copiesNeeded(l) },
+  };
 }
 
 /** Lengkapi pasukan sampai 6 kartu (atau sebanyak yang sudah terbuka). */
@@ -41,7 +82,7 @@ export function loadSave(): Save {
     const raw = JSON.parse(localStorage.getItem(KEY) || "null");
     if (!raw || typeof raw !== "object") return fresh();
     const s: Save = { ...fresh(), ...raw };
-    for (const k of ["level", "gold", "trophies", "streak", "chest", "chestsOpened"] as const) {
+    for (const k of ["level", "gold", "trophies", "streak", "chest", "chestsOpened", "fails"] as const) {
       s[k] = Math.max(0, Math.floor(Number(s[k]) || 0));
     }
     s.level = Math.max(1, s.level);
@@ -49,7 +90,10 @@ export function loadSave(): Save {
       ? [...new Set(s.deck)].filter((c) => PLAYER_CARDS.includes(c) && CARDS[c] && isUnlocked(s, c))
       : [];
     s.deck = fillDeck(s, deck);
-    s.levels = s.levels && typeof s.levels === "object" ? s.levels : {};
+    for (const k of ["levels", "copies", "stars"] as const) if (!s[k] || typeof s[k] !== "object") s[k] = {};
+    if (!Array.isArray(s.pending)) s.pending = [];
+    if (!HERO_IDS.includes(s.hero) || !heroUnlocked(s, s.hero)) s.hero = "roar";
+    s.speed = [1, 1.5, 2].includes(s.speed) ? s.speed : 1;
     return s;
   } catch {
     return fresh();
@@ -64,50 +108,100 @@ export function storeSave(s: Save) {
   }
 }
 
-export const today = () => new Date().toLocaleDateString("en-CA");
+/** Ambil `count` kartu berbeda; kartu di pasukan lebih sering muncul. */
+function rollCards(s: Save, count: number, mult: number, first?: CardId): CardDrop[] {
+  const pool = PLAYER_CARDS.filter((id) => isUnlocked(s, id) && cardLevel(s, id) < MAX_CARD_LEVEL && id !== first);
+  const picked: CardId[] = first ? [first] : [];
+  while (picked.length < count && pool.length) {
+    const weights = pool.map((id) => (s.deck.includes(id) ? 3 : 1));
+    let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+    const i = weights.findIndex((w) => (r -= w) <= 0);
+    picked.push(...pool.splice(Math.max(0, i), 1));
+  }
+  return picked.map((id) => ({ id, n: Math.max(1, Math.round(RARITY[rarityOf(id)].copies * mult)) }));
+}
 
 export interface Reward {
   won: boolean;
   draw: boolean;
+  replay: boolean;
   crowns: number;
   gold: number;
   trophies: number;
   firstWin: boolean;
   streak: number;
-  chestGold: number;
-  unlocked: CardId | null;
 }
 
 export function applyResult(s: Save, winner: number, crowns: number, level: number): { save: Save; reward: Reward } {
-  const next: Save = { ...s };
+  const next: Save = { ...s, pending: s.pending.slice() };
   const won = winner === 1;
   const draw = winner === 0;
+  const replay = level < s.level;
+  const opp = getOpponent(level);
   const firstWin = won && s.lastWinDay !== today();
   let gold: number;
-  let trophies: number;
-  let unlocked: CardId | null = null;
-  let chestGold = 0;
+  let trophies = 0;
 
   if (won) {
     next.streak = s.streak + 1;
-    gold = 45 + level * 8 + crowns * 8 + Math.min(50, (next.streak - 1) * 10);
+    gold = 50 + level * 9 + crowns * 8 + Math.min(50, (next.streak - 1) * 10);
+    if (opp.kind === "bounty") gold *= 2;
     if (firstWin) { gold *= 2; next.lastWinDay = today(); }
-    trophies = 28 + crowns * 2;
-    next.level = level + 1;
-    next.chest = s.chest + crowns;
+    const newStars = Math.max(0, crowns - (s.stars[level] ?? (replay ? 1 : 0)));
+    next.stars = { ...s.stars, [level]: Math.max(crowns, s.stars[level] ?? 0) };
+    next.chest = s.chest + (replay ? newStars : crowns);
+
+    if (replay) {
+      gold = Math.round(gold * 0.4);
+    } else {
+      trophies = 28 + crowns * 2;
+      next.level = level + 1;
+      next.fails = 0;
+      const unlocked = PLAYER_CARDS.find((c) => !isUnlocked(s, c) && isUnlocked(next, c));
+      const hero = HERO_IDS.find((h) => !heroUnlocked(s, h) && heroUnlocked(next, h));
+      next.deck = fillDeck(next, next.deck);
+      if (unlocked) next.pending.push({ kind: "unlock", card: unlocked });
+      if (hero) next.pending.push({ kind: "hero", hero });
+      const mult = opp.kind === "elite" || opp.kind === "boss" ? 1.5 : 1;
+      const options = rollCards(next, 3, mult, unlocked);
+      if (options.length) next.pending.push({ kind: "draft", options });
+      if (opp.kind === "boss") {
+        next.pending.push({ kind: "chest", tier: "magic", title: "Peti Raja Iblis", gold: 200 + level * 20, cards: rollCards(next, 4, 2) });
+      }
+    }
     if (next.chest >= CHEST_CROWNS) {
       next.chest -= CHEST_CROWNS;
       next.chestsOpened = s.chestsOpened + 1;
-      chestGold = 120 + level * 20;
+      next.pending.push({ kind: "chest", tier: "gold", title: "Peti Mahkota", gold: 80 + level * 14, cards: rollCards(next, 3, 1.25) });
     }
-    unlocked = PLAYER_CARDS.find((c) => !isUnlocked(s, c) && isUnlocked(next, c)) ?? null;
   } else {
     if (!draw) next.streak = 0;
+    if (!replay && !draw) next.fails = s.fails + 1;
     gold = 15 + level * 2;
-    trophies = draw ? 0 : -Math.min(s.trophies, 14);
+    trophies = draw ? 0 : -Math.min(s.trophies, 12);
   }
-  next.deck = fillDeck(next, next.deck);
-  next.gold = s.gold + gold + chestGold;
+  next.gold = s.gold + gold;
   next.trophies = s.trophies + trophies;
-  return { save: next, reward: { won, draw, crowns, gold, trophies, firstWin, streak: next.streak, chestGold, unlocked } };
+  return { save: next, reward: { won, draw, replay, crowns, gold, trophies, firstWin, streak: next.streak } };
+}
+
+/** Peti gratis sekali sehari. */
+export function claimDaily(s: Save): Save {
+  if (s.lastDaily === today()) return s;
+  const chest: Pending = { kind: "chest", tier: "wood", title: "Peti Harian", gold: 40 + s.level * 8, cards: rollCards(s, 2, 1) };
+  return { ...s, lastDaily: today(), pending: [...s.pending, chest] };
+}
+
+/** Ambil hadiah paling depan. `choice` dipakai untuk pilihan kartu. */
+export function claimPending(s: Save, choice = 0): Save {
+  const [p, ...rest] = s.pending;
+  if (!p) return s;
+  const next: Save = { ...s, pending: rest, copies: { ...s.copies } };
+  const add = (d: CardDrop) => (next.copies[d.id] = (next.copies[d.id] ?? 0) + d.n);
+  if (p.kind === "draft" && p.options.length) add(p.options[Math.min(choice, p.options.length - 1)]);
+  if (p.kind === "chest") {
+    next.gold += p.gold;
+    p.cards.forEach(add);
+  }
+  return next;
 }

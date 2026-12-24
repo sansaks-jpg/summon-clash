@@ -3,8 +3,26 @@ import { paintSheet, type Painted } from "./art";
 import type { Sprite } from "./data";
 
 // Semua PNG di folder ini otomatis terpakai. Karakter tanpa berkas digambar lewat art.ts.
-const files = import.meta.glob("../assets/{sheets,props,fx,castle}*/*.png", { eager: true, import: "default", query: "?url" }) as Record<string, string>;
+const files = import.meta.glob("../assets/{sheets,props,fx,icons,castle}*/*.png", { eager: true, import: "default", query: "?url" }) as Record<string, string>;
 const rootFiles = import.meta.glob("../assets/*.png", { eager: true, import: "default", query: "?url" }) as Record<string, string>;
+
+export const UI_ICONS: Record<string, string | undefined> = Object.fromEntries(
+  Object.entries(files)
+    .filter(([k]) => k.includes("/icons/icon_"))
+    .map(([k, v]) => [k.replace(/^.*\/icon_/, "").replace(/\.png$/, ""), v]),
+);
+
+export const UI_CHESTS: Record<string, string | undefined> = Object.fromEntries(
+  Object.entries(files)
+    .filter(([k]) => k.includes("/icons/chest_"))
+    .map(([k, v]) => [k.replace(/^.*\/chest_/, "").replace(/\.png$/, ""), v]),
+);
+
+export const UI_FRAMES: Record<string, string | undefined> = Object.fromEntries(
+  Object.entries(files)
+    .filter(([k]) => k.includes("/icons/frame_"))
+    .map(([k, v]) => [k.replace(/^.*\/frame_/, "").replace(/\.png$/, ""), v]),
+);
 
 export const BG = bg;
 export const CASTLE_ME = rootFiles["../assets/castle_player.png"];

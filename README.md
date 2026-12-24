@@ -2,7 +2,15 @@
 
 Game strategi kartu 2 jalur (React + Canvas). Build menghasilkan satu berkas `dist/index.html`.
 
-- Aturan & angka kartu/lawan: `src/game/data.ts`
+## Alur permainan
+- **Peta**: bab berisi 10 babak (biasa, Serbuan Kilat, Berburu Harta, Panglima Elit, Bos).
+- **Hadiah tiap menang**: pilih 1 dari 3 kartu; kartu & hero baru terbuka di babak tertentu.
+- **Upgrade**: butuh salinan kartu + emas. Ketuk sekali untuk melihat kenaikan, ketuk lagi untuk upgrade.
+- **Di arena**: mainkan kartu yang sama 2x, yang ke-3 jadi ELIT; combo kill memberi kristal; jurus hero.
+
+## Berkas penting
+- Aturan, kartu, hero, dan desain babak: `src/game/data.ts`
+- Progresi & hadiah: `src/game/save.ts`
 - Simulasi pertempuran & AI lawan: `src/game/engine.ts`
 - Uji keseimbangan dengan bot:
   `npx esbuild scripts/balance.ts --bundle --platform=node --loader:.png=dataurl --outfile=/tmp/bal.cjs && node /tmp/bal.cjs`

@@ -1,42 +1,52 @@
-// Bot melawan AI di tiap babak, untuk mengecek keseimbangan.
-import { getOpponent } from "../src/game/data";
-import { createMatch, step, think, setStance, useUlti, collectCrate, type Match } from "../src/game/engine";
-import { fillDeck, type Save } from "../src/game/save";
+// Simulasi kampanye dengan bot: progresi kartu nyata (hadiah, peti, upgrade) lalu uji tiap babak.
+import { getOpponent, START_DECK, type CardId } from "../src/game/data";
+import { createMatch, step, think, useUlti, type Match } from "../src/game/engine";
+import { applyResult, claimPending, upgradeCard, canUpgrade, type Save } from "../src/game/save";
 
-function rngFrom(seed: number) {
-  return () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
+let seed = 7;
+const rng = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+Math.random = rng;
+
+function play(s: Save, level: number, skill: number, assist: number) {
+  const m: Match = createMatch(getOpponent(level), s.deck, s.levels, { rng, hero: s.hero, assist });
+  const memo: { push: Match["aiPush"] } = { push: null };
+  let t = 0;
+  while (m.winner === null) {
+    step(m, 1 / 20);
+    t -= 1 / 20;
+    if (t <= 0) {
+      t = 0.8;
+      think(m, 1, skill, 7, memo);
+      if (m.rage >= 100 && m.units.some((u) => u.side === -1)) useUlti(m);
+    }
+    m.events.length = 0;
+  }
+  return m;
 }
 
-for (const skill of [0.35, 0.8]) {
-  console.log(`--- bot skill ${skill} ---`);
-  for (const level of [1, 2, 3, 4, 5, 6, 8, 10, 13, 16]) {
-    let win = 0, time = 0;
-    const N = 60;
-    for (let i = 0; i < N; i++) {
-      const cardLv = 1 + Math.floor(level / 4);
-      const save = { level } as Save;
-      const deck = fillDeck(save, level > 8 ? ["lion", "dragon", "owl", "turtle", "frog", "meteor"] : ["cat", "trio", "owl"]);
-      const m: Match = createMatch(getOpponent(level), deck, Object.fromEntries(deck.map((c) => [c, cardLv])), { rng: rngFrom(i * 977 + level) });
-      const memo = { push: m.aiPush };
-      let think_t = 0;
-      while (m.winner === null) {
-        think_t -= 1 / 40;
-        if (think_t <= 0) {
-          think_t = 1;
-          think(m, 1, skill, 7, memo);
-          if (m.rage >= 100) useUlti(m);
-          if (m.crates.length && skill > 0.5) collectCrate(m, m.crates[0].id);
-          setStance(m, "charge");
-        }
-        step(m, 1 / 40);
-        m.events.length = 0;
-      }
-      if (m.winner === 1) win++;
-      time += m.t;
+const RUNS = 30;
+const SKILL = Number(process.env.SKILL ?? 0.8);
+let s: Save = {
+  level: 1, gold: 0, trophies: 0, streak: 0, chest: 0, chestsOpened: 0, deck: START_DECK.slice() as CardId[], levels: {}, copies: {},
+  stars: {}, fails: 0, hero: "roar", pending: [], lastDaily: "", lastWinDay: "", speed: 1, tutorialDone: true, music: false, sound: false,
+};
+for (let level = 1; level <= 40; level++) {
+  let wins = 0;
+  let time = 0;
+  for (let i = 0; i < RUNS; i++) {
+    const m = play(s, level, SKILL, 0);
+    if (m.winner === 1) wins++;
+    time += m.t;
+  }
+  const lv = s.deck.reduce((n, c) => n + (s.levels[c] ?? 1), 0) / s.deck.length;
+  console.log(`babak ${level}\t${getOpponent(level).kind.padEnd(6)}\tmenang ${Math.round((wins / RUNS) * 100)}%\t${Math.round(time / RUNS)}s\tlevel kartu ${lv.toFixed(1)}`);
+  // lanjutkan progresi seolah menang 2 mahkota
+  s = applyResult(s, 1, 2, level).save;
+  while (s.pending.length) s = claimPending(s, 0);
+  for (let again = true; again; ) {
+    again = false;
+    for (const id of [...s.deck].sort((a, b) => (s.levels[a] ?? 1) - (s.levels[b] ?? 1))) {
+      if (canUpgrade(s, id)) { s = upgradeCard(s, id); again = true; break; }
     }
-    console.log(`babak ${level}: menang ${Math.round((win / N) * 100)}%  durasi ${Math.round(time / N)}s`);
   }
 }

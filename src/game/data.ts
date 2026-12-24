@@ -197,10 +197,33 @@ export const CARDS: Record<CardId, Card> = {
 export const PLAYER_CARDS: CardId[] = ["cat", "trio", "owl", "golem", "rabbit", "meteor", "turtle", "mouse", "frog", "fox", "bee", "freeze", "dragon", "rhino", "lion"];
 export const DECK_SIZE = 6;
 export const START_DECK: CardId[] = ["cat", "trio", "owl"];
-/** Kartu terbuka setelah mengalahkan babak sekian: satu kartu baru tiap babak. */
-export const UNLOCK_AT: Partial<Record<CardId, number>> = Object.fromEntries(
-  PLAYER_CARDS.slice(START_DECK.length).map((id, i) => [id, i + 1]),
-);
+/** Kartu terbuka setelah mengalahkan babak sekian. */
+export const UNLOCK_AT: Partial<Record<CardId, number>> = {
+  golem: 1, rabbit: 2, meteor: 3, turtle: 4, mouse: 5, frog: 6, fox: 8, bee: 10, freeze: 12, dragon: 14, rhino: 17, lion: 20,
+};
+
+export type Rarity = "common" | "rare" | "epic" | "legend";
+export const RARITY: Record<Rarity, { name: string; color: string; light: string; copies: number }> = {
+  common: { name: "Biasa", color: "#5b8fc7", light: "#bfe0fb", copies: 6 },
+  rare: { name: "Langka", color: "#e8902a", light: "#ffd9a0", copies: 4 },
+  epic: { name: "Epik", color: "#9a4fd6", light: "#e2c2ff", copies: 3 },
+  legend: { name: "Legenda", color: "#19a7a0", light: "#fff1a8", copies: 2 },
+};
+const RARITY_OF: Partial<Record<CardId, Rarity>> = {
+  golem: "rare", meteor: "rare", turtle: "rare", frog: "rare", fox: "epic", freeze: "epic", rhino: "epic", dragon: "legend", lion: "legend",
+};
+export const rarityOf = (id: CardId): Rarity => RARITY_OF[id] ?? "common";
+
+/** Hero: menentukan jurus pamungkas di pertempuran. */
+export type HeroId = "roar" | "blizzard" | "inferno" | "fortress";
+export interface Hero { id: HeroId; name: string; skill: string; desc: string; face: Sprite; color: string; unlock: number }
+export const HEROES: Record<HeroId, Hero> = {
+  roar: { id: "roar", name: "Raja Singa", skill: "Auman Raja", desc: "Pasukanmu pulih 35% dan mengamuk. Lawan terpental.", face: "lion", color: "#f7ba2f", unlock: 0 },
+  blizzard: { id: "blizzard", name: "Nyi Rubah", skill: "Badai Es", desc: "Semua lawan beku 4 detik dan terluka.", face: "fox", color: "#59c9f2", unlock: 5 },
+  inferno: { id: "inferno", name: "Naga Tua", skill: "Hujan Api", desc: "Api menghantam semua lawan dan benteng mereka.", face: "dragon", color: "#ff6a3d", unlock: 10 },
+  fortress: { id: "fortress", name: "Mbah Penyu", skill: "Benteng Abadi", desc: "Bentengmu pulih 25% dan pasukan jadi jauh lebih kuat.", face: "turtle", color: "#6fce5a", unlock: 15 },
+};
+export const HERO_IDS = Object.keys(HEROES) as HeroId[];
 
 export interface Modifier {
   id: "none" | "flood" | "glass" | "fury";
@@ -229,7 +252,33 @@ export interface Opponent {
   castleHp: number;
   modifier: Modifier;
   isBoss: boolean;
+  kind: LevelKind;
+  chapter: number;
+  duration: number;
+  feats: { miners: boolean; stance: boolean; altar: boolean; crates: boolean };
 }
+
+export type LevelKind = "normal" | "rush" | "bounty" | "elite" | "boss";
+export const KINDS: Record<LevelKind, { name: string; desc: string; color: string }> = {
+  normal: { name: "Pertempuran", desc: "Hancurkan benteng lawan.", color: "#3d97ee" },
+  rush: { name: "Serbuan Kilat", desc: "Benteng rapuh, kristal deras, waktu singkat.", color: "#f08a24" },
+  bounty: { name: "Berburu Harta", desc: "Peti jatuh terus. Emas 2x!", color: "#58ad3c" },
+  elite: { name: "Panglima Elit", desc: "Lawan lebih kuat, hadiah kartu 1,5x.", color: "#9a4fd6" },
+  boss: { name: "BOS BAB", desc: "Kalahkan Raja Iblis untuk membuka bab baru.", color: "#d8453a" },
+};
+
+export const CHAPTER_SIZE = 10;
+const CHAPTERS = [
+  { name: "Lembah Hijau", tint: null },
+  { name: "Gurun Senja", tint: "rgba(255,140,40,.24)" },
+  { name: "Rawa Kabut", tint: "rgba(20,120,130,.28)" },
+  { name: "Tanah Terkutuk", tint: "rgba(100,40,150,.3)" },
+] as const;
+export const chapterInfo = (chapter: number) => ({
+  ...CHAPTERS[(chapter - 1) % CHAPTERS.length],
+  name: CHAPTERS[(chapter - 1) % CHAPTERS.length].name + (chapter > CHAPTERS.length ? ` ${Math.ceil(chapter / CHAPTERS.length)}` : ""),
+});
+export const chapterOf = (level: number) => Math.ceil(level / CHAPTER_SIZE);
 
 interface Commander {
   name: string;
@@ -270,13 +319,20 @@ const BOSS: Commander = {
 };
 
 export function getOpponent(level: number): Opponent {
-  const isBoss = level % 5 === 0;
-  const slot = (level - 1 - Math.floor((level - 1) / 5)) % ROTATION.length;
+  const pos = ((level - 1) % CHAPTER_SIZE) + 1;
+  const kind: LevelKind =
+    pos === 10 ? "boss" : pos === 5 ? "elite" : pos === 3 || pos === 9 ? "rush" : pos === 6 ? "bounty" : "normal";
+  const isBoss = kind === "boss";
+  const slot = (level - 1 - Math.floor((level - 1) / CHAPTER_SIZE)) % ROTATION.length;
   const c = isBoss ? BOSS : ROTATION[slot];
-  const cycle: Modifier["id"][] = ["flood", "glass", "fury"];
-  // Babak 4, 7, 9, 12, ... punya aturan khusus agar tidak monoton
-  const special = level > 3 && !isBoss && (level % 5 === 2 || level % 5 === 4);
-  const modifier = MODIFIERS[special ? cycle[level % 3] : "none"];
+  const special: Modifier["id"] =
+    kind === "rush" ? "flood" : level > 3 && (pos === 4 || pos === 8) ? (level % 2 ? "fury" : "glass") : "none";
+
+  // Kurva gigi gergaji: naik pelan, memuncak di Elit/Bos, lalu ada babak "napas".
+  const base = level === 1 ? 0.75 : level === 2 ? 0.92 : Math.min(2.05, 1.08 + Math.min(level - 3, 17) * 0.017 + Math.max(0, level - 20) * 0.012);
+  const wave = kind === "elite" ? 0.06 : kind === "bounty" ? -0.05 : pos === 1 && level > 1 ? -0.07 : isBoss ? -0.04 : 0;
+  const hp = level === 1 ? 1500 : 1900 + Math.min(level, 40) * 55;
+
   return {
     ...c,
     deck: c.deck.map((id) => {
@@ -286,11 +342,15 @@ export function getOpponent(level: number): Opponent {
     }),
     level,
     isBoss,
-    modifier,
-    power: (level === 1 ? 0.75 : level === 2 ? 0.88 : 0.95 + (level - 3) * 0.038) * (isBoss && level >= 10 ? 0.93 : 1),
-    skill: level === 1 ? 0.15 : Math.min(1, 0.4 + (level - 2) * 0.1),
-    crystalRate: level === 1 ? 0.65 : level === 2 ? 0.88 : Math.min(1.22, 1 + (level - 3) * 0.015),
-    castleHp: Math.round((level === 1 ? 1700 : 1900 + Math.min(level, 30) * 90) * (isBoss ? 0.95 : 1)),
+    kind,
+    chapter: chapterOf(level),
+    modifier: MODIFIERS[special],
+    power: base + wave,
+    skill: level === 1 ? 0.15 : Math.min(1, 0.45 + (level - 2) * 0.07),
+    crystalRate: level === 1 ? 0.65 : level === 2 ? 0.9 : Math.min(1.16, 1.02 + (level - 3) * 0.007),
+    castleHp: Math.round(hp * (kind === "rush" ? 0.65 : isBoss ? 1.05 : 1)),
+    duration: kind === "rush" ? 110 : isBoss ? 180 : 150,
+    feats: { miners: level >= 2, stance: level >= 2, altar: level >= 3, crates: level >= 4 || kind === "bounty" },
   };
 }
 
@@ -304,3 +364,5 @@ export const MAX_CARD_LEVEL = 12;
 export const cardPower = (lvl: number) => 1 + (lvl - 1) * 0.07;
 export const upgradeCost = (lvl: number) => Math.round((70 * Math.pow(1.45, lvl - 1)) / 5) * 5;
 export const CHEST_CROWNS = 6;
+/** Jumlah salinan kartu untuk naik dari level `lvl`. */
+export const copiesNeeded = (lvl: number) => [2, 4, 7, 10, 14, 18, 22, 28, 34, 40, 48][lvl - 1] ?? 50;

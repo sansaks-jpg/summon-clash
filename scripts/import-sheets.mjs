@@ -101,6 +101,19 @@ async function single(file, out, width) {
   await crop(img, box).resize({ width }).png({ palette: true, quality: 90 }).toFile(out);
 }
 
+async function squareIcon(file, out, size) {
+  const img = await cutout(file);
+  const box = bounds(img, 0, 0, img.w, img.h);
+  if (!box) throw new Error("gambar kosong");
+  const pad = Math.round(size * 0.04);
+  const inner = size - pad * 2;
+  await crop(img, box)
+    .resize(inner, inner, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .extend({ top: pad, bottom: pad, left: pad, right: pad, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png({ palette: true, quality: 92 })
+    .toFile(out);
+}
+
 if (!existsSync(RAW)) {
   mkdirSync(RAW);
   console.log(`Folder ${RAW}/ dibuat. Masukkan gambar lalu jalankan lagi.`);
@@ -115,6 +128,9 @@ for (const f of readdirSync(RAW)) {
   else if (/^castle_(player|enemy)(_damaged)?$/.test(name)) [dir, job] = ["src/assets", (o) => single(file, o, 320)];
   else if (/^(crystal_altar|crystal_mine|crate)$/.test(name)) [dir, job] = ["src/assets/props", (o) => single(file, o, 160)];
   else if (/^(spell|proj)_[a-z]+$/.test(name)) [dir, job] = ["src/assets/fx", (o) => single(file, o, 128)];
+  else if (/^icon_[a-z]+$/.test(name)) [dir, job] = ["src/assets/icons", (o) => squareIcon(file, o, 96)];
+  else if (/^chest_(wood|gold|magic)_(closed|open)$/.test(name)) [dir, job] = ["src/assets/icons", (o) => squareIcon(file, o, 220)];
+  else if (/^frame_(common|rare|epic|legend|elite)$/.test(name)) [dir, job] = ["src/assets/icons", (o) => single(file, o, 240)];
   else {
     console.warn(`lewati ${f}: nama tidak dikenal`);
     continue;

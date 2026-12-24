@@ -1,128 +1,126 @@
 import { useState } from "react";
-import { CARDS, DECK_SIZE, MAX_CARD_LEVEL, PLAYER_CARDS, UNLOCK_AT, cardPower, upgradeCost, type CardId } from "../game/data";
-import { isUnlocked, type Save } from "../game/save";
+import { CARDS, DECK_SIZE, HEROES, HERO_IDS, PLAYER_CARDS, UNLOCK_AT, type CardId } from "../game/data";
+import { canUpgrade, cardCopies, cardLevel, heroUnlocked, isUnlocked, upgradableCount, type Save } from "../game/save";
 import { sfx } from "../game/audio";
-import { CardFace, Icon } from "./bits";
+import { BottomNav, CardFace, CopyBar, Gold, Icon, Portrait, type Tab } from "./bits";
+import CardDetail from "./CardDetail";
 
-export default function Deck({ save, onChange, onBack }: { save: Save; onChange: (s: Save) => void; onBack: () => void }) {
-  const [sel, setSel] = useState<CardId>(save.deck[0]);
-  const [swapping, setSwapping] = useState(false);
-  const c = CARDS[sel];
-  const lvl = save.levels[sel] ?? 1;
-  const cost = upgradeCost(lvl);
-  const unlocked = isUnlocked(save, sel);
-  const inDeck = save.deck.includes(sel);
-  const maxed = lvl >= MAX_CARD_LEVEL;
+export default function Deck({ save, onChange, onTab }: { save: Save; onChange: (s: Save) => void; onTab: (t: Tab) => void }) {
+  const [open, setOpen] = useState<CardId | null>(null);
+  const [swap, setSwap] = useState<CardId | null>(null);
   const avg = save.deck.reduce((n, id) => n + CARDS[id].cost, 0) / save.deck.length;
   const bench = PLAYER_CARDS.filter((id) => !save.deck.includes(id));
+  // yang bisa di-upgrade dulu, lalu yang terbuka, terakhir yang terkunci
+  bench.sort((a, b) => Number(isUnlocked(save, b)) - Number(isUnlocked(save, a)) || Number(canUpgrade(save, b)) - Number(canUpgrade(save, a)));
+  const hero = HEROES[save.hero];
 
-  const pick = (id: CardId) => {
+  const tap = (id: CardId) => {
     sfx("click");
-    if (swapping && save.deck.includes(id)) {
-      onChange({ ...save, deck: save.deck.map((d) => (d === id ? sel : d)) });
-      setSwapping(false);
+    if (swap && save.deck.includes(id)) {
+      onChange({ ...save, deck: save.deck.map((d) => (d === id ? swap : d)) });
+      setSwap(null);
       sfx("card");
       return;
     }
-    setSwapping(false);
-    setSel(id);
+    setSwap(null);
+    setOpen(id);
   };
 
-  const upgrade = () => {
-    if (save.gold < cost || maxed) return;
-    sfx("evolve");
-    onChange({ ...save, gold: save.gold - cost, levels: { ...save.levels, [sel]: lvl + 1 } });
+  const use = (id: CardId) => {
+    sfx("card");
+    setOpen(null);
+    if (save.deck.length < DECK_SIZE) onChange({ ...save, deck: [...save.deck, id] });
+    else setSwap(id);
   };
 
-  const stat = (label: string, base: number) => (
-    <div className="rounded-lg border-2 border-ink bg-parch-light px-2 py-0.5">
-      {label} <b className="font-display font-normal">{Math.round(base * cardPower(lvl))}</b>
-      {!maxed && <span className="text-[#35751f]"> +{Math.round(base * 0.07)}</span>}
-    </div>
-  );
-
-  return (
-    <div className="wood flex h-full flex-col p-3">
-      <header className="flex items-center gap-2">
-        <button onClick={onBack} className="btn btn-parch px-4 py-1 text-lg">
-          Kembali
-        </button>
-        <div className="panel ml-auto flex items-center gap-1.5 !rounded-xl px-3 py-1 font-display text-lg">
-          <Icon name="coin" /> {save.gold}
+  const tile = (id: CardId, inDeck: boolean) => {
+    const unlocked = isUnlocked(save, id);
+    return (
+      <button key={id} onClick={() => tap(id)} className="relative flex flex-col items-center gap-1">
+        <div className={`rounded-xl ${swap && inDeck ? "ring-4 ring-gold" : ""}`}>
+          <CardFace id={id} w={92} level={cardLevel(save, id)} locked={!unlocked} />
         </div>
-      </header>
-
-      <div className="mt-3 flex items-baseline justify-between px-1 text-parch-light">
-        <h2 className="font-display text-2xl">{swapping ? "Ketuk kartu yang diganti" : "Pasukan Tempur"}</h2>
-        <span className="flex items-center gap-1 text-sm">
-          rata-rata <Icon name="gem" size={16} /> {avg.toFixed(1)}
-        </span>
-      </div>
-      <div className="mt-2 grid grid-cols-6 gap-1.5">
-        {save.deck.map((id) => (
-          <button key={id} onClick={() => pick(id)} className={`rounded-xl ${swapping ? "nudge" : sel === id ? "ring-4 ring-gold" : ""}`}>
-            <CardFace id={id} w={65} level={save.levels[id] ?? 1} />
-          </button>
-        ))}
-        {Array.from({ length: DECK_SIZE - save.deck.length }, (_, i) => (
-          <div key={i} className="flex h-[81px] items-center justify-center rounded-xl border-[3px] border-dashed border-parch-light/50 font-display text-2xl text-parch-light/60">
-            ?
-          </div>
-        ))}
-      </div>
-
-      <h3 className="mt-3 px-1 font-display text-lg text-parch-light">Cadangan</h3>
-      <div className="mt-1 grid min-h-[87px] shrink-0 grid-cols-6 gap-1.5">
-        {bench.map((id) => (
-          <button key={id} onClick={() => pick(id)} className={`h-fit rounded-xl ${sel === id ? "ring-4 ring-gold" : ""}`}>
-            <CardFace id={id} w={65} level={save.levels[id] ?? 1} locked={!isUnlocked(save, id)} />
-          </button>
-        ))}
-      </div>
-
-      <section className="panel mt-3 flex flex-1 flex-col p-3">
-        <div className="flex gap-3">
-          <CardFace id={sel} w={100} level={lvl} locked={!unlocked} />
-          <div className="flex-1">
-            <div className="font-display text-2xl leading-none">{c.name}</div>
-            <div className="mt-1 text-sm">{c.role}</div>
-            <div className="mt-2 text-[13px] leading-snug">
-              <span className="text-[#2f6f1c]">Kuat lawan:</span> {c.good}
-              <br />
-              <span className="text-blood">Lemah lawan:</span> {c.bad}
-            </div>
-          </div>
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-1.5 text-sm">
-          {c.unit && stat("Nyawa", c.unit.hp)}
-          {c.unit && (c.unit.explode ? stat("Ledakan", c.unit.explode.dmg) : stat("Serangan", c.unit.dmg))}
-          {c.unit?.heal && stat("Pulih", c.unit.heal.amount)}
-          {c.spell && stat("Ledakan", c.spell.dmg)}
-        </div>
-
-        <div className="mt-auto flex gap-2 pb-2">
-          {!unlocked ? (
-            <div className="w-full rounded-xl border-[3px] border-ink bg-parch-light py-3 text-center font-display text-lg">
-              Terbuka setelah menang babak {UNLOCK_AT[sel]}
-            </div>
+        <div className="w-[92px]">
+          {unlocked ? (
+            <CopyBar have={cardCopies(save, id)} level={cardLevel(save, id)} />
           ) : (
-            <>
-              {!inDeck && (
-                <button onClick={() => setSwapping((v) => !v)} className="btn btn-blue flex-1 py-2 text-xl">
-                  {swapping ? "Batal" : "Pakai"}
-                </button>
-              )}
-              <button onClick={upgrade} disabled={maxed || save.gold < cost} className="btn btn-green flex flex-1 items-center justify-center gap-2 py-2 text-xl">
-                {maxed ? "Level maksimal" : (
-                  <>
-                    Naik Lv{lvl + 1} <Icon name="coin" /> {cost}
-                  </>
-                )}
-              </button>
-            </>
+            <div className="h-[17px] text-center font-display text-[11px] leading-[17px] text-white/70">Menang babak {UNLOCK_AT[id]}</div>
           )}
         </div>
-      </section>
+        {canUpgrade(save, id) && (
+          <span className="absolute -right-0.5 top-7 flex h-7 w-7 items-center justify-center rounded-full border-2 border-ink bg-parch-light shadow-sm">
+            <Icon name="up" size={18} />
+          </span>
+        )}
+      </button>
+    );
+  };
+
+  return (
+    <div className="relative h-full w-full bg-[#26345e]">
+      <div className="no-scrollbar h-full overflow-y-auto px-3 pb-[80px] pt-2.5">
+        <header className="flex items-center justify-between">
+          <h2 className="outline-text font-display text-3xl">Kartu</h2>
+          <Gold value={save.gold} />
+        </header>
+
+        <section className="mt-2 rounded-2xl border-[3px] border-ink bg-[#3a4a7e] p-2">
+          <div className="flex justify-between font-display text-white">
+            <span>Hero tempur</span>
+            <span className="text-gold">{hero.skill}</span>
+          </div>
+          <div className="mt-1.5 flex justify-between">
+            {HERO_IDS.map((h) => {
+              const x = HEROES[h];
+              const ok = heroUnlocked(save, h);
+              return (
+                <button
+                  key={h}
+                  disabled={!ok}
+                  onClick={() => {
+                    sfx("click");
+                    onChange({ ...save, hero: h });
+                  }}
+                  aria-pressed={save.hero === h}
+                  className="flex w-[90px] flex-col items-center font-display text-[11px] text-white"
+                >
+                  <span
+                    className={`flex h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-full border-[3px] ${save.hero === h ? "border-gold ring-4 ring-gold/50" : "border-ink"} ${ok ? "" : "grayscale brightness-50"}`}
+                    style={{ background: x.color }}
+                  >
+                    <Portrait icon={x.face} size={60} />
+                  </span>
+                  {ok ? x.name : `Babak ${x.unlock}`}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-center text-[12px] leading-snug text-white">{hero.desc}</p>
+        </section>
+
+        <div className="mt-3 flex items-baseline justify-between text-white">
+          <h3 className={`font-display text-xl ${swap ? "text-gold" : ""}`}>{swap ? "Ketuk kartu yang diganti" : `Pasukan tempur ${save.deck.length}/${DECK_SIZE}`}</h3>
+          <span className="flex items-center gap-1 text-[13px]">
+            rata-rata <Icon name="gem" size={15} /> {avg.toFixed(1)}
+          </span>
+        </div>
+        <div className="mt-1.5 grid grid-cols-3 justify-items-center gap-y-2 rounded-2xl border-[3px] border-ink bg-[#1d2848] py-2.5">
+          {save.deck.map((id) => tile(id, true))}
+          {Array.from({ length: DECK_SIZE - save.deck.length }, (_, i) => (
+            <div key={i} className="flex h-[118px] w-[92px] items-center justify-center rounded-xl border-[3px] border-dashed border-white/30 font-display text-3xl text-white/40">
+              ?
+            </div>
+          ))}
+        </div>
+
+        <h3 className="mt-3 font-display text-xl text-white">
+          Koleksi {PLAYER_CARDS.filter((c) => isUnlocked(save, c)).length}/{PLAYER_CARDS.length}
+        </h3>
+        <div className="mt-1.5 grid grid-cols-4 justify-items-center gap-y-3">{bench.map((id) => tile(id, false))}</div>
+      </div>
+
+      {open && <CardDetail id={open} save={save} onChange={onChange} onClose={() => setOpen(null)} onUse={use} />}
+      <BottomNav tab="cards" onTab={onTab} badge={upgradableCount(save)} />
     </div>
   );
 }
