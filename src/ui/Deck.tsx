@@ -166,6 +166,11 @@ export default function Deck({ save, focus, onChange, onTab }: Props) {
         })}
       </div>
       <p className="mt-1 text-center text-[13px] leading-snug text-white/95">{hero.desc}</p>
+      {hero.lore && (
+        <p className="mt-1.5 border-t border-white/15 pt-1.5 pb-1.5 text-center font-body text-[12px] italic leading-snug text-[#f6e8c2]/90">
+          “{hero.lore}”
+        </p>
+      )}
     </section>
   );
 

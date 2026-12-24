@@ -58,10 +58,17 @@ function build(id: CardId, level: number, elite: boolean) {
   return { m, cues };
 }
 
-export default function DemoArena({ id, level, width, height }: { id: CardId; level: number; width: number; height: number }) {
+interface DemoArenaProps {
+  id: CardId;
+  level: number;
+  width: number;
+  height: number;
+  elite: boolean;
+}
+
+export default function DemoArena({ id, level, width, height, elite }: DemoArenaProps) {
   const { zoom } = useStage();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [elite, setElite] = useState(false);
   const [slow, setSlow] = useState(false);
   const [round, setRound] = useState(0);
   const slowRef = useRef(slow);
@@ -133,7 +140,14 @@ export default function DemoArena({ id, level, width, height }: { id: CardId; le
   const chip = "btn flex h-8 items-center px-3 text-[15px] leading-none";
 
   return (
-    <div className="relative shrink-0 overflow-hidden rounded-xl border-2 border-ink shadow-[0_0_0_2px_#b98a35,0_10px_24px_rgba(0,0,0,0.45)]" style={{ width, height }}>
+    <div
+      className={`relative shrink-0 overflow-hidden rounded-xl border-2 border-ink transition-shadow ${
+        elite
+          ? "shadow-[0_0_0_2.5px_#f2b83b,0_0_22px_rgba(168,85,247,0.55),0_10px_24px_rgba(0,0,0,0.45)]"
+          : "shadow-[0_0_0_2px_#b98a35,0_10px_24px_rgba(0,0,0,0.45)]"
+      }`}
+      style={{ width, height }}
+    >
       <canvas
         ref={canvas}
         className="block cursor-pointer"
@@ -142,8 +156,12 @@ export default function DemoArena({ id, level, width, height }: { id: CardId; le
         aria-label={`Arena latihan ${CARDS[id].name}. Klik untuk memanggil musuh.`}
       />
       <div className="pointer-events-none absolute left-2 top-2 rounded-md bg-black/55 px-2 py-0.5 text-[13px] text-[#fff1cc]">Ketuk arena untuk kirim musuh</div>
+      {elite && (
+        <div className="pointer-events-none absolute bottom-2 left-2 rounded-md border border-[#f2b83b] bg-[linear-gradient(90deg,#6b21a8,#9333ea)] px-2 py-0.5 font-display text-[13px] font-extrabold leading-none text-[#fff3d1] shadow-md">
+          ★ ELIT (+45%)
+        </div>
+      )}
       <div className="absolute right-2 top-2 flex gap-1.5">
-        <button className={`${chip} ${elite ? "" : "btn-night"}`} aria-pressed={elite} onClick={() => setElite(!elite)}>Elit</button>
         <button className={`${chip} ${slow ? "" : "btn-night"}`} aria-pressed={slow} onClick={() => setSlow(!slow)}>Lambat</button>
         <button className={`${chip} btn-night`} onClick={() => setRound(round + 1)}>Ulangi</button>
       </div>

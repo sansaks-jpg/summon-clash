@@ -114,6 +114,15 @@ export function storeSave(s: Save) {
   }
 }
 
+export function resetSave(): Save {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* penyimpanan diblokir */
+  }
+  return fresh();
+}
+
 /** Ambil `count` kartu berbeda; kartu di pasukan lebih sering muncul. */
 function rollCards(s: Save, count: number, mult: number, first?: CardId): CardDrop[] {
   const pool = PLAYER_CARDS.filter((id) => isUnlocked(s, id) && cardLevel(s, id) < MAX_CARD_LEVEL && id !== first);

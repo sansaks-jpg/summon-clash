@@ -390,16 +390,51 @@ function drawMine(c: C2D, v: View, side: 1 | -1, miners: number, T: number) {
     for (let i = 0; i < 2; i++) sparkle(c, -12 + i * 24, -34 + i * 9, (T * 0.6 + i * 0.5 + (side === 1 ? 0 : 0.3)) % 1.8);
   });
   const im = ready(SHEETS.miner);
-  if (!im) return;
-  for (let i = 0; i < miners; i++) {
-    const k = (T * 0.22 + i * 0.37) % 1;
-    const mining = k < 0.45;
-    const walk = mining ? 0 : Math.sin(((k - 0.45) / 0.55) * Math.PI);
-    const faceRight = mining ? side === -1 : (k < 0.725) === (side === 1);
-    at(c, v, x + side * (24 + walk * 46 + i * 5), 481 + i * 9, () => {
+  if (!im || miners <= 0) return;
+
+  // 3 posisi tetap yang berjarak rapi di sekitar kristal agar tidak menumpuk saat 1–3 penambang aktif.
+  // Offset X positif mengarah ke tengah arena (menjauh dari tepi layar).
+  const SPOTS: readonly [dx: number, y: number, idx: number][] = [
+    [32, 492, 0], // penambang 1: kanan bawah kristal (depan)
+    [8, 454, 1],  // penambang 2: tepat di belakang-kanan puncak kristal
+    [56, 470, 2], // penambang 3: sisi kanan agak ke tengah arena
+  ];
+  const active = SPOTS.slice(0, Math.min(miners, SPOTS.length)).sort((a, b) => a[1] - b[1]);
+  const faceRight = side === -1;
+
+  for (const [dx, y, idx] of active) {
+    const mx = x + side * dx;
+    const frame = Math.floor(T * 7 + idx * 1.7) % 4;
+    at(c, v, mx, y, () => {
       if (!faceRight) c.scale(-1, 1);
-      c.drawImage(im, (Math.floor(T * 7 + i) % 4) * 128, mining ? 128 : 0, 128, 128, -23, -40, 46, 46);
+      c.drawImage(im, frame * 128, 128, 128, 128, -22, -39, 44, 44);
     });
+
+    // Percikan & serpihan kristal kecil setiap ayunan beliung.
+    const k = (T * 1.75 + idx * 0.425) % 1;
+    if (k < 0.5) {
+      const p = k / 0.5;
+      const hx = x + side * (idx === 1 ? 6 : 16);
+      const hy = y - 16;
+      at(c, v, hx, hy, () => {
+        sparkle(c, 0, 0, p);
+        c.globalAlpha = 1 - p;
+        for (let j = 0; j < 2; j++) {
+          const dir = j === 0 ? 1 : -0.6;
+          const cx = side * (4 + p * 12 * dir);
+          const cy = -p * (10 + j * 4) + p * p * 14;
+          c.fillStyle = j === 0 ? "#7cf7ff" : "#d9fbff";
+          c.beginPath();
+          c.moveTo(cx, cy - 2.2);
+          c.lineTo(cx + 2.2, cy);
+          c.lineTo(cx, cy + 2.2);
+          c.lineTo(cx - 2.2, cy);
+          c.closePath();
+          c.fill();
+        }
+        c.globalAlpha = 1;
+      });
+    }
   }
 }
 
@@ -716,11 +751,6 @@ export function draw(c: C2D, m: Match, fx: Fx, aim: Aim, T: number, v: View) {
     }
   }
 
-  if (!v.demo) {
-    drawMine(c, v, 1, m.me.miners, T);
-    drawMine(c, v, -1, m.foe.miners, T);
-  }
-
   if (m.stance !== "charge") {
     const line = X(m.stance === "hold" ? HOLD_X + 14 : BACK_X + 24);
     c.strokeStyle = "#2f86e0";
@@ -757,6 +787,8 @@ export function draw(c: C2D, m: Match, fx: Fx, aim: Aim, T: number, v: View) {
   if (!v.demo) {
     drawCastle(c, v, 1, m.me.hp / m.me.max, fx.flash.me, T);
     drawCastle(c, v, -1, m.foe.hp / m.foe.max, fx.flash.foe, T);
+    drawMine(c, v, 1, m.me.miners, T);
+    drawMine(c, v, -1, m.foe.miners, T);
   } else {
     drawCastle(c, v, -1, m.foe.hp / m.foe.max, fx.flash.foe, T);
   }

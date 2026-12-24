@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { BG, BG_WIDE } from "./game/assets";
 import { music, setAudio, uiClick, unlockAudio } from "./game/audio";
-import { applyResult, claimDaily, claimPending, loadSave, storeSave, type Reward, type Save } from "./game/save";
+import { applyResult, claimDaily, claimPending, loadSave, resetSave, storeSave, type Reward, type Save } from "./game/save";
 import Battle, { type BattleSummary } from "./ui/Battle";
 import Deck from "./ui/Deck";
 import Guide, { GUIDE_STAGES } from "./ui/Guide";
@@ -130,7 +130,19 @@ export default function App() {
           )}
           {showRewards && <Rewards save={save} onClaim={(choice) => setSave(claimPending(save, choice))} />}
           {settings && (
-            <Settings save={save} onToggle={toggle} onVolume={(k, v) => setSave((s) => ({ ...s, [k]: v }))} onClose={() => setSettings(false)} onPractice={practice} onHelp={() => { setSettings(false); setGuide(0); }} />
+            <Settings
+              save={save}
+              onToggle={toggle}
+              onVolume={(k, v) => setSave((s) => ({ ...s, [k]: v }))}
+              onClose={() => setSettings(false)}
+              onPractice={practice}
+              onHelp={() => { setSettings(false); setGuide(0); }}
+              onReset={() => {
+                setSave(resetSave());
+                setSettings(false);
+                setScreen({ name: "home" });
+              }}
+            />
           )}
           {guide !== null && <Guide start={guide} onClose={() => setGuide(null)} onPractice={screen.name === "battle" ? undefined : practice} />}
         </div>

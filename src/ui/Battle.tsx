@@ -9,7 +9,7 @@ import { dimMusic, duck, music, sfx } from "../game/audio";
 import { playEvent } from "../game/battle-audio";
 import type { Save } from "../game/save";
 import { CASTLE_FOE, CASTLE_ME } from "../game/assets";
-import { AnimSprite, CardFace, Cost, Icon, Modal, Portrait, Switch } from "./bits";
+import { AnimSprite, CardFace, CloseButton, Cost, Icon, Modal, Portrait } from "./bits";
 import { NewFeature, hasTip } from "./Guide";
 import { useStage } from "./stage";
 
@@ -669,43 +669,91 @@ export default function Battle({ level, save, onToggle, onVolume, onTutorialDone
       )}
 
       {paused && match.winner === null && (
-        <Modal>
+        <Modal onClose={confirm ? () => setConfirm(null) : () => setPaused(false)}>
           {confirm ? (
             <>
+              <CloseButton onClick={() => setConfirm(null)} />
               <h2 className="font-display text-3xl font-extrabold">{confirm === "restart" ? "Ulangi stage?" : "Keluar?"}</h2>
               <p className="mt-1 text-[15px]">Pertandingan yang sedang berjalan akan hilang.</p>
               <button className="btn btn-red mt-5 w-full py-2 text-xl" onClick={confirm === "restart" ? onRestart : onExit}>
                 {confirm === "restart" ? "Ya, ulangi" : "Ya, keluar"}
               </button>
-              <button className="btn btn-parch mb-1.5 mt-4 w-full py-2 text-xl" onClick={() => setConfirm(null)}>Batal</button>
+              <button className="btn btn-parch mb-1.5 mt-3 w-full py-2 text-xl" onClick={() => setConfirm(null)}>Batal</button>
             </>
           ) : (
             <>
-              <h2 className="font-display text-3xl font-extrabold">Jeda</h2>
-              <p className="mt-1 text-[15px]"><b>Tips lawan:</b> {opp.tip}</p>
-              <button className="btn btn-green mt-4 w-full py-2 text-2xl" onClick={() => setPaused(false)}>Lanjutkan</button>
-              <button className="btn btn-parch mt-4 w-full py-2 text-lg" onClick={onHelp}>Cara main</button>
-              <div className="mt-4 flex gap-3">
-                <button className="btn btn-parch flex-1 py-2 text-lg" onClick={() => setConfirm("restart")}>Ulangi</button>
-                <button className="btn btn-red flex-1 py-2 text-lg" onClick={() => setConfirm("exit")}>Keluar</button>
+              <CloseButton onClick={() => setPaused(false)} />
+              <h2 className="font-display text-3xl font-extrabold leading-tight">Jeda</h2>
+              <p
+                className="mt-1.5 truncate rounded-md border border-ink/20 bg-parch-light/70 px-2.5 py-1 text-[13px] text-ink/90"
+                title={opp.tip}
+              >
+                <b className="font-extrabold">Tips:</b> {opp.tip}
+              </p>
+              <button className="btn btn-green mt-3.5 w-full py-2 text-2xl" onClick={() => setPaused(false)}>
+                Lanjutkan
+              </button>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <button className="btn btn-parch py-1.5 text-[15px]" onClick={() => setConfirm("restart")}>Ulangi</button>
+                <button className="btn btn-parch py-1.5 text-[15px]" onClick={onHelp}>Cara main</button>
+                <button className="btn btn-red py-1.5 text-[15px]" onClick={() => setConfirm("exit")}>Keluar</button>
               </div>
-              <div className="mt-4 space-y-2">
-                <Switch label="Musik" on={save.music} onClick={() => onToggle("music")} />
-                {save.music && (
-                  <label className="flex items-center gap-3 px-2 text-sm">
-                    <span className="w-14 shrink-0">Vol</span>
-                    <input type="range" min={0} max={1} step={0.05} value={save.musicVol} onChange={(e) => onVolume("musicVol", +e.target.value)} className="h-2 flex-1 accent-[#3e8e26]" />
-                    <span className="num w-9 text-right text-xs">{Math.round(save.musicVol * 100)}%</span>
-                  </label>
-                )}
-                <Switch label="Efek suara" on={save.sound} onClick={() => onToggle("sound")} />
-                {save.sound && (
-                  <label className="flex items-center gap-3 px-2 text-sm">
-                    <span className="w-14 shrink-0">Vol</span>
-                    <input type="range" min={0} max={1} step={0.05} value={save.sfxVol} onChange={(e) => { onVolume("sfxVol", +e.target.value); sfx("coin"); }} className="h-2 flex-1 accent-[#3e8e26]" />
-                    <span className="num w-9 text-right text-xs">{Math.round(save.sfxVol * 100)}%</span>
-                  </label>
-                )}
+              <div className="mt-3.5 rounded-lg border-2 border-ink/80 bg-parch-light/90 px-3 py-1.5 text-left">
+                <div className="flex items-center gap-2.5 py-1">
+                  <span className="w-[70px] shrink-0 font-display text-[16px] font-extrabold leading-none text-ink">Musik</span>
+                  <button
+                    role="switch"
+                    data-sfx="toggle"
+                    aria-label="Musik"
+                    aria-checked={save.music}
+                    onClick={() => onToggle("music")}
+                    className={`flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-ink p-0.5 transition-colors ${save.music ? "justify-end bg-leaf" : "justify-start bg-[#978a74]"}`}
+                  >
+                    <span className="h-4 w-4 rounded-full border-2 border-ink bg-white" />
+                  </button>
+                  <input
+                    type="range"
+                    aria-label="Volume musik"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    disabled={!save.music}
+                    value={save.musicVol}
+                    onChange={(e) => onVolume("musicVol", +e.target.value)}
+                    className="h-2 min-w-0 flex-1 accent-[#3e8e26] disabled:opacity-40"
+                  />
+                  <span className="num w-9 shrink-0 text-right text-xs text-ink/80">
+                    {save.music ? `${Math.round(save.musicVol * 100)}%` : "Mati"}
+                  </span>
+                </div>
+                <div className="my-0.5 border-t border-ink/15" />
+                <div className="flex items-center gap-2.5 py-1">
+                  <span className="w-[70px] shrink-0 font-display text-[16px] font-extrabold leading-none text-ink">Efek suara</span>
+                  <button
+                    role="switch"
+                    data-sfx="toggle"
+                    aria-label="Efek suara"
+                    aria-checked={save.sound}
+                    onClick={() => onToggle("sound")}
+                    className={`flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-ink p-0.5 transition-colors ${save.sound ? "justify-end bg-leaf" : "justify-start bg-[#978a74]"}`}
+                  >
+                    <span className="h-4 w-4 rounded-full border-2 border-ink bg-white" />
+                  </button>
+                  <input
+                    type="range"
+                    aria-label="Volume efek suara"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    disabled={!save.sound}
+                    value={save.sfxVol}
+                    onChange={(e) => { onVolume("sfxVol", +e.target.value); sfx("coin"); }}
+                    className="h-2 min-w-0 flex-1 accent-[#3e8e26] disabled:opacity-40"
+                  />
+                  <span className="num w-9 shrink-0 text-right text-xs text-ink/80">
+                    {save.sound ? `${Math.round(save.sfxVol * 100)}%` : "Mati"}
+                  </span>
+                </div>
               </div>
             </>
           )}
