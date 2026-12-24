@@ -73,6 +73,7 @@
     _onShowCb: null,
     _ac: null,
     _muted: false,
+    _interacted: false,
 
     canIUse(apiName) {
       return hasApi(apiName);
@@ -482,12 +483,21 @@
       }
     },
 
+    _canVibrate() {
+      if (this._interacted) return true;
+      try {
+        return !!(typeof navigator !== 'undefined' && navigator.userActivation && navigator.userActivation.hasBeenActive);
+      } catch (e) {
+        return false;
+      }
+    },
+
     vibrateShort(type) {
       try {
         if (IS_TIKTOK && typeof TT.vibrateShort === 'function') {
           const validType = type === 'heavy' || type === 'medium' || type === 'light' ? type : 'light';
           TT.vibrateShort({ type: validType });
-        } else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        } else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && this._canVibrate()) {
           navigator.vibrate(type === 'heavy' ? 35 : type === 'medium' ? 22 : 15);
         }
       } catch (e) {}
@@ -497,7 +507,7 @@
       try {
         if (IS_TIKTOK && typeof TT.vibrateLong === 'function') {
           TT.vibrateLong();
-        } else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        } else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && this._canVibrate()) {
           navigator.vibrate(120);
         }
       } catch (e) {}
@@ -560,6 +570,13 @@
       } catch (e) {}
     }
   };
+
+  if (!IS_TIKTOK && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    const markInteracted = () => { Platform._interacted = true; };
+    for (const ev of ['pointerdown', 'touchstart', 'mousedown', 'keydown']) {
+      document.addEventListener(ev, markInteracted, { once: true, passive: true });
+    }
+  }
 
   g.SummonPlatform = Platform;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

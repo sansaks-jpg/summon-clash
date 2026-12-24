@@ -235,14 +235,16 @@
       const baseY = cy !== undefined ? cy : _H() * 0.32;
       for (let i = 0; i < n; i++) {
         if (this.confetti.length >= MAX_CONFETTI) this.confetti.shift();
-        const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.1;
-        const spd = 110 + Math.random() * 210;
+        const side = (i % 2 === 0) ? -1 : 1;
+        const spreadX = 48 + Math.random() * 68;
+        const ang = -Math.PI / 2 + side * (0.42 + Math.random() * 0.72);
+        const spd = 120 + Math.random() * 195;
         const dur = 1.6 + Math.random() * 1.1;
         this.confetti.push({
-          x: baseX + (Math.random() - 0.5) * 24,
-          y: baseY + (Math.random() - 0.5) * 16,
+          x: baseX + side * spreadX,
+          y: baseY + (Math.random() - 0.5) * 28,
           vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 35,
+          vy: Math.sin(ang) * spd - 25,
           g: 260 + Math.random() * 80,
           w: 6 + Math.random() * 5,
           h: 3.5 + Math.random() * 3.5,
@@ -475,7 +477,8 @@
       ctx.globalAlpha = 1;
 
       // 2) Dramatic Storybook Ribbon Banners (Boss warning, Mythic pull, Fever, Wave Clear)
-      if (this.banners.length > 0) {
+      const isPaused = !!(g.SummonState && g.SummonState.RT && g.SummonState.RT.paused);
+      if (!isPaused && this.banners.length > 0) {
         const b = this.banners[this.banners.length - 1];
         const age = b.max - b.t;
         const enter = Math.min(1, age / 0.18);

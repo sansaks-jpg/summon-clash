@@ -638,18 +638,27 @@
         lw: 2.4,
         ticks: manaTicks,
         tickColor: 'rgba(36,24,16,0.55)',
-        tickW: 1.5,
-        label: B.feverT > 0
-          ? `FEVER OVERDRIVE! ${B.feverT.toFixed(1)}d`
-          : `MANA ${Math.floor(B.mana || 0)} / ${manaMax}`,
-        labelSize: 11.5
+        tickW: 1.5
       });
+    // Subtle dark translucent pill behind mana label so text never collides with tick lines
+    const manaLabel = B.feverT > 0
+      ? `FEVER OVERDRIVE! ${B.feverT.toFixed(1)}d`
+      : `MANA ${Math.floor(B.mana || 0)} / ${manaMax}`;
+    const manaPillW = Math.min(manaW - 44, Math.max(96, G.txtW(ctx, manaLabel, 11.5, 900) + 18));
+    G.box(ctx, manaX + (manaW - manaPillW) / 2, manaY + 3, manaPillW, 16, 8, 'rgba(28, 16, 8, 0.72)', 0);
+    G.outlined(ctx, manaLabel, manaX + manaW / 2, manaY + 11.5, 11.5,
+      B.feverT > 0 ? '#FFE88A' : '#FFFDF5', 2.4, ink);
     // Crystal mana emblem on left end
     G.drawIcon(ctx, B.feverT > 0 ? 'bolt' : 'mana', manaX + 14, manaY + 11, 16, B.feverT > 0 ? '#FFE066' : '#87C9FF');
 
     // ---- BOTTOM THUMB-ZONE: 3 Chunky Tactile Buttons ----
     const btnY = dockY + 78;
     const btnH = 74;
+
+    // Distinct muted signature palettes when not ready (never identical flat grey!)
+    const MUTED_ALTAR = { top: '#5D7D5C', base: '#466146', bot: '#2E402E', hi: 'rgba(210,240,210,0.22)', fg: '#DCE8DA' };
+    const MUTED_SUMMON = { top: '#947439', base: '#735728', bot: '#4F3A18', hi: 'rgba(255,236,184,0.24)', fg: '#F5E5C4' };
+    const MUTED_FEVER = { top: '#5B678E', base: '#444E6E', bot: '#2D344A', hi: 'rgba(205,218,255,0.22)', fg: '#DCE3F5' };
 
     // 1) Left: ALTAR Lv.X (pulsing cue on ftueStep === 3)
     const tiers = D.ALTAR_TIERS || [{ lv: 1, cost: 8 }];
@@ -659,24 +668,25 @@
     const pulseAltar = B.isFtue && B.ftueStep === 3 && canAltar;
 
     G.drawTactileBtn(ctx, 18, btnY, 102, btnH, {
-      style: isMaxAltar ? 'purple' : (canAltar ? 'green' : 'wood'),
-      disabled: !isMaxAltar && !canAltar,
+      style: isMaxAltar ? 'purple' : (canAltar ? 'green' : MUTED_ALTAR),
       label: `ALTAR Lv.${B.altarLv}`,
       sub: isMaxAltar ? 'MAKS!' : `${altarCost} Mana`,
       subIcon: isMaxAltar ? 'crown' : 'mana',
+      subColor: (!isMaxAltar && !canAltar) ? '#C1DAC0' : undefined,
       size: 12.5,
       subSize: 10.5,
       r: 14,
       lip: 5,
       pulse: pulseAltar,
       glow: pulseAltar ? 'rgba(255,224,120,0.65)' : false,
-      cb: modalOpen ? null : () => {
+      cb: (modalOpen || (!isMaxAltar && !canAltar)) ? null : () => {
         if (typeof Combat().upgradeAltar === 'function') Combat().upgradeAltar();
       }
     });
 
     // 2) Center Hero: SUMMON! (pulsing pointer/glow on ftueStep <= 2, id:'summon_btn' for hold-to-summon)
     const canSummon = (B.mana || 0) >= 4;
+    const summonCharge = Math.max(0, Math.min(1, (B.mana || 0) / 4));
     const pulseSummon = B.isFtue && B.ftueStep <= 2 && canSummon;
     const sBump = B.summonBump > 0 ? 1 + Math.sin((B.summonBump / 0.18) * Math.PI) * 0.06 : 1;
     const sX = 128;
@@ -686,12 +696,13 @@
     ctx.translate(sX + sW / 2, btnY + btnH / 2);
     ctx.scale(sBump, sBump);
     ctx.translate(-(sX + sW / 2), -(btnY + btnH / 2));
+
     G.drawTactileBtn(ctx, sX, btnY - 2, sW, btnH + 2, {
-      style: canSummon ? 'gold' : 'wood',
-      disabled: !canSummon,
-      label: 'SUMMON!',
-      sub: '4 Mana · Tahan',
-      subIcon: 'mana',
+      style: canSummon ? 'gold' : MUTED_SUMMON,
+      label: canSummon ? 'SUMMON!' : '',
+      sub: canSummon ? '4 Mana · Tahan' : '',
+      subIcon: canSummon ? 'mana' : null,
+      subColor: canSummon ? '#3A2108' : undefined,
       size: 17,
       subSize: 10.5,
       r: 16,
@@ -703,6 +714,34 @@
         if (typeof Combat().doSummon === 'function') Combat().doSummon();
       }
     });
+
+    // Live subtle mana-fill charge bar inside SUMMON! while recharging toward 4 mana
+    if (!canSummon) {
+      const fy = btnY - 2;
+      const fh = btnH + 2;
+      ctx.save();
+      ctx.beginPath();
+      G.rpath(ctx, sX + 2, fy + 2, sW - 4, fh - 4, 14);
+      ctx.clip();
+      const fillW = (sW - 4) * summonCharge;
+      const cg = ctx.createLinearGradient(sX, fy, sX, fy + fh);
+      cg.addColorStop(0, 'rgba(255,212,82,0.52)');
+      cg.addColorStop(1, 'rgba(245,178,34,0.38)');
+      ctx.fillStyle = cg;
+      ctx.fillRect(sX + 2, fy + 2, fillW, fh - 4);
+      if (summonCharge > 0.04 && summonCharge < 0.99) {
+        ctx.fillStyle = 'rgba(255,244,196,0.55)';
+        ctx.fillRect(sX + 2 + fillW - 2, fy + 2, 2.5, fh - 4);
+      }
+      ctx.restore();
+
+      G.outlined(ctx, 'SUMMON!', sX + sW / 2, fy + fh / 2 - 8, 17, '#F5E5C4', 3.2, ink);
+      const subText = `${Math.min(3.9, B.mana || 0).toFixed(1)} / 4 Mana`;
+      const sw = G.txtW(ctx, subText, 10.5, 800);
+      const sxSub = sX + (sW - (13 + 4 + sw)) / 2;
+      G.drawIcon(ctx, 'mana', sxSub + 6.5, fy + fh - 12, 13, '#87C9FF');
+      G.txt(ctx, subText, sxSub + 17, fy + fh - 11.6, 10.5, '#FFE09E', 'left', true, 800);
+    }
     ctx.restore();
 
     // Animated bouncing FTUE pointer arrow cleanly ABOVE the entire command dock
@@ -717,26 +756,40 @@
       }
     }
 
-    // 3) Right: FEVER / PETIR button (glows electric gold at 100%)
+    // 3) Right: FEVER / PETIR button (glows electric gold at 100%, muted indigo w/ charge strip otherwise)
     const ultPct = Math.floor(Math.max(0, Math.min(100, B.ult || 0)));
     const ultReady = ultPct >= 100;
-    G.drawTactileBtn(ctx, 285, btnY, 102, btnH, {
-      style: ultReady ? 'amber' : 'wood',
-      disabled: !ultReady,
+    const fX = 285;
+    const fW = 102;
+    G.drawTactileBtn(ctx, fX, btnY, fW, btnH, {
+      style: ultReady ? 'amber' : MUTED_FEVER,
       icon: 'bolt',
       iconSize: ultReady ? 20 : 16,
+      iconColor: ultReady ? undefined : '#A8B9EC',
       label: ultReady ? 'PETIR!' : 'FEVER',
       sub: ultReady ? 'SIAP 100%!' : `${ultPct}%`,
+      subColor: ultReady ? '#3A2108' : '#C3D0F0',
       size: 13,
       subSize: 10.5,
       r: 14,
       lip: 5,
       pulse: ultReady,
       glow: ultReady ? 'rgba(255,230,90,0.78)' : false,
-      cb: modalOpen ? null : () => {
+      cb: (modalOpen || !ultReady) ? null : () => {
         if (typeof Combat().fireUltimate === 'function') Combat().fireUltimate();
       }
     });
+    if (!ultReady && ultPct > 0) {
+      ctx.save();
+      ctx.beginPath();
+      G.rpath(ctx, fX + 6, btnY + btnH - 9, fW - 12, 5, 2.5);
+      ctx.fillStyle = 'rgba(20, 24, 38, 0.55)';
+      ctx.fill();
+      ctx.clip();
+      ctx.fillStyle = '#6AA3F8';
+      ctx.fillRect(fX + 6, btnY + btnH - 9, (fW - 12) * (ultPct / 100), 5);
+      ctx.restore();
+    }
   }
 
   function drawPointerCue(ctx, cx, tipY, label) {
@@ -795,6 +848,12 @@
     G.outlined(ctx, 'Pilih 1 Buff · 2 Kartu sama = Sinergi!', W / 2, top + 54, 12.5, '#F6E9C9', 2.8, ink);
 
     const cards = B.draft || [];
+    const draftSynCounts = {};
+    for (const card of cards) {
+      const k = (card && (card.synergy || card.tag)) || 'API';
+      draftSynCounts[k] = (draftSynCounts[k] || 0) + 1;
+    }
+
     const cardX = 24;
     const cardW = W - 48;
     const cardH = 112;
@@ -807,11 +866,15 @@
       const synKey = c.synergy || c.tag || 'API';
       const syn = synTable[synKey] || { name: synKey, col: '#F5B222', icon: 'star' };
       const rar = rarTable[c.rarity || 0] || { col: '#3B9BE8' };
+      const owned = (B.tags && B.tags[synKey]) || 0;
+      const completesOwned = owned >= 1 && !(B.synergies && B.synergies[synKey]);
+      const pairedInDraft = (draftSynCounts[synKey] || 0) >= 2;
+      const hasComboHook = completesOwned || pairedInDraft;
 
       G.drawParchmentCard(ctx, cardX, cy, cardW, cardH, 14, {
-        accent: rar.col,
-        accentW: 2.2,
-        sheen: (c.rarity || 0) >= 2,
+        accent: hasComboHook ? '#F5B222' : rar.col,
+        accentW: hasComboHook ? 2.8 : 2.2,
+        sheen: (c.rarity || 0) >= 2 || completesOwned,
         shadowY: 4
       });
 
@@ -823,11 +886,14 @@
       G.box(ctx, cardX + 72, cy + 16, 62, 19, 9.5, syn.col || '#F5B222', 1.8, ink);
       G.outlined(ctx, synKey, cardX + 103, cy + 26, 9.5, '#FFFDF5', 2.2, ink);
 
-      // Show current count if player already owns 1 of this synergy
-      const owned = (B.tags && B.tags[synKey]) || 0;
-      if (owned >= 1 && !(B.synergies && B.synergies[synKey])) {
-        G.box(ctx, cardX + 139, cy + 16, 76, 19, 9.5, '#FFE078', 1.6, ink);
-        G.txt(ctx, 'SINERGI!', cardX + 177, cy + 26, 9, ink, 'center', false, 900);
+      // Crisp gold 'SINERGI!' / 'PASANGAN!' corner badge when card triggers or pairs synergy
+      if (hasComboHook) {
+        const badgeTxt = completesOwned ? 'SINERGI!' : 'PASANGAN!';
+        const bw = completesOwned ? 74 : 84;
+        const bx = cardX + cardW - bw - 10;
+        G.box(ctx, bx, cy - 8, bw, 19, 9.5, '#FFD447', 1.9, ink);
+        G.drawIcon(ctx, 'star', bx + 11, cy + 1.5, 10, '#FFFDF5');
+        G.txt(ctx, badgeTxt, bx + bw / 2 + 5, cy + 2, 8.8, '#3A2108', 'center', false, 900);
       }
 
       // Title + wrapped Indonesian description
@@ -860,6 +926,7 @@
       iconSize: 18,
       label: 'AMBIL SEMUA (IKLAN)',
       sub: 'Aktifkan 3 Kartu Sekaligus!',
+      subColor: '#3A2108',
       size: 14,
       subSize: 10.5,
       r: 14,
@@ -1045,6 +1112,7 @@
         icon: 'video',
         label: 'KLAIM x2 EMAS (IKLAN)',
         sub: `+${fmt((B.rewardGold || 0) * 2)} Emas & +${fmt(B.rewardGems || 0)} Permata`,
+        subColor: '#3A2108',
         size: 13.5,
         subSize: 10,
         r: 13,

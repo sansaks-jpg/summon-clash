@@ -120,17 +120,24 @@
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle woven paper bands / speckles (deterministic, zero flicker)
+    // Subtle diagonal parchment weave lines (deterministic, anti-polka-dot)
     ctx.save();
-    for (let i = 0; i < 42; i++) {
-      const px = ((i * 97 + 19) % (W - 20)) + 10;
-      const py = ((i * 151 + 43) % (H - 80)) + 40;
-      const r = 1.1 + (i % 3) * 0.7;
-      ctx.fillStyle = (i % 2 === 0) ? 'rgba(255,250,235,0.28)' : 'rgba(116,80,38,0.09)';
-      ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
-      ctx.fill();
+    ctx.strokeStyle = 'rgba(116,80,38,0.055)';
+    ctx.lineWidth = 1;
+    const step = 18;
+    ctx.beginPath();
+    for (let d = -H; d < W + H; d += step) {
+      ctx.moveTo(d, 0);
+      ctx.lineTo(d + H * 0.45, H);
     }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,250,235,0.09)';
+    ctx.beginPath();
+    for (let d = -H; d < W + H; d += step * 2) {
+      ctx.moveTo(d + 2, 0);
+      ctx.lineTo(d + 2 + H * 0.45, H);
+    }
+    ctx.stroke();
 
     // Soft side edge vignette
     const vg = ctx.createLinearGradient(0, 0, W, 0);
@@ -244,7 +251,7 @@
       }
 
       if (tab.badge) {
-        drawRedDot(ctx, cx + 15, navY + (tab.active ? 7 : 12), 5.5);
+        drawRedDot(ctx, tab.active ? cx + 14 : cx + 15, navY + (tab.active ? 4 : 12), 5.5);
       }
 
       gfx.registerBtn(tx + 1, navY - 8, slotW - 2, navH + 8, () => {
@@ -297,7 +304,7 @@
 
     // Player castle sprite (cleanly framed, zero clipping)
     const castleImg = st.RT.IMG && st.RT.IMG.castle_player;
-    gfx.drawSprite(ctx, castleImg, padX + 52, hdrY + hdrH - 12, 94, false, 1, { shadowScale: 0.9 });
+    gfx.drawSprite(ctx, castleImg, padX + 54, hdrY + hdrH - 12, 90, false, 1, { shadowScale: 0.9 });
 
     // Stats inside header card
     const rx = padX + 109;
@@ -374,8 +381,8 @@
     const bottomSafeEdge = activeLipY - 16; // >=16px gap above raised bottom nav lip
     const adBtnY = bottomSafeEdge - adBtnH;
     const availH = adBtnY - adBtnGap - listTop;
-    const gap = 9;
-    const cardH = Math.max(66, Math.min(82, Math.floor((availH - gap * 3) / 4)));
+    const gap = 10;
+    const cardH = Math.max(72, Math.min(108, Math.floor((availH - gap * 3) / 4)));
 
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
@@ -392,28 +399,40 @@
       });
 
       // Left icon medallion
-      gfx.circ(ctx, padX + 32, cy + cardH / 2, 21, '#3E2513', 2.2, st.INK);
-      gfx.circ(ctx, padX + 32, cy + cardH / 2, 17, '#F6E9C9', 1.4, it.accent);
-      gfx.drawIcon(ctx, it.icon, padX + 32, cy + cardH / 2, 22);
+      gfx.circ(ctx, padX + 34, cy + cardH / 2, 23, '#3E2513', 2.2, st.INK);
+      gfx.circ(ctx, padX + 34, cy + cardH / 2, 18.5, '#F6E9C9', 1.6, it.accent);
+      gfx.drawIcon(ctx, it.icon, padX + 34, cy + cardH / 2, 23);
 
       // Title & Level pill
-      const tx = padX + 62;
-      gfx.txt(ctx, it.title, tx, cy + 19, 13.5, st.INK, 'left', false, 900);
-      gfx.box(ctx, tx, cy + 31, 44, 15, 7, it.accent, 1.5, st.INK);
-      gfx.txt(ctx, 'Lv.' + lv, tx + 22, cy + 38.8, 9.5, '#FFFDF5', 'center', false, 900);
+      const tx = padX + 66;
+      const rowTop = cy + Math.max(17, Math.floor(cardH * 0.24));
+      const rowMid = cy + Math.floor(cardH * 0.51);
+      gfx.txt(ctx, it.title, tx, rowTop, 13.5, st.INK, 'left', false, 900);
+      gfx.box(ctx, tx, rowMid - 8, 44, 16, 8, it.accent, 1.5, st.INK);
+      gfx.txt(ctx, 'Lv.' + lv, tx + 22, rowMid + 0.3, 9.5, '#FFFDF5', 'center', false, 900);
 
-      // Delta text (current -> next)
-      gfx.txt(ctx, it.cur + '  →  ' + it.nxt, tx + 52, cy + 38.8, 10.8, '#5C3A1E', 'left', false, 800);
+      // Delta text (current [bold chevron] emerald next)
+      const curX = tx + 52;
+      gfx.txt(ctx, it.cur, curX, rowMid + 0.3, 11, '#5C3A1E', 'left', false, 800);
+      const curW = gfx.txtW(ctx, it.cur, 11, 800);
+      const chevX = curX + curW + 8;
+      gfx.poly(ctx, [chevX, rowMid - 4.2, chevX + 5.5, rowMid, chevX, rowMid + 4.2], '#257A36', 0);
+      gfx.txt(ctx, it.nxt, chevX + 10, rowMid + 0.3, 11.4, '#257A36', 'left', false, 900);
 
-      // Level progress pips (10 pips max display)
-      const pipCount = 10;
-      const filledPips = lv % 10 === 0 && lv > 0 ? 10 : (lv % 10);
-      const pipStartX = tx;
-      const pipY = cy + cardH - 13;
-      for (let p = 0; p < pipCount; p++) {
-        const px = pipStartX + p * 12;
-        gfx.box(ctx, px, pipY, 9, 5.5, 2.5, p < filledPips ? it.accent : 'rgba(107,68,38,0.22)', 1, 'rgba(36,24,16,0.45)');
-      }
+      // Sleek beveled brass-socket progress bar (10 levels per tier)
+      const tierCount = 10;
+      const filled = lv % tierCount === 0 && lv > 0 ? tierCount : (lv % tierCount);
+      const barW = Math.min(182, innerW - 182);
+      const barY = cy + cardH - 20;
+      // Brass outer bezel socket
+      gfx.box(ctx, tx - 1.5, barY - 1.5, barW + 3, 13, 6.5, '#B8872F', 1.5, st.INK);
+      gfx.drawProgressBar(ctx, tx, barY, barW, 10, filled / tierCount, it.accent, '#362214', {
+        r: 5,
+        lw: 1.3,
+        segments: tierCount,
+        tickColor: 'rgba(24,14,6,0.55)',
+        tickW: 1.2
+      });
 
       // Chunky Buy button on right
       const bw = 96;
@@ -537,11 +556,29 @@
       gfx.txt(ctx, rar.name, x + 34, y + 16.8, 8.2, '#FFFDF5', 'center', false, 900);
       drawSynergyBadge(ctx, u.synergy, x + cardW - 58, y + 9, 51, 15);
 
-      // Sprite platform + sprite
+      // Sprite platform + rarity pedestal glow halo for Epic/Mythic + sprite
       const spriteBaseY = y + cardH - 72;
-      gfx.circ(ctx, x + cardW / 2, spriteBaseY - 2, 22, 'rgba(107,68,38,0.12)', 0);
+      const sx = x + cardW / 2;
+      if (u.rarity >= 2) {
+        const glowCol = u.rarity >= 3 ? 'rgba(245,178,34,0.42)' : 'rgba(150,84,232,0.34)';
+        const haloR = Math.min(44, cardW * 0.31);
+        const rg = ctx.createRadialGradient(sx, spriteBaseY - 26, 4, sx, spriteBaseY - 26, haloR);
+        rg.addColorStop(0, glowCol);
+        rg.addColorStop(1, 'rgba(245,178,34,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(sx, spriteBaseY - 26, haloR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = u.rarity >= 3 ? 'rgba(245,178,34,0.65)' : 'rgba(150,84,232,0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(sx, spriteBaseY - 2, 26, 7.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        gfx.circ(ctx, sx, spriteBaseY - 2, 22, 'rgba(107,68,38,0.12)', 0);
+      }
       const img = st.RT.IMG && st.RT.IMG[u.img];
-      gfx.drawSprite(ctx, img, x + cardW / 2, spriteBaseY, Math.min(58, cardH * 0.34), false, 1, {
+      gfx.drawSprite(ctx, img, sx, spriteBaseY, Math.min(68, cardH * 0.40), false, 1, {
         key: u.img,
         star: star
       });
@@ -627,7 +664,7 @@
     });
     gfx.drawTactileBtn(ctx, padX + tabW + 8, contentTop, tabW, tabH, {
       style: tab === 'enemies' ? 'red' : 'parchment',
-      icon: 'shield',
+      icon: 'fire',
       iconSize: 15,
       label: 'Musuh (' + seenECount + '/' + enemies.length + ')',
       size: 11.5,
@@ -641,10 +678,13 @@
     const rows = Math.ceil(list.length / 2);
     const gridTop = contentTop + tabH + 14;
     const bottomLimit = activeLipY - 16;
+    const showMilestone = rows <= 2;
+    const milestoneH = showMilestone ? 64 : 0;
+    const milestoneGap = showMilestone ? 14 : 0;
     const colGap = 11;
     const rowGap = 11;
     const cardW = (innerW - colGap) / 2;
-    const cardH = Math.min(rows <= 2 ? 210 : 162, Math.floor((bottomLimit - gridTop - rowGap * (rows - 1)) / Math.max(1, rows)));
+    const cardH = Math.min(showMilestone ? 212 : 162, Math.floor((bottomLimit - milestoneH - milestoneGap - gridTop - rowGap * (rows - 1)) / Math.max(1, rows)));
 
     for (let i = 0; i < list.length; i++) {
       const item = list[i];
@@ -666,7 +706,8 @@
         shadowY: 3
       });
 
-      const spriteBaseY = y + Math.min(78, cardH * 0.48);
+      const spriteBaseY = y + Math.min(82, cardH * 0.44);
+      const img = st.RT.IMG && st.RT.IMG[item.img];
       if (seen) {
         if (isAlly) {
           gfx.box(ctx, x + 7, y + 9, 50, 14, 7, rar.col, 1.3, st.INK);
@@ -678,34 +719,76 @@
           gfx.txt(ctx, tag, x + 33, y + 16.4, 8, '#FFE078', 'center', false, 900);
         }
 
-        const img = st.RT.IMG && st.RT.IMG[item.img];
-        gfx.drawSprite(ctx, img, x + cardW / 2, spriteBaseY, Math.min(54, cardH * 0.31), !isAlly, 1, {
+        gfx.drawSprite(ctx, img, x + cardW / 2, spriteBaseY, Math.min(58, cardH * 0.32), !isAlly, 1, {
           key: item.img
         });
 
         gfx.txt(ctx, item.name, x + cardW / 2, spriteBaseY + 11, 11.4, st.INK, 'center', false, 900);
-        gfx.txt(ctx, item.role || '', x + cardW / 2, spriteBaseY + 25, 9.2, accent, 'center', false, 800);
+        gfx.txt(ctx, item.role || '', x + cardW / 2, spriteBaseY + 24, 9, accent, 'center', false, 800);
 
         drawWrappedText(
           ctx,
           isAlly ? item.flavor : item.lore,
-          x + 9,
-          spriteBaseY + 39,
+          x + cardW / 2,
+          spriteBaseY + 37,
           cardW - 18,
-          11,
-          rows <= 2 ? 4 : 3,
-          8.6,
+          10.5,
+          showMilestone ? 3 : 2,
+          8.4,
           '#543A22',
-          'left',
+          'center',
           700
         );
+
+        // Compact HP / ATK stat strip anchoring the card bottom
+        const stripH = 19;
+        const stripY = y + cardH - stripH - 7;
+        gfx.box(ctx, x + 8, stripY, cardW - 16, stripH, 6, 'rgba(107,68,38,0.14)', 1.2, 'rgba(107,68,38,0.34)');
+        const extra = isAlly ? (item.proj ? 'JAUH' : 'DEKAT') : ('SPD ' + item.spd);
+        gfx.txt(ctx, 'HP ' + st.fmt(item.hp) + ' • ATK ' + st.fmt(item.dmg) + ' • ' + extra, x + cardW / 2, stripY + stripH / 2 + 0.5, 8.2, '#472B17', 'center', false, 800);
       } else {
-        // Unseen dark silhouette card
-        gfx.circ(ctx, x + cardW / 2, spriteBaseY - 22, 26, 'rgba(36,24,16,0.22)', 2, '#5C4A38');
-        gfx.drawIcon(ctx, 'lock', x + cardW / 2, spriteBaseY - 22, 24, '#4A3828');
-        gfx.outlined(ctx, '???', x + cardW / 2, spriteBaseY + 14, 15, '#E9D3A3', 3.2, st.INK);
-        gfx.txt(ctx, 'Belum Ditemukan', x + cardW / 2, spriteBaseY + 32, 9.5, '#786048', 'center', false, 800);
-        gfx.txt(ctx, isAlly ? 'Summon di medan' : 'Hadapi di babak baru', x + cardW / 2, spriteBaseY + 46, 8.6, '#8F775C', 'center', false, 700);
+        // Real dark-ink silhouette preview (pure Canvas filter, zero DOM createElement)
+        gfx.circ(ctx, x + cardW / 2, spriteBaseY - 24, 28, 'rgba(36,24,16,0.10)', 0);
+        if (img && img.width && img.height) {
+          ctx.save();
+          if ('filter' in ctx) ctx.filter = 'brightness(0.06) sepia(0.35)';
+          gfx.drawSprite(ctx, img, x + cardW / 2, spriteBaseY, Math.min(58, cardH * 0.32), !isAlly, 0.88, {
+            key: item.img,
+            shadow: false
+          });
+          ctx.restore();
+        } else {
+          gfx.circ(ctx, x + cardW / 2, spriteBaseY - 24, 24, 'rgba(36,24,16,0.28)', 2, '#5C4A38');
+        }
+        // Subtle corner lock badge
+        gfx.circ(ctx, x + cardW - 16, y + 17, 9, '#5C4A38', 1.4, st.INK);
+        gfx.drawIcon(ctx, 'lock', x + cardW - 16, y + 17, 10, '#F6E9C9');
+
+        gfx.outlined(ctx, '???', x + cardW / 2, spriteBaseY + 13, 15, '#E9D3A3', 3.2, st.INK);
+        gfx.txt(ctx, 'Belum Ditemukan', x + cardW / 2, spriteBaseY + 30, 9.5, '#786048', 'center', false, 800);
+        gfx.txt(ctx, isAlly ? 'Summon di medan' : 'Hadapi di babak baru', x + cardW / 2, spriteBaseY + 44, 8.6, '#8F775C', 'center', false, 700);
+      }
+    }
+
+    // Collection Milestone Bar on 2x2 Enemies view to eliminate dead bottom void
+    if (showMilestone) {
+      const totalSeen = seenUCount + seenECount;
+      const totalAll = allies.length + enemies.length;
+      const my = gridTop + rows * (cardH + rowGap) + 4;
+      const mh = Math.min(milestoneH, bottomLimit - my);
+      if (mh >= 48) {
+        gfx.drawWoodPanel(ctx, padX, my, innerW, mh, 12, { rivets: true, shadowY: 3 });
+        gfx.drawParchmentCard(ctx, padX + 8, my + 8, innerW - 16, mh - 16, 8, { notches: false, shadow: false, lw: 1.8 });
+        gfx.drawIcon(ctx, 'book', padX + 26, my + mh / 2, 20);
+        const mx = padX + 44;
+        const mw = innerW - 64;
+        gfx.txt(ctx, 'Koleksi Kodeks: ' + totalSeen + ' / ' + totalAll, mx, my + 20, 11.5, st.INK, 'left', false, 900);
+        gfx.txt(ctx, Math.round((totalSeen / Math.max(1, totalAll)) * 100) + '%', mx + mw, my + 20, 11, '#257A36', 'right', false, 900);
+        gfx.drawProgressBar(ctx, mx, my + 31, mw, 13, totalSeen / Math.max(1, totalAll), '#43B85A', '#362214', {
+          r: 6.5,
+          lw: 1.8,
+          segments: Math.max(2, totalAll)
+        });
       }
     }
 
@@ -798,12 +881,12 @@
     const items = data.GEM_SHOP || [];
     const gridTop = contentTop + 42;
     const colGap = 11;
-    const rowGap = 11;
+    const rowGap = 12;
     const cardW = (innerW - colGap) / 2;
-    const perkPanelH = 146;
+    const perkPanelH = 152;
     const bottomLimit = activeLipY - 16;
     const perkY = bottomLimit - perkPanelH;
-    const cardH = Math.min(148, Math.floor((perkY - 14 - gridTop - rowGap) / 2));
+    const cardH = Math.min(184, Math.floor((perkY - 14 - gridTop - rowGap) / 2));
 
     for (let i = 0; i < Math.min(4, items.length); i++) {
       const it = items[i];
@@ -814,36 +897,62 @@
       const canBuy = S.gems >= it.cost;
       const accentMap = { gold: '#F5B222', green: '#43B85A', blue: '#3B9BE8', purple: '#9654E8' };
       const acc = accentMap[it.color] || '#F5B222';
+      const isPopular = it.id === 'mythic_relic';
 
       gfx.drawParchmentCard(ctx, x, y, cardW, cardH, 12, {
         accent: acc,
-        accentW: 2.1,
+        accentW: isPopular ? 2.6 : 2.1,
         tint: acc,
         tintH: 6,
-        sheen: it.id === 'mythic_relic',
+        sheen: isPopular,
         notches: false,
         shadowY: 3
       });
 
-      // Icon medallion
-      gfx.circ(ctx, x + cardW / 2, y + 32, 20, '#3E2513', 2, st.INK);
-      gfx.circ(ctx, x + cardW / 2, y + 32, 16, '#FBF3DF', 1.4, acc);
-      gfx.drawIcon(ctx, it.icon || 'gift', x + cardW / 2, y + 32, 21);
+      // Subtle radial sparkle rays behind medallion
+      const medX = x + cardW / 2;
+      const medY = y + Math.max(36, Math.floor(cardH * 0.27));
+      ctx.save();
+      ctx.translate(medX, medY);
+      ctx.strokeStyle = isPopular ? 'rgba(245,178,34,0.42)' : 'rgba(107,68,38,0.16)';
+      ctx.lineWidth = isPopular ? 2.4 : 1.6;
+      const rays = 8;
+      for (let r = 0; r < rays; r++) {
+        const a = (r * Math.PI * 2) / rays + (st.RT.T || 0) * (isPopular ? 0.45 : 0);
+        const r0 = 26;
+        const r1 = (r % 2 === 0) ? 38 : 32;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+        ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+        ctx.stroke();
+      }
+      ctx.restore();
 
-      gfx.txt(ctx, it.name, x + cardW / 2, y + 62, 12, st.INK, 'center', false, 900);
-      drawWrappedText(ctx, it.desc, x + cardW / 2, y + 77, cardW - 20, 11.5, 2, 9, '#5E4124', 'center', 700);
+      // Icon medallion (r: 24 presence)
+      gfx.circ(ctx, medX, medY, 24, '#3E2513', 2.2, st.INK);
+      gfx.circ(ctx, medX, medY, 19.5, '#FBF3DF', 1.6, acc);
+      gfx.drawIcon(ctx, it.icon || 'gift', medX, medY, 25);
 
-      gfx.drawTactileBtn(ctx, x + 12, y + cardH - 36, cardW - 24, 27, {
+      // 'TERPOPULER' mini ribbon badge on Peti Mitos
+      if (isPopular) {
+        gfx.box(ctx, x + cardW / 2 - 42, y - 7, 84, 16, 8, '#DC443A', 1.8, st.INK);
+        gfx.txt(ctx, 'TERPOPULER', x + cardW / 2, y + 1.3, 8.2, '#FFE078', 'center', false, 900);
+      }
+
+      gfx.txt(ctx, it.name, medX, y + Math.floor(cardH * 0.52), 12.6, st.INK, 'center', false, 900);
+      drawWrappedText(ctx, it.desc, medX, y + Math.floor(cardH * 0.63), cardW - 18, 12, 2, 9.2, '#5E4124', 'center', 700);
+
+      gfx.drawTactileBtn(ctx, x + 12, y + cardH - 39, cardW - 24, 30, {
         style: canBuy ? (it.color || 'gold') : 'gray',
         icon: 'gem',
-        iconSize: 13,
+        iconSize: 14,
         label: String(it.cost),
-        size: 11.5,
-        r: 8,
+        size: 12,
+        r: 9,
         lip: 3,
         disabled: !canBuy,
         id: 'shop_buy_' + it.id,
-        cb: () => purchaseGemItem(it, x + cardW / 2, y + cardH / 2)
+        cb: () => purchaseGemItem(it, medX, y + cardH / 2)
       });
     }
 

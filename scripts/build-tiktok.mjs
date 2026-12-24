@@ -29,6 +29,38 @@ function stripComments(code) {
     .replace(/(^|[^:])\/\/.*$/gm, '$1');
 }
 
+function collectFilesRecursive(dir, baseDir, outSet) {
+  for (const entry of fs.readdirSync(dir)) {
+    const full = path.join(dir, entry);
+    const st = fs.statSync(full);
+    if (st.isDirectory()) {
+      collectFilesRecursive(full, baseDir, outSet);
+    } else if (st.isFile()) {
+      outSet.add(path.relative(baseDir, full));
+    }
+  }
+}
+
+function removeStaleRecursive(outDir, validRelSet) {
+  let removed = 0;
+  for (const entry of fs.readdirSync(outDir)) {
+    const full = path.join(outDir, entry);
+    const rel = path.relative(ASSETS_OUT, full);
+    const st = fs.statSync(full);
+    if (st.isDirectory()) {
+      removed += removeStaleRecursive(full, validRelSet);
+      if (fs.readdirSync(full).length === 0) {
+        fs.rmdirSync(full);
+        removed++;
+      }
+    } else if (!validRelSet.has(rel)) {
+      fs.rmSync(full, { force: true });
+      removed++;
+    }
+  }
+  return removed;
+}
+
 fs.mkdirSync(ASSETS_OUT, { recursive: true });
 
 // 1) Bundle modular source files in exact load order into game/game.js
@@ -83,25 +115,19 @@ const projectCfgStr = JSON.stringify({
 }, null, 2) + '\n';
 fs.writeFileSync(projectCfgPath, projectCfgStr, 'utf8');
 
-// 4) Clean stale files in game/assets/ and copy only regular files from assets/
-const srcFiles = new Set();
+// 4) Recursively copy assets/ (including assets/audio/*.mp3) into game/assets/ and clean stale files
+const srcRelFiles = new Set();
+collectFilesRecursive(ASSETS_SRC, ASSETS_SRC, srcRelFiles);
+
 let assetBytes = 0;
-for (const entry of fs.readdirSync(ASSETS_SRC)) {
-  const srcPath = path.join(ASSETS_SRC, entry);
-  const st = fs.statSync(srcPath);
-  if (!st.isFile()) continue;
-  srcFiles.add(entry);
-  const dstPath = path.join(ASSETS_OUT, entry);
+for (const rel of srcRelFiles) {
+  const srcPath = path.join(ASSETS_SRC, rel);
+  const dstPath = path.join(ASSETS_OUT, rel);
+  fs.mkdirSync(path.dirname(dstPath), { recursive: true });
   fs.copyFileSync(srcPath, dstPath);
   assetBytes += fs.statSync(dstPath).size;
 }
-let removedStale = 0;
-for (const existing of fs.readdirSync(ASSETS_OUT)) {
-  if (!srcFiles.has(existing)) {
-    fs.rmSync(path.join(ASSETS_OUT, existing), { recursive: true, force: true });
-    removedStale++;
-  }
-}
+const removedStale = removeStaleRecursive(ASSETS_OUT, srcRelFiles);
 
 // 5) Account for complete package size (game.js + game.json + project.config.json + assets/)
 const codeBytes = Buffer.byteLength(gameJs, 'utf8');
@@ -121,7 +147,7 @@ if (gameJs.includes('REPLACE_WITH_INTERSTITIAL_AD_UNIT_ID')) {
 
 const kb = (n) => (n / 1024).toFixed(1);
 console.log(`Built TikTok Mini Game package at ${OUT}`);
-console.log(`Bundled ${SOURCE_FILES.length} modules -> game.js (${kb(codeBytes)} KB), config (${cfgBytes} B), assets (${srcFiles.size} files, ${kb(assetBytes)} KB)`);
+console.log(`Bundled ${SOURCE_FILES.length} modules -> game.js (${kb(codeBytes)} KB), config (${cfgBytes} B), assets (${srcRelFiles.size} files, ${kb(assetBytes)} KB)`);
 if (removedStale > 0) console.log(`Cleaned ${removedStale} stale item(s) from game/assets/`);
 console.log(`Total package size: ${kb(totalBytes)} KB (main limit: 4096 KB -> ${totalBytes <= MAIN_LIMIT ? 'PASS' : 'OVER'}; total limit: 30720 KB -> ${totalBytes <= TOTAL_LIMIT ? 'PASS' : 'OVER'})`);
 

@@ -16,7 +16,7 @@
 
   // Fixed spawn positions cleanly in front of castles (zero edge clipping)
   const PLAYER_SPAWN_X = 88;
-  const ENEMY_SPAWN_X  = 312;
+  const ENEMY_SPAWN_X  = 300;
 
   const STAR_STAT_MULT = [1.0, 1.0, 1.8, 3.0];
   const STAR_SIZE_MULT = [1.0, 1.0, 1.22, 1.38];

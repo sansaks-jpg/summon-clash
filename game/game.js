@@ -74,6 +74,7 @@
     _onShowCb: null,
     _ac: null,
     _muted: false,
+    _interacted: false,
 
     canIUse(apiName) {
       return hasApi(apiName);
@@ -483,12 +484,21 @@
       }
     },
 
+    _canVibrate() {
+      if (this._interacted) return true;
+      try {
+        return !!(typeof navigator !== 'undefined' && navigator.userActivation && navigator.userActivation.hasBeenActive);
+      } catch (e) {
+        return false;
+      }
+    },
+
     vibrateShort(type) {
       try {
         if (IS_TIKTOK && typeof TT.vibrateShort === 'function') {
           const validType = type === 'heavy' || type === 'medium' || type === 'light' ? type : 'light';
           TT.vibrateShort({ type: validType });
-        } else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        } else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && this._canVibrate()) {
           navigator.vibrate(type === 'heavy' ? 35 : type === 'medium' ? 22 : 15);
         }
       } catch (e) {}
@@ -498,7 +508,7 @@
       try {
         if (IS_TIKTOK && typeof TT.vibrateLong === 'function') {
           TT.vibrateLong();
-        } else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        } else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && this._canVibrate()) {
           navigator.vibrate(120);
         }
       } catch (e) {}
@@ -561,6 +571,13 @@
       } catch (e) {}
     }
   };
+
+  if (!IS_TIKTOK && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    const markInteracted = () => { Platform._interacted = true; };
+    for (const ev of ['pointerdown', 'touchstart', 'mousedown', 'keydown']) {
+      document.addEventListener(ev, markInteracted, { once: true, passive: true });
+    }
+  }
 
   g.SummonPlatform = Platform;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
@@ -795,7 +812,7 @@
     },
     {
       id: 'mythic_relic', name: 'Peti Mitos', cost: 65, icon: 'crown', color: 'purple',
-      desc: 'Tingkatkan Naga/Singa +1 & +350 Emas',
+      desc: 'Naga/Singa +1 Lv & +350 Emas',
       type: 'mythic_chest', gold: 350, pool: ['dragon', 'lion', 'golem', 'fox']
     }
   ];
@@ -1098,8 +1115,10 @@
 
 /* === src/audio.js === */
 /* =========================================================================
-   SUMMON CLASH — Procedural WebAudio Synthesizer & Pentatonic BGM
-   Pure WebAudio API (Zero DOM, TikTok Mini Games & Browser Safe)
+   SUMMON CLASH — Real MP3 Audio Engine (Dual Runtime)
+   - TikTok Mini Games Native Runtime: SummonPlatform.createInnerAudioContext
+   - Browser / Cloudflare Pages: Pooled HTMLAudioElement (globalThis.Audio)
+   Zero unguarded document./window. references. Zero autoplay errors.
    Global: SummonAudio
    ========================================================================= */
 (function (root) {
@@ -1107,50 +1126,83 @@
 
   const g = typeof globalThis !== 'undefined' ? globalThis : root;
 
-  // Pentatonic C-major/A-minor storybook adventure scale (Hz)
-  const PENTA = [
-    261.63, // C4
-    293.66, // D4
-    329.63, // E4
-    392.00, // G4
-    440.00, // A4
-    523.25, // C5
-    587.33, // D5
-    659.25, // E5
-    783.99, // G5
-    880.00  // A5
-  ];
+  const BGM_SRC = 'assets/audio/bgm_adventure.mp3';
+  const BGM_VOL_WEB = 0.28;
+  const BGM_VOL_TT = 0.30;
 
-  // Warm medieval tavern / meadow adventure melody pattern (index into PENTA, -1 = rest)
-  const MELODY = [
-    5, -1, 4, 5,  7, -1, 6, 5,
-    4, -1, 3, 4,  5, -1, -1, -1,
-    6, -1, 5, 6,  8, -1, 7, 5,
-    4, -1, 5, 3,  2, -1, -1, -1,
-    5, -1, 7, 8,  9, -1, 8, 7,
-    6, -1, 7, 5,  4, -1, 5, -1,
-    3, -1, 4, 5,  6, -1, 5, 3,
-    4, -1, 2, 0,  0, -1, -1, -1
-  ];
-  const BASS = [
-    0, -1, -1, -1, 3, -1, -1, -1,
-    4, -1, -1, -1, 0, -1, -1, -1,
-    1, -1, -1, -1, 3, -1, -1, -1,
-    4, -1, -1, -1, 0, -1, -1, -1
-  ];
+  // SFX catalog: src, base volume, pool size (overlap), throttle ms
+  const SFX_DEF = {
+    click:         { src: 'assets/audio/sfx_click.mp3',         vol: 0.55, pool: 2, throttle: 30 },
+    card:          { src: 'assets/audio/sfx_card.mp3',          vol: 0.58, pool: 2, throttle: 40 },
+    summon_common: { src: 'assets/audio/sfx_summon_common.mp3', vol: 0.65, pool: 2, throttle: 50 },
+    summon_rare:   { src: 'assets/audio/sfx_summon_rare.mp3',   vol: 0.72, pool: 2, throttle: 60 },
+    summon_epic:   { src: 'assets/audio/sfx_summon_epic.mp3',   vol: 0.78, pool: 2, throttle: 80 },
+    summon_mythic: { src: 'assets/audio/sfx_summon_mythic.mp3', vol: 0.88, pool: 1, throttle: 150 },
+    hit:           { src: 'assets/audio/sfx_hit.mp3',           vol: 0.38, pool: 3, throttle: 50 },
+    crit:          { src: 'assets/audio/sfx_crit.mp3',          vol: 0.56, pool: 2, throttle: 60 },
+    slash:         { src: 'assets/audio/sfx_slash.mp3',         vol: 0.42, pool: 3, throttle: 60 },
+    arrow:         { src: 'assets/audio/sfx_arrow.mp3',         vol: 0.40, pool: 2, throttle: 70 },
+    fire:          { src: 'assets/audio/sfx_fire.mp3',          vol: 0.48, pool: 2, throttle: 85 },
+    ice:           { src: 'assets/audio/sfx_ice.mp3',           vol: 0.46, pool: 2, throttle: 85 },
+    coin:          { src: 'assets/audio/sfx_coin.mp3',          vol: 0.42, pool: 3, throttle: 45 },
+    gem:           { src: 'assets/audio/sfx_gem.mp3',           vol: 0.64, pool: 2, throttle: 60 },
+    altar:         { src: 'assets/audio/sfx_altar.mp3',         vol: 0.72, pool: 1, throttle: 100 },
+    evolve:        { src: 'assets/audio/sfx_evolve.mp3',        vol: 0.80, pool: 1, throttle: 120 },
+    fever:         { src: 'assets/audio/sfx_fever.mp3',         vol: 0.82, pool: 1, throttle: 200 },
+    boss:          { src: 'assets/audio/sfx_boss.mp3',          vol: 0.84, pool: 1, throttle: 300 },
+    victory:       { src: 'assets/audio/sfx_victory.mp3',       vol: 0.82, pool: 1, throttle: 300 },
+    defeat:        { src: 'assets/audio/sfx_defeat.mp3',        vol: 0.76, pool: 1, throttle: 300 }
+  };
+
+  function _clamp01(n) {
+    return n < 0 ? 0 : n > 1 ? 1 : n;
+  }
+
+  function _hasWebAudioCtor() {
+    return typeof g.Audio === 'function';
+  }
+
+  function _isTikTok() {
+    return !!(g.SummonPlatform && g.SummonPlatform.isTikTok);
+  }
+
+  function _createCtx(src, loop, volume) {
+    if (_isTikTok()) {
+      const plat = g.SummonPlatform;
+      if (!plat || typeof plat.createInnerAudioContext !== 'function') return null;
+      const ctx = plat.createInnerAudioContext(src);
+      if (!ctx) return null;
+      try {
+        ctx.loop = !!loop;
+        ctx.volume = _clamp01(volume);
+        if (typeof ctx.onError === 'function') {
+          ctx.onError(() => {});
+        }
+      } catch (e) {}
+      return { kind: 'tt', el: ctx };
+    }
+    if (_hasWebAudioCtor()) {
+      try {
+        const el = new g.Audio(src);
+        el.loop = !!loop;
+        el.volume = _clamp01(volume);
+        el.preload = 'auto';
+        return { kind: 'web', el };
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  }
 
   const AudioEngine = {
-    _ac: null,
-    _master: null,
-    _sfxGain: null,
-    _bgmGain: null,
-    _noiseBuf: null,
-    _hidden: false,
-    _bgmOn: false,
-    _bgmTimer: null,
-    _bgmStep: 0,
-    _bgmNextTime: 0,
+    _bgm: null,
+    _bgmWanted: false,
+    _bgmPlaying: false,
+    _pools: {},
+    _poolIdx: {},
     _lastPlay: {},
+    _hidden: false,
     _unlocked: false,
 
     _getSettings() {
@@ -1161,153 +1213,64 @@
       };
     },
 
-    _ensureContext() {
-      if (this._ac) return this._ac;
-      let ac = null;
-      try {
-        const plat = g.SummonPlatform;
-        if (plat && typeof plat.getAudioContext === 'function') {
-          ac = plat.getAudioContext();
-        } else if (plat && typeof plat.initAudio === 'function' && plat._ac) {
-          ac = plat._ac;
-        }
-        if (!ac) {
-          const Ctor = g.AudioContext || g.webkitAudioContext;
-          if (Ctor) ac = new Ctor();
-        }
-      } catch (e) {
-        return null;
+    _bgmVol() {
+      return _isTikTok() ? BGM_VOL_TT : BGM_VOL_WEB;
+    },
+
+    _ensureBgm() {
+      if (this._bgm) return this._bgm;
+      this._bgm = _createCtx(BGM_SRC, true, this._bgmVol());
+      return this._bgm;
+    },
+
+    _ensurePool(name) {
+      if (this._pools[name]) return this._pools[name];
+      const def = SFX_DEF[name];
+      if (!def) return null;
+      const pool = [];
+      for (let i = 0; i < def.pool; i++) {
+        const item = _createCtx(def.src, false, def.vol);
+        if (item) pool.push(item);
       }
-      if (!ac) return null;
+      this._pools[name] = pool;
+      this._poolIdx[name] = 0;
+      return pool;
+    },
 
-      this._ac = ac;
+    _playBgmEl() {
+      if (!this._unlocked || this._hidden || !this._getSettings().bgm) return;
+      const bgm = this._ensureBgm();
+      if (!bgm || !bgm.el) return;
       try {
-        const master = ac.createGain();
-        master.gain.value = 0.85;
-        if (typeof ac.createDynamicsCompressor === 'function') {
-          const comp = ac.createDynamicsCompressor();
-          comp.threshold.value = -14;
-          comp.knee.value = 24;
-          comp.ratio.value = 6;
-          comp.attack.value = 0.005;
-          comp.release.value = 0.12;
-          master.connect(comp);
-          comp.connect(ac.destination);
-        } else {
-          master.connect(ac.destination);
+        bgm.el.volume = this._bgmVol();
+        bgm.el.loop = true;
+        const p = bgm.el.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            this._bgmPlaying = false;
+          });
         }
-        const sfxGain = ac.createGain();
-        sfxGain.gain.value = 1;
-        sfxGain.connect(master);
-
-        const bgmGain = ac.createGain();
-        bgmGain.gain.value = 0.36;
-        bgmGain.connect(master);
-
-        this._master = master;
-        this._sfxGain = sfxGain;
-        this._bgmGain = bgmGain;
-        this._buildNoiseBuffer();
+        this._bgmPlaying = true;
       } catch (e) {
-        // Minimal fallback if graph nodes are restricted
+        this._bgmPlaying = false;
       }
-      return this._ac;
     },
 
-    _buildNoiseBuffer() {
-      const ac = this._ac;
-      if (!ac || this._noiseBuf || typeof ac.createBuffer !== 'function') return;
+    _pauseBgmEl() {
+      if (!this._bgm || !this._bgm.el) {
+        this._bgmPlaying = false;
+        return;
+      }
       try {
-        const len = Math.floor(ac.sampleRate * 0.45);
-        const buf = ac.createBuffer(1, len, ac.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) {
-          data[i] = Math.random() * 2 - 1;
+        if (typeof this._bgm.el.pause === 'function') {
+          this._bgm.el.pause();
         }
-        this._noiseBuf = buf;
       } catch (e) {}
-    },
-
-    _canSfx() {
-      if (this._hidden) return false;
-      return this._getSettings().sfx;
-    },
-
-    _canBgm() {
-      if (this._hidden) return false;
-      return this._getSettings().bgm;
-    },
-
-    _tone(freq, dur, opts = {}) {
-      const ac = this._ac;
-      if (!ac) return;
-      try {
-        const dest = opts.dest || this._sfxGain || ac.destination;
-        const t0 = ac.currentTime + (opts.delay || 0);
-        const atk = Math.max(0.002, opts.attack || 0.006);
-        const vol = opts.vol !== undefined ? opts.vol : 0.12;
-        const endFreq = opts.endFreq;
-
-        const osc = ac.createOscillator();
-        const gn = ac.createGain();
-        osc.type = opts.type || 'triangle';
-        osc.frequency.setValueAtTime(Math.max(30, freq), t0);
-        if (endFreq && endFreq > 0) {
-          if (opts.linear) osc.frequency.linearRampToValueAtTime(endFreq, t0 + dur);
-          else osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), t0 + dur);
-        }
-
-        gn.gain.setValueAtTime(0.0001, t0);
-        gn.gain.linearRampToValueAtTime(vol, t0 + atk);
-        gn.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.max(atk + 0.01, dur));
-
-        if (opts.filterFreq && typeof ac.createBiquadFilter === 'function') {
-          const flt = ac.createBiquadFilter();
-          flt.type = opts.filterType || 'lowpass';
-          flt.frequency.setValueAtTime(opts.filterFreq, t0);
-          osc.connect(flt);
-          flt.connect(gn);
-        } else {
-          osc.connect(gn);
-        }
-        gn.connect(dest);
-        osc.start(t0);
-        osc.stop(t0 + dur + 0.04);
-      } catch (e) {}
-    },
-
-    _noise(dur, opts = {}) {
-      const ac = this._ac;
-      if (!ac || !this._noiseBuf) return;
-      try {
-        const dest = opts.dest || this._sfxGain || ac.destination;
-        const t0 = ac.currentTime + (opts.delay || 0);
-        const src = ac.createBufferSource();
-        src.buffer = this._noiseBuf;
-
-        const flt = ac.createBiquadFilter();
-        flt.type = opts.filterType || 'bandpass';
-        flt.frequency.setValueAtTime(opts.freq || 1200, t0);
-        if (opts.endFreq) {
-          flt.frequency.exponentialRampToValueAtTime(Math.max(80, opts.endFreq), t0 + dur);
-        }
-        if (opts.Q) flt.Q.setValueAtTime(opts.Q, t0);
-
-        const gn = ac.createGain();
-        const vol = opts.vol !== undefined ? opts.vol : 0.08;
-        gn.gain.setValueAtTime(0.0001, t0);
-        gn.gain.linearRampToValueAtTime(vol, t0 + 0.005);
-        gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-
-        src.connect(flt);
-        flt.connect(gn);
-        gn.connect(dest);
-        src.start(t0);
-        src.stop(t0 + dur + 0.03);
-      } catch (e) {}
+      this._bgmPlaying = false;
     },
 
     _throttle(name, minMs) {
+      if (!minMs) return true;
       const now = Date.now();
       const prev = this._lastPlay[name] || 0;
       if (now - prev < minMs) return false;
@@ -1315,334 +1278,108 @@
       return true;
     },
 
-    // ===================== Lifecycle & Control =====================
+    // ===================== Public API =====================
     unlock() {
-      const ac = this._ensureContext();
-      if (!ac) return;
-      this._unlocked = true;
-      if (!this._hidden && ac.state === 'suspended' && typeof ac.resume === 'function') {
-        try {
-          const p = ac.resume();
-          if (p && typeof p.catch === 'function') p.catch(() => {});
-        } catch (e) {}
+      if (this._unlocked) {
+        if (!this._hidden && this._bgmWanted && !this._bgmPlaying && this._getSettings().bgm) {
+          this._playBgmEl();
+        }
+        return;
       }
+      this._unlocked = true;
+
+      // Also wake legacy WebAudio context on platform if present
+      try {
+        if (g.SummonPlatform && typeof g.SummonPlatform.initAudio === 'function') {
+          g.SummonPlatform.initAudio();
+        }
+      } catch (e) {}
+
+      // Pre-warm BGM instance (only starts playing if enabled & wanted)
+      this._ensureBgm();
       this.syncSettings();
-      if (this._canBgm() && !this._bgmOn) {
-        this.startBgm();
+
+      if (this._bgmWanted && !this._hidden && this._getSettings().bgm) {
+        this._playBgmEl();
       }
     },
 
     setHidden(hidden) {
       this._hidden = !!hidden;
-      const ac = this._ac;
       if (this._hidden) {
-        this._clearBgmTimer();
-        if (ac && ac.state === 'running' && typeof ac.suspend === 'function') {
-          try { ac.suspend(); } catch (e) {}
-        }
+        this._pauseBgmEl();
       } else {
-        if (ac && ac.state === 'suspended' && this._unlocked && typeof ac.resume === 'function') {
-          try {
-            const p = ac.resume();
-            if (p && typeof p.catch === 'function') p.catch(() => {});
-          } catch (e) {}
-        }
         this.syncSettings();
-        if (this._bgmOn && this._canBgm()) {
-          this._scheduleBgmLoop();
-        }
       }
     },
 
     syncSettings() {
       const st = this._getSettings();
-      const ac = this._ac;
-      if (ac && this._sfxGain) {
-        try {
-          this._sfxGain.gain.setTargetAtTime(st.sfx && !this._hidden ? 1 : 0, ac.currentTime, 0.02);
-        } catch (e) {
-          this._sfxGain.gain.value = st.sfx && !this._hidden ? 1 : 0;
-        }
+      if (this._hidden || !st.bgm || !this._bgmWanted) {
+        this._pauseBgmEl();
+      } else if (this._unlocked && !this._bgmPlaying) {
+        this._playBgmEl();
+      } else if (this._bgm && this._bgm.el) {
+        try { this._bgm.el.volume = this._bgmVol(); } catch (e) {}
       }
-      if (ac && this._bgmGain) {
-        try {
-          this._bgmGain.gain.setTargetAtTime(st.bgm && !this._hidden ? 0.36 : 0, ac.currentTime, 0.05);
-        } catch (e) {
-          this._bgmGain.gain.value = st.bgm && !this._hidden ? 0.36 : 0;
-        }
-      }
-      if (!st.bgm) {
-        this._clearBgmTimer();
-      } else if (this._bgmOn && !this._hidden && this._unlocked) {
-        this._scheduleBgmLoop();
-      }
-    },
-
-    // ===================== Procedural Pentatonic BGM =====================
-    _clearBgmTimer() {
-      if (this._bgmTimer) {
-        clearInterval(this._bgmTimer);
-        this._bgmTimer = null;
-      }
-    },
-
-    _scheduleBgmLoop() {
-      if (this._bgmTimer || !this._ac || this._hidden || !this._canBgm()) return;
-      const stepDur = 0.24; // ~125 BPM eighth notes, breezy & light
-      this._bgmNextTime = Math.max(this._ac.currentTime + 0.04, this._bgmNextTime || 0);
-
-      const tick = () => {
-        if (this._hidden || !this._bgmOn || !this._canBgm() || !this._ac) {
-          this._clearBgmTimer();
-          return;
-        }
-        if (this._ac.state !== 'running') return;
-
-        const now = this._ac.currentTime;
-        // Guard against huge tab-switch catch-up bursts
-        if (this._bgmNextTime < now - 0.5) {
-          this._bgmNextTime = now + 0.04;
-        }
-        while (this._bgmNextTime < now + 0.16) {
-          const delay = Math.max(0, this._bgmNextTime - now);
-          const mIdx = MELODY[this._bgmStep % MELODY.length];
-          const bIdx = BASS[this._bgmStep % BASS.length];
-
-          if (mIdx >= 0) {
-            const f = PENTA[mIdx];
-            // Soft plucked harp / marimba voice (fundamental + quiet octave shimmer)
-            this._tone(f, 0.28, {
-              type: 'triangle',
-              vol: 0.052,
-              delay,
-              attack: 0.008,
-              filterFreq: 1900,
-              dest: this._bgmGain
-            });
-            this._tone(f * 2, 0.12, {
-              type: 'sine',
-              vol: 0.014,
-              delay,
-              attack: 0.004,
-              dest: this._bgmGain
-            });
-          }
-          if (bIdx >= 0) {
-            // Warm soft bass pluck one octave below
-            this._tone(PENTA[bIdx] * 0.5, 0.55, {
-              type: 'sine',
-              vol: 0.06,
-              delay,
-              attack: 0.015,
-              dest: this._bgmGain
-            });
-          }
-          this._bgmStep = (this._bgmStep + 1) % MELODY.length;
-          this._bgmNextTime += stepDur;
-        }
-      };
-
-      this._bgmTimer = setInterval(tick, 60);
-      tick();
     },
 
     startBgm() {
-      this._bgmOn = true;
-      const ac = this._ensureContext();
-      if (!ac || this._hidden || !this._canBgm()) return;
-      if (this._unlocked) {
-        this._scheduleBgmLoop();
+      this._bgmWanted = true;
+      if (!this._unlocked || this._hidden || !this._getSettings().bgm) return;
+      if (!this._bgmPlaying) {
+        this._playBgmEl();
       }
     },
 
     stopBgm() {
-      this._bgmOn = false;
-      this._clearBgmTimer();
+      this._bgmWanted = false;
+      this._pauseBgmEl();
     },
 
-    // ===================== Tactile SFX Bank =====================
-    play(name, opt = {}) {
-      if (!this._canSfx()) return;
-      const ac = this._ensureContext();
-      if (!ac) return;
-      if (ac.state === 'suspended' && typeof ac.resume === 'function') {
-        try { ac.resume(); } catch (e) {}
-      }
+    play(name, opt) {
+      if (!this._unlocked || this._hidden) return;
+      if (!this._getSettings().sfx) return;
 
-      const p = opt.pitch || 1;
-      const v = opt.vol !== undefined ? opt.vol : 1;
+      const def = SFX_DEF[name];
+      if (!def) return;
+      if (!this._throttle(name, def.throttle)) return;
 
-      switch (name) {
-        case 'click':
-          // Crisp carved-wood tap
-          this._tone(520 * p, 0.055, { type: 'triangle', endFreq: 280 * p, vol: 0.11 * v, filterFreq: 1800 });
-          this._noise(0.025, { freq: 2400, Q: 2.2, vol: 0.04 * v });
-          break;
+      const pool = this._ensurePool(name);
+      if (!pool || pool.length === 0) return;
 
-        case 'card':
-          // Parchment card snap/flip
-          this._noise(0.065, { freq: 2600, endFreq: 900, Q: 1.5, vol: 0.08 * v });
-          this._tone(340 * p, 0.06, { type: 'triangle', endFreq: 520 * p, vol: 0.07 * v, delay: 0.015 });
-          break;
+      const idx = this._poolIdx[name] % pool.length;
+      this._poolIdx[name] = idx + 1;
+      const item = pool[idx];
+      if (!item || !item.el) return;
 
-        case 'summon_common':
-          // Wooden pop + warm puff
-          this._tone(210 * p, 0.09, { type: 'triangle', endFreq: 340 * p, vol: 0.13 * v });
-          this._tone(420 * p, 0.11, { type: 'sine', endFreq: 560 * p, vol: 0.08 * v, delay: 0.03 });
-          this._noise(0.06, { freq: 900, endFreq: 400, vol: 0.05 * v });
-          break;
+      const volScale = opt && typeof opt.vol === 'number' ? opt.vol : 1;
+      const vol = _clamp01(def.vol * volScale);
+      const pitch = opt && typeof opt.pitch === 'number' ? opt.pitch : 1;
 
-        case 'summon_rare':
-          // Emerald chime chord
-          this._tone(392 * p, 0.18, { type: 'triangle', vol: 0.12 * v });
-          this._tone(493.88 * p, 0.22, { type: 'triangle', vol: 0.11 * v, delay: 0.045 });
-          this._tone(587.33 * p, 0.28, { type: 'sine', vol: 0.12 * v, delay: 0.09 });
-          this._tone(783.99 * p, 0.3, { type: 'sine', vol: 0.07 * v, delay: 0.12 });
-          break;
-
-        case 'summon_epic':
-          // Violet rising swell + crystalline chime + soft bass pop
-          this._tone(130 * p, 0.24, { type: 'triangle', endFreq: 65, vol: 0.18 * v });
-          this._tone(329.63 * p, 0.26, { type: 'sawtooth', endFreq: 659.25 * p, vol: 0.055 * v, filterFreq: 1600 });
-          this._tone(523.25 * p, 0.25, { type: 'triangle', vol: 0.11 * v, delay: 0.08 });
-          this._tone(659.25 * p, 0.28, { type: 'triangle', vol: 0.11 * v, delay: 0.13 });
-          this._tone(987.77 * p, 0.38, { type: 'sine', vol: 0.09 * v, delay: 0.18 });
-          break;
-
-        case 'summon_mythic':
-          // Dramatic golden fanfare + sub boom + harp shimmer
-          this._tone(98, 0.45, { type: 'sine', endFreq: 48, vol: 0.22 * v });
-          this._noise(0.18, { freq: 1400, endFreq: 4200, filterType: 'bandpass', vol: 0.07 * v });
-          [261.63, 329.63, 392, 523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
-            this._tone(f * p, 0.42 + idx * 0.05, {
-              type: idx < 3 ? 'triangle' : 'sine',
-              vol: (idx === 6 ? 0.12 : 0.09) * v,
-              delay: idx * 0.045,
-              filterFreq: 2600
-            });
-          });
-          // Soft brass horn fifth
-          this._tone(392 * p, 0.55, { type: 'sawtooth', vol: 0.045 * v, delay: 0.18, attack: 0.05, filterFreq: 1200 });
-          this._tone(523.25 * p, 0.65, { type: 'sawtooth', vol: 0.05 * v, delay: 0.24, attack: 0.05, filterFreq: 1400 });
-          break;
-
-        case 'hit':
-          if (!this._throttle('hit', 45)) return;
-          this._tone((160 + Math.random() * 40) * p, 0.07, { type: 'triangle', endFreq: 68, vol: 0.12 * v });
-          this._noise(0.045, { freq: 700 + Math.random() * 300, Q: 1.4, vol: 0.06 * v });
-          break;
-
-        case 'crit':
-          if (!this._throttle('crit', 55)) return;
-          this._tone(140, 0.12, { type: 'triangle', endFreq: 52, vol: 0.17 * v });
-          this._tone(880 * p, 0.09, { type: 'triangle', endFreq: 440, vol: 0.11 * v });
-          this._tone(1320 * p, 0.12, { type: 'sine', vol: 0.06 * v, delay: 0.02 });
-          this._noise(0.06, { freq: 2200, endFreq: 800, Q: 2, vol: 0.08 * v });
-          break;
-
-        case 'slash':
-          if (!this._throttle('slash', 60)) return;
-          this._noise(0.09, { freq: 2800, endFreq: 650, filterType: 'bandpass', Q: 1.8, vol: 0.085 * v });
-          this._tone(620 * p, 0.07, { type: 'sine', endFreq: 210, vol: 0.05 * v });
-          break;
-
-        case 'arrow':
-          if (!this._throttle('arrow', 65)) return;
-          this._tone((680 + Math.random() * 90) * p, 0.065, { type: 'triangle', endFreq: 240, vol: 0.065 * v });
-          this._noise(0.04, { freq: 3200, endFreq: 1800, vol: 0.03 * v });
-          break;
-
-        case 'fire':
-          if (!this._throttle('fire', 75)) return;
-          this._noise(0.18, { freq: 420, endFreq: 1100, filterType: 'lowpass', Q: 1.2, vol: 0.11 * v });
-          this._tone(150 * p, 0.16, { type: 'sawtooth', endFreq: 80, vol: 0.045 * v, filterFreq: 550 });
-          break;
-
-        case 'ice':
-          if (!this._throttle('ice', 75)) return;
-          this._tone(1174.66 * p, 0.16, { type: 'sine', endFreq: 1567.98 * p, vol: 0.075 * v });
-          this._tone(1760 * p, 0.14, { type: 'triangle', vol: 0.045 * v, delay: 0.035 });
-          this._noise(0.08, { freq: 4500, filterType: 'highpass', vol: 0.03 * v });
-          break;
-
-        case 'coin':
-          if (!this._throttle('coin', 40)) return;
-          {
-            const r = 0.96 + Math.random() * 0.12;
-            this._tone(987.77 * r * p, 0.07, { type: 'sine', vol: 0.085 * v });
-            this._tone(1318.51 * r * p, 0.16, { type: 'sine', vol: 0.085 * v, delay: 0.05 });
+      try {
+        item.el.volume = vol;
+        if (item.kind === 'tt') {
+          if (typeof item.el.seek === 'function') {
+            try { item.el.seek(0); } catch (e) {}
           }
-          break;
-
-        case 'gem':
-          this._tone(1046.5 * p, 0.16, { type: 'sine', vol: 0.09 * v });
-          this._tone(1318.51 * p, 0.2, { type: 'sine', vol: 0.09 * v, delay: 0.05 });
-          this._tone(1567.98 * p, 0.28, { type: 'triangle', vol: 0.08 * v, delay: 0.1 });
-          break;
-
-        case 'altar':
-          // Stone resonance + rising magical fifths
-          this._tone(196 * p, 0.26, { type: 'triangle', endFreq: 293.66 * p, vol: 0.14 * v });
-          this._tone(392 * p, 0.28, { type: 'sine', vol: 0.11 * v, delay: 0.06 });
-          this._tone(587.33 * p, 0.34, { type: 'sine', vol: 0.11 * v, delay: 0.12 });
-          this._tone(783.99 * p, 0.38, { type: 'triangle', vol: 0.08 * v, delay: 0.18 });
-          break;
-
-        case 'evolve':
-          // Heroic star merge burst
-          this._tone(130.81, 0.28, { type: 'triangle', endFreq: 261.63, vol: 0.16 * v });
-          [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
-            this._tone(f * p, 0.32, { type: 'triangle', vol: 0.1 * v, delay: 0.04 + idx * 0.055 });
-          });
-          this._noise(0.14, { freq: 2600, endFreq: 5200, filterType: 'bandpass', vol: 0.06 * v, delay: 0.08 });
-          break;
-
-        case 'fever':
-          // Crystal horn wave + electric rush
-          this._tone(110, 0.36, { type: 'sawtooth', endFreq: 220, vol: 0.075 * v, filterFreq: 900 });
-          this._noise(0.28, { freq: 600, endFreq: 3200, filterType: 'bandpass', Q: 1.3, vol: 0.095 * v });
-          [440, 554.37, 659.25, 880].forEach((f, idx) => {
-            this._tone(f * p, 0.35, { type: 'triangle', vol: 0.09 * v, delay: idx * 0.04 });
-          });
-          break;
-
-        case 'boss':
-          // Ominous low war-horn + rumble
-          this._tone(82.41 * p, 0.65, { type: 'sawtooth', endFreq: 73.42 * p, vol: 0.11 * v, attack: 0.08, filterFreq: 380 });
-          this._tone(123.47 * p, 0.6, { type: 'sawtooth', endFreq: 110 * p, vol: 0.075 * v, attack: 0.1, filterFreq: 480 });
-          this._noise(0.45, { freq: 180, endFreq: 90, filterType: 'lowpass', vol: 0.11 * v });
-          break;
-
-        case 'victory':
-          // Triumphant 4-note storybook major fanfare
-          [
-            [523.25, 0.00, 0.18],
-            [659.25, 0.13, 0.18],
-            [783.99, 0.26, 0.18],
-            [1046.5, 0.40, 0.55]
-          ].forEach(([f, d, dur]) => {
-            this._tone(f * p, dur, { type: 'triangle', vol: 0.13 * v, delay: d });
-            this._tone(f * 0.5 * p, dur, { type: 'sine', vol: 0.07 * v, delay: d });
-          });
-          this._tone(783.99 * p, 0.55, { type: 'sine', vol: 0.08 * v, delay: 0.40 });
-          break;
-
-        case 'defeat':
-          // Gentle descending minor lament
-          [
-            [392.00, 0.00, 0.26],
-            [349.23, 0.20, 0.26],
-            [311.13, 0.40, 0.30],
-            [261.63, 0.62, 0.55]
-          ].forEach(([f, d, dur]) => {
-            this._tone(f * p, dur, { type: 'triangle', vol: 0.11 * v, delay: d, filterFreq: 1100 });
-          });
-          break;
-
-        default:
-          this._tone(440 * p, 0.08, { type: 'triangle', vol: 0.08 * v });
-          break;
-      }
+          if (typeof item.el.stop === 'function' && item.el.paused === false) {
+            try { item.el.stop(); } catch (e) {}
+          }
+          item.el.play();
+        } else {
+          try {
+            if (item.el.currentTime > 0) item.el.currentTime = 0;
+          } catch (e) {}
+          if (pitch !== 1 && pitch >= 0.5 && pitch <= 2) {
+            try { item.el.playbackRate = pitch; } catch (e) {}
+          } else {
+            try { item.el.playbackRate = 1; } catch (e) {}
+          }
+          const p = item.el.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
+      } catch (e) {}
     }
   };
 
@@ -1888,14 +1625,16 @@
       const baseY = cy !== undefined ? cy : _H() * 0.32;
       for (let i = 0; i < n; i++) {
         if (this.confetti.length >= MAX_CONFETTI) this.confetti.shift();
-        const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.1;
-        const spd = 110 + Math.random() * 210;
+        const side = (i % 2 === 0) ? -1 : 1;
+        const spreadX = 48 + Math.random() * 68;
+        const ang = -Math.PI / 2 + side * (0.42 + Math.random() * 0.72);
+        const spd = 120 + Math.random() * 195;
         const dur = 1.6 + Math.random() * 1.1;
         this.confetti.push({
-          x: baseX + (Math.random() - 0.5) * 24,
-          y: baseY + (Math.random() - 0.5) * 16,
+          x: baseX + side * spreadX,
+          y: baseY + (Math.random() - 0.5) * 28,
           vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 35,
+          vy: Math.sin(ang) * spd - 25,
           g: 260 + Math.random() * 80,
           w: 6 + Math.random() * 5,
           h: 3.5 + Math.random() * 3.5,
@@ -2128,7 +1867,8 @@
       ctx.globalAlpha = 1;
 
       // 2) Dramatic Storybook Ribbon Banners (Boss warning, Mythic pull, Fever, Wave Clear)
-      if (this.banners.length > 0) {
+      const isPaused = !!(g.SummonState && g.SummonState.RT && g.SummonState.RT.paused);
+      if (!isPaused && this.banners.length > 0) {
         const b = this.banners[this.banners.length - 1];
         const age = b.max - b.t;
         const enter = Math.min(1, age / 0.18);
@@ -2576,7 +2316,13 @@
   }
 
   function resolveBtnStyle(opts) {
-    if (opts.disabled || opts.off) return BTN_STYLES.gray;
+    if (opts.disabled || opts.off) {
+      if (opts.mutedStyle) {
+        if (typeof opts.mutedStyle === 'string' && BTN_STYLES[opts.mutedStyle]) return BTN_STYLES[opts.mutedStyle];
+        if (typeof opts.mutedStyle === 'object' && opts.mutedStyle.base) return opts.mutedStyle;
+      }
+      return BTN_STYLES.gray;
+    }
     const key = opts.style || opts.palette || opts.color || 'gold';
     if (typeof key === 'string' && BTN_STYLES[key]) return BTN_STYLES[key];
     if (typeof key === 'object' && key.base) return key;
@@ -2679,15 +2425,17 @@
     if (hasSub) {
       const subSize = o.subSize || Math.max(9, Math.min(12, Math.round(h * 0.21)));
       const subY = fy + h - Math.max(9, subSize * 0.92);
-      const subCol = o.subColor || (st === BTN_STYLES.parchment ? '#5E3D1E' : 'rgba(255,252,240,0.95)');
+      const isGoldLight = !o.disabled && !o.off && (st === BTN_STYLES.gold || o.style === 'gold');
+      const isLightFace = st === BTN_STYLES.parchment || isGoldLight;
+      const subCol = o.subColor || (st === BTN_STYLES.parchment ? '#5E3D1E' : (isGoldLight ? '#3A2108' : 'rgba(255,252,240,0.95)'));
       if (o.subIcon) {
         const sw = txtW(ctx, o.sub, subSize, 800);
         const si = subSize + 3;
         const sx = x + (w - (si + 4 + sw)) / 2;
         drawIcon(ctx, o.subIcon, sx + si / 2, subY, si, o.subIconColor);
-        txt(ctx, o.sub, sx + si + 4, subY + 0.4, subSize, subCol, 'left', st !== BTN_STYLES.parchment, 800);
+        txt(ctx, o.sub, sx + si + 4, subY + 0.4, subSize, subCol, 'left', !isLightFace, 800);
       } else {
-        txt(ctx, o.sub, x + w / 2, subY + 0.4, subSize, subCol, 'center', st !== BTN_STYLES.parchment, 800);
+        txt(ctx, o.sub, x + w / 2, subY + 0.4, subSize, subCol, 'center', !isLightFace, 800);
       }
     }
 
@@ -3084,6 +2832,38 @@
         circ(ctx, 3, -6.8, 2.2, '#FFE066', 1.4, ink);
         break;
 
+      case 'music': {
+        // Crisp beamed eighth-notes icon in warm storybook style
+        const noteCol = color || '#FFE078';
+        ctx.strokeStyle = ink; ctx.lineWidth = 4.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-2.5, 4.2); ctx.lineTo(-2.5, -6.5);
+        ctx.lineTo(6.2, -8.2); ctx.lineTo(6.2, 2.6);
+        ctx.stroke();
+        ctx.strokeStyle = noteCol; ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-2.5, 4.2); ctx.lineTo(-2.5, -6.5);
+        ctx.lineTo(6.2, -8.2); ctx.lineTo(6.2, 2.6);
+        ctx.stroke();
+        // Thick beam bar
+        ctx.strokeStyle = ink; ctx.lineWidth = 5.4;
+        ctx.beginPath(); ctx.moveTo(-2.5, -6.5); ctx.lineTo(6.2, -8.2); ctx.stroke();
+        ctx.strokeStyle = noteCol; ctx.lineWidth = 3.0;
+        ctx.beginPath(); ctx.moveTo(-2.5, -6.5); ctx.lineTo(6.2, -8.2); ctx.stroke();
+        // Note heads
+        ctx.save();
+        ctx.translate(-5.2, 4.6); ctx.rotate(-0.35);
+        ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 2.7, 0, 0, Math.PI * 2);
+        ctx.fillStyle = noteCol; ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = ink; ctx.stroke();
+        ctx.restore();
+        ctx.save();
+        ctx.translate(3.5, 3.0); ctx.rotate(-0.35);
+        ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 2.7, 0, 0, Math.PI * 2);
+        ctx.fillStyle = noteCol; ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = ink; ctx.stroke();
+        ctx.restore();
+        break;
+      }
+
       case 'tiktok':
         // Crisp stylized musical note emblem in storybook ink frame
         circ(ctx, -2.8, 4.8, 3.8, color || '#FFFDF5', 1.9, ink);
@@ -3252,7 +3032,7 @@
 
   // Fixed spawn positions cleanly in front of castles (zero edge clipping)
   const PLAYER_SPAWN_X = 88;
-  const ENEMY_SPAWN_X  = 312;
+  const ENEMY_SPAWN_X  = 300;
 
   const STAR_STAT_MULT = [1.0, 1.0, 1.8, 3.0];
   const STAR_SIZE_MULT = [1.0, 1.0, 1.22, 1.38];
@@ -4865,9 +4645,13 @@
     const locked = idx > bestStage;
     const stars = Array.isArray(S.stageStars) ? (S.stageStars[idx] || 0) : 0;
 
-    const cardX = 32;
+    // Deliberate 6px gap outside the card on both sides so arrows never overlap the border
+    const arrowW = 30;
+    const arrowGap = 6;
+    const arrowPadX = 8;
+    const cardX = arrowPadX + arrowW + arrowGap; // 44
     const cardY = 422;
-    const cardW = W - 64;
+    const cardW = W - cardX * 2; // 317
     const cardH = 110;
 
     // Warm parchment card
@@ -4881,42 +4665,42 @@
 
     // Biome badge pill
     const badgeTxt = `BABAK ${idx + 1} · ${(st.biome || '').toUpperCase()}`;
-    const badgeW = Math.min(200, Math.max(120, G.txtW(ctx, badgeTxt, 10, 900) + 20));
-    G.box(ctx, cardX + 14, cardY + 14, badgeW, 20, 10, locked ? '#786655' : (st.accent || '#43b85a'), 1.8, _INK());
-    G.txt(ctx, badgeTxt, cardX + 14 + badgeW / 2, cardY + 24.5, 9.5, '#FFFDF5', 'center', true, 900);
+    const badgeW = Math.min(204, Math.max(120, G.txtW(ctx, badgeTxt, 9.5, 900) + 18));
+    G.box(ctx, cardX + 12, cardY + 14, badgeW, 20, 10, locked ? '#786655' : (st.accent || '#43b85a'), 1.8, _INK());
+    G.txt(ctx, badgeTxt, cardX + 12 + badgeW / 2, cardY + 24.5, 9.5, '#FFFDF5', 'center', true, 900);
 
     // Stage name
-    G.txt(ctx, st.name || `Babak ${idx + 1}`, cardX + 15, cardY + 50, 17, locked ? '#6B5A48' : _INK(), 'left', false, 900);
+    G.txt(ctx, st.name || `Babak ${idx + 1}`, cardX + 13, cardY + 50, 16, locked ? '#6B5A48' : _INK(), 'left', false, 900);
 
     // 3-star progress row
     for (let s = 0; s < 3; s++) {
       const earned = s < stars;
-      G.drawIcon(ctx, earned ? 'star' : 'starEmpty', cardX + 26 + s * 24, cardY + 76, 20, earned ? '#FFD447' : '#A89474');
+      G.drawIcon(ctx, earned ? 'star' : 'starEmpty', cardX + 23 + s * 22, cardY + 76, 19, earned ? '#FFD447' : '#A89474');
     }
 
-    // Recommended power or locked requirement
+    // Target power or locked requirement
     if (locked) {
-      G.txt(ctx, `Selesaikan Babak ${idx}`, cardX + 104, cardY + 76.5, 10.5, '#9A3A30', 'left', false, 800);
+      G.txt(ctx, `Selesaikan Babak ${idx}`, cardX + 94, cardY + 76.5, 10, '#9A3A30', 'left', false, 800);
     } else {
-      G.txt(ctx, `Daya Rec: ${st.recPow || 1.0}x`, cardX + 104, cardY + 76.5, 10.5, '#6B4C2A', 'left', false, 800);
+      G.txt(ctx, `Target Daya: ${st.recPow || 1.0}x`, cardX + 94, cardY + 76.5, 10, '#6B4C2A', 'left', false, 800);
     }
 
     // Chapter sprite preview inside inked medallion
     const bossKeys = ['enemy_goblin', 'enemy_skel', 'enemy_skel', 'enemy_orc', 'enemy_boss'];
     const previewKey = idx === 4 ? 'enemy_boss' : (bossKeys[idx] || 'enemy_boss');
-    const medX = cardX + cardW - 50;
+    const medX = cardX + cardW - 46;
     const medY = cardY + cardH / 2 + 2;
-    G.circ(ctx, medX, medY, 34, locked ? '#B8A68C' : '#E3CE9E', 2.4, _INK());
-    G.circ(ctx, medX, medY, 29, locked ? '#9E8D74' : 'rgba(255,248,224,0.45)', 0);
+    G.circ(ctx, medX, medY, 32, locked ? '#B8A68C' : '#E3CE9E', 2.4, _INK());
+    G.circ(ctx, medX, medY, 27, locked ? '#9E8D74' : 'rgba(255,248,224,0.45)', 0);
 
-    G.drawSprite(ctx, IMG[previewKey], medX, medY + 26, previewKey === 'enemy_boss' ? 54 : 48, false, locked ? 0.45 : 1, {
+    G.drawSprite(ctx, IMG[previewKey], medX, medY + 25, previewKey === 'enemy_boss' ? 52 : 46, false, locked ? 0.45 : 1, {
       key: previewKey,
       shadow: false
     });
 
     if (locked) {
-      G.circ(ctx, medX, medY, 16, '#472B17', 2, _INK());
-      G.drawIcon(ctx, 'lock', medX, medY, 18, '#FFD452');
+      G.circ(ctx, medX, medY, 15, '#472B17', 2, _INK());
+      G.drawIcon(ctx, 'lock', medX, medY, 17, '#FFD452');
     }
 
     // Mini chapter dots along bottom edge of card
@@ -4930,14 +4714,14 @@
       G.circ(ctx, dotStartX + i * dotGap, dotY, active ? 4.2 : 2.8, active ? '#F5B222' : (isLk ? '#A39278' : '#785A3A'), active ? 1.5 : 1, _INK());
     }
 
-    // Crisp '<' and '>' arrows flanking the card
+    // Crisp '<' and '>' arrows flanking the card with a clean 6px gap outside the border
     const canPrev = idx > 0;
     const canNext = idx < stages.length - 1;
-    G.drawTactileBtn(ctx, 6, cardY + cardH / 2 - 21, 32, 40, {
+    G.drawTactileBtn(ctx, arrowPadX, cardY + cardH / 2 - 21, arrowW, 40, {
       style: canPrev ? 'wood' : 'gray',
       disabled: !canPrev,
       icon: 'arrowL',
-      iconSize: 16,
+      iconSize: 15,
       r: 10,
       lip: 3.5,
       id: 'menu_stage_prev',
@@ -4947,11 +4731,11 @@
         _browseStage = idx - 1;
       }
     });
-    G.drawTactileBtn(ctx, W - 38, cardY + cardH / 2 - 21, 32, 40, {
+    G.drawTactileBtn(ctx, W - arrowPadX - arrowW, cardY + cardH / 2 - 21, arrowW, 40, {
       style: canNext ? 'wood' : 'gray',
       disabled: !canNext,
       icon: 'arrowR',
-      iconSize: 16,
+      iconSize: 15,
       r: 10,
       lip: 3.5,
       id: 'menu_stage_next',
@@ -4970,7 +4754,6 @@
     const rt = _RT();
     const stages = Data().STAGES || [];
     const idx = Math.max(0, Math.min(Math.max(0, stages.length - 1), stageIdx));
-    const st = stages[idx] || { name: 'Babak 1' };
     const bestStage = typeof S.bestStage === 'number' ? S.bestStage : 0;
     const locked = idx > bestStage;
     const W = _W();
@@ -5008,10 +4791,10 @@
         icon: 'play',
         iconSize: 23,
         label: 'MAINKAN!',
-        sub: `Babak ${idx + 1} · ${st.name}`,
+        sub: 'GRATIS • 5 GELOMBANG',
         size: 21,
         subSize: 10.5,
-        subColor: '#4A2B05',
+        subColor: '#3A2108',
         r: 16,
         lip: 5.5,
         id: 'menu_play_btn',
@@ -5131,7 +4914,7 @@
     if (!S.settings) S.settings = { sfx: true, bgm: true, haptics: true };
     const rows = [
       { key: 'sfx',     label: 'Efek Suara (SFX)', icon: S.settings.sfx !== false ? 'soundOn' : 'soundOff' },
-      { key: 'bgm',     label: 'Musik Latar (BGM)', icon: 'tiktok' },
+      { key: 'bgm',     label: 'Musik Latar (BGM)', icon: 'music' },
       { key: 'haptics', label: 'Getar (Haptics)',  icon: 'bolt' }
     ];
 
@@ -5179,36 +4962,46 @@
     ctx.lineTo(px + pw - 34, ry + 4);
     ctx.stroke();
 
-    // Reset Progress button with 2-tap confirm
+    // Compact crimson-outlined warning pill for Reset Progress (2-tap confirm)
     const confirming = _resetConfirmT > 0 && T <= _resetConfirmT;
-    G.drawTactileBtn(ctx, px + 36, ry + 20, pw - 72, 42, {
-      style: confirming ? 'red' : 'parchment',
-      label: confirming ? 'YAKIN RESET? (KETUK LAGI)' : 'Reset Progres',
-      size: confirming ? 12.5 : 13.5,
-      fg: confirming ? '#FFFDF5' : '#8F201A',
-      r: 11,
-      lip: 3.5,
-      id: 'settings_reset_btn',
-      cb: () => {
-        if (!confirming) {
-          _sfxClick();
-          _resetConfirmT = (rt.T || 0) + 4.0;
-          if (typeof FX().toast === 'function') {
-            FX().toast('Ketuk sekali lagi untuk reset progres!', '#FF9E94');
-          }
-          return;
-        }
-        _resetConfirmT = 0;
-        if (typeof State().resetSave === 'function') State().resetSave();
-        _browseStage = 0;
-        const A = Audio();
-        if (typeof A.syncSettings === 'function') A.syncSettings();
-        if (typeof A.play === 'function') A.play('click');
+    const resetW = confirming ? 216 : 148;
+    const resetH = 30;
+    const resetX = px + (pw - resetW) / 2;
+    const resetY = ry + 20;
+    const onResetTap = () => {
+      if (!confirming) {
+        _sfxClick();
+        _resetConfirmT = (rt.T || 0) + 4.0;
         if (typeof FX().toast === 'function') {
-          FX().toast('Progres permainan direset', '#FFE078');
+          FX().toast('Ketuk sekali lagi untuk reset progres!', '#FF9E94');
         }
+        return;
       }
-    });
+      _resetConfirmT = 0;
+      if (typeof State().resetSave === 'function') State().resetSave();
+      _browseStage = 0;
+      const A = Audio();
+      if (typeof A.syncSettings === 'function') A.syncSettings();
+      if (typeof A.play === 'function') A.play('click');
+      if (typeof FX().toast === 'function') {
+        FX().toast('Progres permainan direset', '#FFE078');
+      }
+    };
+    if (confirming) {
+      G.drawTactileBtn(ctx, resetX, resetY, resetW, resetH, {
+        style: 'red',
+        label: 'YAKIN RESET? (KETUK LAGI)',
+        size: 11,
+        r: 15,
+        lip: 2.5,
+        id: 'settings_reset_btn',
+        cb: onResetTap
+      });
+    } else {
+      G.box(ctx, resetX, resetY, resetW, resetH, 15, 'rgba(186, 48, 40, 0.10)', 1.8, '#B8342C');
+      G.txt(ctx, 'Reset Progres', resetX + resetW / 2, resetY + resetH / 2 + 0.5, 12, '#9E261E', 'center', false, 800);
+      G.registerBtn(resetX, resetY, resetW, resetH, onResetTap, 'settings_reset_btn');
+    }
 
     // Close button
     G.drawTactileBtn(ctx, px + 68, py + ph - 72, pw - 136, 44, {
@@ -5246,7 +5039,7 @@
     }, 'daily_backdrop');
 
     const pw = 362;
-    const ph = 468;
+    const ph = 422;
     const px = (W - pw) / 2;
     const py = Math.round((H - ph) / 2);
 
@@ -5258,7 +5051,7 @@
 
     // Subtitle
     const displayDay = claimable ? (curIdx + 1) : Math.max(1, curIdx === 0 ? 7 : curIdx);
-    G.txt(ctx, `Login Beruntun · Hari ke-${displayDay} / 7`, W / 2, py + 48, 12.5, '#6B4426', 'center', false, 800);
+    G.txt(ctx, `Login Beruntun · Hari ke-${displayDay} / 7`, W / 2, py + 46, 12.5, '#6B4426', 'center', false, 800);
 
     // 7 Parchment Day Tiles
     // Row 1: Days 1-4 (4 tiles)
@@ -5266,8 +5059,8 @@
     const tileW = 73;
     const tileH = 104;
     const gap = 8;
-    const row1Y = py + 70;
-    const row2Y = row1Y + tileH + 12;
+    const row1Y = py + 64;
+    const row2Y = row1Y + tileH + 10;
 
     for (let i = 0; i < Math.min(7, rewards.length); i++) {
       const rw = rewards[i];
@@ -5296,11 +5089,32 @@
       G.txt(ctx, rw.label || `Hari ${i + 1}`, tx + tw / 2, ty + 13.5, 10, '#FFFDF5', 'center', true, 900);
 
       if (isDay7) {
-        G.drawIcon(ctx, 'crown', tx + tw / 2 - 44, ty + 48, 22, '#FFD447');
-        G.drawIcon(ctx, 'coin', tx + tw / 2 - 6, ty + 48, 20);
-        G.txt(ctx, `+${rw.gold}`, tx + tw / 2 + 12, ty + 48.5, 13, _INK(), 'left', false, 900);
-        G.drawIcon(ctx, 'gem', tx + tw / 2 - 6, ty + 74, 19, '#E052B8');
-        G.txt(ctx, `+${rw.gems}`, tx + tw / 2 + 12, ty + 74.5, 13, _INK(), 'left', false, 900);
+        const d7Cx = tx + tw / 2;
+        // Centered warm sunburst halo + larger crown emblem
+        const rg = ctx.createRadialGradient(d7Cx, ty + 47, 4, d7Cx, ty + 47, 26);
+        rg.addColorStop(0, 'rgba(255, 220, 96, 0.58)');
+        rg.addColorStop(1, 'rgba(255, 220, 96, 0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(d7Cx, ty + 47, 26, 0, Math.PI * 2);
+        ctx.fill();
+        G.drawIcon(ctx, 'crown', d7Cx, ty + 46, 26, '#FFD447');
+
+        // Two symmetric reward chips evenly centered below the crown
+        const chipW = 66;
+        const chipH = 24;
+        const chipGap = 8;
+        const chipY = ty + 70;
+        const leftChipX = d7Cx - chipW - chipGap / 2;
+        const rightChipX = d7Cx + chipGap / 2;
+
+        G.box(ctx, leftChipX, chipY, chipW, chipH, 8, '#FFF3CC', 1.6, '#A87624');
+        G.drawIcon(ctx, 'coin', leftChipX + 14, chipY + chipH / 2, 14);
+        G.txt(ctx, `+${rw.gold}`, leftChipX + 25, chipY + chipH / 2 + 0.5, 11.5, _INK(), 'left', false, 900);
+
+        G.box(ctx, rightChipX, chipY, chipW, chipH, 8, '#FCE8F7', 1.6, '#9B4D88');
+        G.drawIcon(ctx, 'gem', rightChipX + 14, chipY + chipH / 2, 13.5, '#E052B8');
+        G.txt(ctx, `+${rw.gems}`, rightChipX + 25, chipY + chipH / 2 + 0.5, 11.5, _INK(), 'left', false, 900);
       } else {
         G.drawIcon(ctx, 'coin', tx + 22, ty + 49, 17);
         G.txt(ctx, `+${rw.gold}`, tx + 35, ty + 49.5, 11.5, _INK(), 'left', false, 900);
@@ -5320,9 +5134,10 @@
       }
     }
 
-    // Bottom Claim & Close buttons
+    // Tightly spaced Claim & Close buttons (zero dead parchment gap!)
+    const claimY = row2Y + tileH + 16;
     if (claimable) {
-      G.drawTactileBtn(ctx, px + 36, py + ph - 122, pw - 72, 48, {
+      G.drawTactileBtn(ctx, px + 36, claimY, pw - 72, 46, {
         style: 'gold',
         pulse: true,
         glow: 'rgba(255, 206, 68, 0.45)',
@@ -5363,7 +5178,7 @@
         }
       });
     } else {
-      G.drawTactileBtn(ctx, px + 36, py + ph - 122, pw - 72, 46, {
+      G.drawTactileBtn(ctx, px + 36, claimY, pw - 72, 44, {
         style: 'gray',
         disabled: true,
         icon: 'check',
@@ -5375,7 +5190,7 @@
       });
     }
 
-    G.drawTactileBtn(ctx, px + 92, py + ph - 64, pw - 184, 38, {
+    G.drawTactileBtn(ctx, px + 92, claimY + 56, pw - 184, 36, {
       style: 'wood',
       label: 'TUTUP',
       size: 13.5,
@@ -6069,18 +5884,27 @@
         lw: 2.4,
         ticks: manaTicks,
         tickColor: 'rgba(36,24,16,0.55)',
-        tickW: 1.5,
-        label: B.feverT > 0
-          ? `FEVER OVERDRIVE! ${B.feverT.toFixed(1)}d`
-          : `MANA ${Math.floor(B.mana || 0)} / ${manaMax}`,
-        labelSize: 11.5
+        tickW: 1.5
       });
+    // Subtle dark translucent pill behind mana label so text never collides with tick lines
+    const manaLabel = B.feverT > 0
+      ? `FEVER OVERDRIVE! ${B.feverT.toFixed(1)}d`
+      : `MANA ${Math.floor(B.mana || 0)} / ${manaMax}`;
+    const manaPillW = Math.min(manaW - 44, Math.max(96, G.txtW(ctx, manaLabel, 11.5, 900) + 18));
+    G.box(ctx, manaX + (manaW - manaPillW) / 2, manaY + 3, manaPillW, 16, 8, 'rgba(28, 16, 8, 0.72)', 0);
+    G.outlined(ctx, manaLabel, manaX + manaW / 2, manaY + 11.5, 11.5,
+      B.feverT > 0 ? '#FFE88A' : '#FFFDF5', 2.4, ink);
     // Crystal mana emblem on left end
     G.drawIcon(ctx, B.feverT > 0 ? 'bolt' : 'mana', manaX + 14, manaY + 11, 16, B.feverT > 0 ? '#FFE066' : '#87C9FF');
 
     // ---- BOTTOM THUMB-ZONE: 3 Chunky Tactile Buttons ----
     const btnY = dockY + 78;
     const btnH = 74;
+
+    // Distinct muted signature palettes when not ready (never identical flat grey!)
+    const MUTED_ALTAR = { top: '#5D7D5C', base: '#466146', bot: '#2E402E', hi: 'rgba(210,240,210,0.22)', fg: '#DCE8DA' };
+    const MUTED_SUMMON = { top: '#947439', base: '#735728', bot: '#4F3A18', hi: 'rgba(255,236,184,0.24)', fg: '#F5E5C4' };
+    const MUTED_FEVER = { top: '#5B678E', base: '#444E6E', bot: '#2D344A', hi: 'rgba(205,218,255,0.22)', fg: '#DCE3F5' };
 
     // 1) Left: ALTAR Lv.X (pulsing cue on ftueStep === 3)
     const tiers = D.ALTAR_TIERS || [{ lv: 1, cost: 8 }];
@@ -6090,24 +5914,25 @@
     const pulseAltar = B.isFtue && B.ftueStep === 3 && canAltar;
 
     G.drawTactileBtn(ctx, 18, btnY, 102, btnH, {
-      style: isMaxAltar ? 'purple' : (canAltar ? 'green' : 'wood'),
-      disabled: !isMaxAltar && !canAltar,
+      style: isMaxAltar ? 'purple' : (canAltar ? 'green' : MUTED_ALTAR),
       label: `ALTAR Lv.${B.altarLv}`,
       sub: isMaxAltar ? 'MAKS!' : `${altarCost} Mana`,
       subIcon: isMaxAltar ? 'crown' : 'mana',
+      subColor: (!isMaxAltar && !canAltar) ? '#C1DAC0' : undefined,
       size: 12.5,
       subSize: 10.5,
       r: 14,
       lip: 5,
       pulse: pulseAltar,
       glow: pulseAltar ? 'rgba(255,224,120,0.65)' : false,
-      cb: modalOpen ? null : () => {
+      cb: (modalOpen || (!isMaxAltar && !canAltar)) ? null : () => {
         if (typeof Combat().upgradeAltar === 'function') Combat().upgradeAltar();
       }
     });
 
     // 2) Center Hero: SUMMON! (pulsing pointer/glow on ftueStep <= 2, id:'summon_btn' for hold-to-summon)
     const canSummon = (B.mana || 0) >= 4;
+    const summonCharge = Math.max(0, Math.min(1, (B.mana || 0) / 4));
     const pulseSummon = B.isFtue && B.ftueStep <= 2 && canSummon;
     const sBump = B.summonBump > 0 ? 1 + Math.sin((B.summonBump / 0.18) * Math.PI) * 0.06 : 1;
     const sX = 128;
@@ -6117,12 +5942,13 @@
     ctx.translate(sX + sW / 2, btnY + btnH / 2);
     ctx.scale(sBump, sBump);
     ctx.translate(-(sX + sW / 2), -(btnY + btnH / 2));
+
     G.drawTactileBtn(ctx, sX, btnY - 2, sW, btnH + 2, {
-      style: canSummon ? 'gold' : 'wood',
-      disabled: !canSummon,
-      label: 'SUMMON!',
-      sub: '4 Mana · Tahan',
-      subIcon: 'mana',
+      style: canSummon ? 'gold' : MUTED_SUMMON,
+      label: canSummon ? 'SUMMON!' : '',
+      sub: canSummon ? '4 Mana · Tahan' : '',
+      subIcon: canSummon ? 'mana' : null,
+      subColor: canSummon ? '#3A2108' : undefined,
       size: 17,
       subSize: 10.5,
       r: 16,
@@ -6134,6 +5960,34 @@
         if (typeof Combat().doSummon === 'function') Combat().doSummon();
       }
     });
+
+    // Live subtle mana-fill charge bar inside SUMMON! while recharging toward 4 mana
+    if (!canSummon) {
+      const fy = btnY - 2;
+      const fh = btnH + 2;
+      ctx.save();
+      ctx.beginPath();
+      G.rpath(ctx, sX + 2, fy + 2, sW - 4, fh - 4, 14);
+      ctx.clip();
+      const fillW = (sW - 4) * summonCharge;
+      const cg = ctx.createLinearGradient(sX, fy, sX, fy + fh);
+      cg.addColorStop(0, 'rgba(255,212,82,0.52)');
+      cg.addColorStop(1, 'rgba(245,178,34,0.38)');
+      ctx.fillStyle = cg;
+      ctx.fillRect(sX + 2, fy + 2, fillW, fh - 4);
+      if (summonCharge > 0.04 && summonCharge < 0.99) {
+        ctx.fillStyle = 'rgba(255,244,196,0.55)';
+        ctx.fillRect(sX + 2 + fillW - 2, fy + 2, 2.5, fh - 4);
+      }
+      ctx.restore();
+
+      G.outlined(ctx, 'SUMMON!', sX + sW / 2, fy + fh / 2 - 8, 17, '#F5E5C4', 3.2, ink);
+      const subText = `${Math.min(3.9, B.mana || 0).toFixed(1)} / 4 Mana`;
+      const sw = G.txtW(ctx, subText, 10.5, 800);
+      const sxSub = sX + (sW - (13 + 4 + sw)) / 2;
+      G.drawIcon(ctx, 'mana', sxSub + 6.5, fy + fh - 12, 13, '#87C9FF');
+      G.txt(ctx, subText, sxSub + 17, fy + fh - 11.6, 10.5, '#FFE09E', 'left', true, 800);
+    }
     ctx.restore();
 
     // Animated bouncing FTUE pointer arrow cleanly ABOVE the entire command dock
@@ -6148,26 +6002,40 @@
       }
     }
 
-    // 3) Right: FEVER / PETIR button (glows electric gold at 100%)
+    // 3) Right: FEVER / PETIR button (glows electric gold at 100%, muted indigo w/ charge strip otherwise)
     const ultPct = Math.floor(Math.max(0, Math.min(100, B.ult || 0)));
     const ultReady = ultPct >= 100;
-    G.drawTactileBtn(ctx, 285, btnY, 102, btnH, {
-      style: ultReady ? 'amber' : 'wood',
-      disabled: !ultReady,
+    const fX = 285;
+    const fW = 102;
+    G.drawTactileBtn(ctx, fX, btnY, fW, btnH, {
+      style: ultReady ? 'amber' : MUTED_FEVER,
       icon: 'bolt',
       iconSize: ultReady ? 20 : 16,
+      iconColor: ultReady ? undefined : '#A8B9EC',
       label: ultReady ? 'PETIR!' : 'FEVER',
       sub: ultReady ? 'SIAP 100%!' : `${ultPct}%`,
+      subColor: ultReady ? '#3A2108' : '#C3D0F0',
       size: 13,
       subSize: 10.5,
       r: 14,
       lip: 5,
       pulse: ultReady,
       glow: ultReady ? 'rgba(255,230,90,0.78)' : false,
-      cb: modalOpen ? null : () => {
+      cb: (modalOpen || !ultReady) ? null : () => {
         if (typeof Combat().fireUltimate === 'function') Combat().fireUltimate();
       }
     });
+    if (!ultReady && ultPct > 0) {
+      ctx.save();
+      ctx.beginPath();
+      G.rpath(ctx, fX + 6, btnY + btnH - 9, fW - 12, 5, 2.5);
+      ctx.fillStyle = 'rgba(20, 24, 38, 0.55)';
+      ctx.fill();
+      ctx.clip();
+      ctx.fillStyle = '#6AA3F8';
+      ctx.fillRect(fX + 6, btnY + btnH - 9, (fW - 12) * (ultPct / 100), 5);
+      ctx.restore();
+    }
   }
 
   function drawPointerCue(ctx, cx, tipY, label) {
@@ -6226,6 +6094,12 @@
     G.outlined(ctx, 'Pilih 1 Buff · 2 Kartu sama = Sinergi!', W / 2, top + 54, 12.5, '#F6E9C9', 2.8, ink);
 
     const cards = B.draft || [];
+    const draftSynCounts = {};
+    for (const card of cards) {
+      const k = (card && (card.synergy || card.tag)) || 'API';
+      draftSynCounts[k] = (draftSynCounts[k] || 0) + 1;
+    }
+
     const cardX = 24;
     const cardW = W - 48;
     const cardH = 112;
@@ -6238,11 +6112,15 @@
       const synKey = c.synergy || c.tag || 'API';
       const syn = synTable[synKey] || { name: synKey, col: '#F5B222', icon: 'star' };
       const rar = rarTable[c.rarity || 0] || { col: '#3B9BE8' };
+      const owned = (B.tags && B.tags[synKey]) || 0;
+      const completesOwned = owned >= 1 && !(B.synergies && B.synergies[synKey]);
+      const pairedInDraft = (draftSynCounts[synKey] || 0) >= 2;
+      const hasComboHook = completesOwned || pairedInDraft;
 
       G.drawParchmentCard(ctx, cardX, cy, cardW, cardH, 14, {
-        accent: rar.col,
-        accentW: 2.2,
-        sheen: (c.rarity || 0) >= 2,
+        accent: hasComboHook ? '#F5B222' : rar.col,
+        accentW: hasComboHook ? 2.8 : 2.2,
+        sheen: (c.rarity || 0) >= 2 || completesOwned,
         shadowY: 4
       });
 
@@ -6254,11 +6132,14 @@
       G.box(ctx, cardX + 72, cy + 16, 62, 19, 9.5, syn.col || '#F5B222', 1.8, ink);
       G.outlined(ctx, synKey, cardX + 103, cy + 26, 9.5, '#FFFDF5', 2.2, ink);
 
-      // Show current count if player already owns 1 of this synergy
-      const owned = (B.tags && B.tags[synKey]) || 0;
-      if (owned >= 1 && !(B.synergies && B.synergies[synKey])) {
-        G.box(ctx, cardX + 139, cy + 16, 76, 19, 9.5, '#FFE078', 1.6, ink);
-        G.txt(ctx, 'SINERGI!', cardX + 177, cy + 26, 9, ink, 'center', false, 900);
+      // Crisp gold 'SINERGI!' / 'PASANGAN!' corner badge when card triggers or pairs synergy
+      if (hasComboHook) {
+        const badgeTxt = completesOwned ? 'SINERGI!' : 'PASANGAN!';
+        const bw = completesOwned ? 74 : 84;
+        const bx = cardX + cardW - bw - 10;
+        G.box(ctx, bx, cy - 8, bw, 19, 9.5, '#FFD447', 1.9, ink);
+        G.drawIcon(ctx, 'star', bx + 11, cy + 1.5, 10, '#FFFDF5');
+        G.txt(ctx, badgeTxt, bx + bw / 2 + 5, cy + 2, 8.8, '#3A2108', 'center', false, 900);
       }
 
       // Title + wrapped Indonesian description
@@ -6291,6 +6172,7 @@
       iconSize: 18,
       label: 'AMBIL SEMUA (IKLAN)',
       sub: 'Aktifkan 3 Kartu Sekaligus!',
+      subColor: '#3A2108',
       size: 14,
       subSize: 10.5,
       r: 14,
@@ -6476,6 +6358,7 @@
         icon: 'video',
         label: 'KLAIM x2 EMAS (IKLAN)',
         sub: `+${fmt((B.rewardGold || 0) * 2)} Emas & +${fmt(B.rewardGems || 0)} Permata`,
+        subColor: '#3A2108',
         size: 13.5,
         subSize: 10,
         r: 13,
@@ -6777,17 +6660,24 @@
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle woven paper bands / speckles (deterministic, zero flicker)
+    // Subtle diagonal parchment weave lines (deterministic, anti-polka-dot)
     ctx.save();
-    for (let i = 0; i < 42; i++) {
-      const px = ((i * 97 + 19) % (W - 20)) + 10;
-      const py = ((i * 151 + 43) % (H - 80)) + 40;
-      const r = 1.1 + (i % 3) * 0.7;
-      ctx.fillStyle = (i % 2 === 0) ? 'rgba(255,250,235,0.28)' : 'rgba(116,80,38,0.09)';
-      ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
-      ctx.fill();
+    ctx.strokeStyle = 'rgba(116,80,38,0.055)';
+    ctx.lineWidth = 1;
+    const step = 18;
+    ctx.beginPath();
+    for (let d = -H; d < W + H; d += step) {
+      ctx.moveTo(d, 0);
+      ctx.lineTo(d + H * 0.45, H);
     }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,250,235,0.09)';
+    ctx.beginPath();
+    for (let d = -H; d < W + H; d += step * 2) {
+      ctx.moveTo(d + 2, 0);
+      ctx.lineTo(d + 2 + H * 0.45, H);
+    }
+    ctx.stroke();
 
     // Soft side edge vignette
     const vg = ctx.createLinearGradient(0, 0, W, 0);
@@ -6901,7 +6791,7 @@
       }
 
       if (tab.badge) {
-        drawRedDot(ctx, cx + 15, navY + (tab.active ? 7 : 12), 5.5);
+        drawRedDot(ctx, tab.active ? cx + 14 : cx + 15, navY + (tab.active ? 4 : 12), 5.5);
       }
 
       gfx.registerBtn(tx + 1, navY - 8, slotW - 2, navH + 8, () => {
@@ -6954,7 +6844,7 @@
 
     // Player castle sprite (cleanly framed, zero clipping)
     const castleImg = st.RT.IMG && st.RT.IMG.castle_player;
-    gfx.drawSprite(ctx, castleImg, padX + 52, hdrY + hdrH - 12, 94, false, 1, { shadowScale: 0.9 });
+    gfx.drawSprite(ctx, castleImg, padX + 54, hdrY + hdrH - 12, 90, false, 1, { shadowScale: 0.9 });
 
     // Stats inside header card
     const rx = padX + 109;
@@ -7031,8 +6921,8 @@
     const bottomSafeEdge = activeLipY - 16; // >=16px gap above raised bottom nav lip
     const adBtnY = bottomSafeEdge - adBtnH;
     const availH = adBtnY - adBtnGap - listTop;
-    const gap = 9;
-    const cardH = Math.max(66, Math.min(82, Math.floor((availH - gap * 3) / 4)));
+    const gap = 10;
+    const cardH = Math.max(72, Math.min(108, Math.floor((availH - gap * 3) / 4)));
 
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
@@ -7049,28 +6939,40 @@
       });
 
       // Left icon medallion
-      gfx.circ(ctx, padX + 32, cy + cardH / 2, 21, '#3E2513', 2.2, st.INK);
-      gfx.circ(ctx, padX + 32, cy + cardH / 2, 17, '#F6E9C9', 1.4, it.accent);
-      gfx.drawIcon(ctx, it.icon, padX + 32, cy + cardH / 2, 22);
+      gfx.circ(ctx, padX + 34, cy + cardH / 2, 23, '#3E2513', 2.2, st.INK);
+      gfx.circ(ctx, padX + 34, cy + cardH / 2, 18.5, '#F6E9C9', 1.6, it.accent);
+      gfx.drawIcon(ctx, it.icon, padX + 34, cy + cardH / 2, 23);
 
       // Title & Level pill
-      const tx = padX + 62;
-      gfx.txt(ctx, it.title, tx, cy + 19, 13.5, st.INK, 'left', false, 900);
-      gfx.box(ctx, tx, cy + 31, 44, 15, 7, it.accent, 1.5, st.INK);
-      gfx.txt(ctx, 'Lv.' + lv, tx + 22, cy + 38.8, 9.5, '#FFFDF5', 'center', false, 900);
+      const tx = padX + 66;
+      const rowTop = cy + Math.max(17, Math.floor(cardH * 0.24));
+      const rowMid = cy + Math.floor(cardH * 0.51);
+      gfx.txt(ctx, it.title, tx, rowTop, 13.5, st.INK, 'left', false, 900);
+      gfx.box(ctx, tx, rowMid - 8, 44, 16, 8, it.accent, 1.5, st.INK);
+      gfx.txt(ctx, 'Lv.' + lv, tx + 22, rowMid + 0.3, 9.5, '#FFFDF5', 'center', false, 900);
 
-      // Delta text (current -> next)
-      gfx.txt(ctx, it.cur + '  →  ' + it.nxt, tx + 52, cy + 38.8, 10.8, '#5C3A1E', 'left', false, 800);
+      // Delta text (current [bold chevron] emerald next)
+      const curX = tx + 52;
+      gfx.txt(ctx, it.cur, curX, rowMid + 0.3, 11, '#5C3A1E', 'left', false, 800);
+      const curW = gfx.txtW(ctx, it.cur, 11, 800);
+      const chevX = curX + curW + 8;
+      gfx.poly(ctx, [chevX, rowMid - 4.2, chevX + 5.5, rowMid, chevX, rowMid + 4.2], '#257A36', 0);
+      gfx.txt(ctx, it.nxt, chevX + 10, rowMid + 0.3, 11.4, '#257A36', 'left', false, 900);
 
-      // Level progress pips (10 pips max display)
-      const pipCount = 10;
-      const filledPips = lv % 10 === 0 && lv > 0 ? 10 : (lv % 10);
-      const pipStartX = tx;
-      const pipY = cy + cardH - 13;
-      for (let p = 0; p < pipCount; p++) {
-        const px = pipStartX + p * 12;
-        gfx.box(ctx, px, pipY, 9, 5.5, 2.5, p < filledPips ? it.accent : 'rgba(107,68,38,0.22)', 1, 'rgba(36,24,16,0.45)');
-      }
+      // Sleek beveled brass-socket progress bar (10 levels per tier)
+      const tierCount = 10;
+      const filled = lv % tierCount === 0 && lv > 0 ? tierCount : (lv % tierCount);
+      const barW = Math.min(182, innerW - 182);
+      const barY = cy + cardH - 20;
+      // Brass outer bezel socket
+      gfx.box(ctx, tx - 1.5, barY - 1.5, barW + 3, 13, 6.5, '#B8872F', 1.5, st.INK);
+      gfx.drawProgressBar(ctx, tx, barY, barW, 10, filled / tierCount, it.accent, '#362214', {
+        r: 5,
+        lw: 1.3,
+        segments: tierCount,
+        tickColor: 'rgba(24,14,6,0.55)',
+        tickW: 1.2
+      });
 
       // Chunky Buy button on right
       const bw = 96;
@@ -7194,11 +7096,29 @@
       gfx.txt(ctx, rar.name, x + 34, y + 16.8, 8.2, '#FFFDF5', 'center', false, 900);
       drawSynergyBadge(ctx, u.synergy, x + cardW - 58, y + 9, 51, 15);
 
-      // Sprite platform + sprite
+      // Sprite platform + rarity pedestal glow halo for Epic/Mythic + sprite
       const spriteBaseY = y + cardH - 72;
-      gfx.circ(ctx, x + cardW / 2, spriteBaseY - 2, 22, 'rgba(107,68,38,0.12)', 0);
+      const sx = x + cardW / 2;
+      if (u.rarity >= 2) {
+        const glowCol = u.rarity >= 3 ? 'rgba(245,178,34,0.42)' : 'rgba(150,84,232,0.34)';
+        const haloR = Math.min(44, cardW * 0.31);
+        const rg = ctx.createRadialGradient(sx, spriteBaseY - 26, 4, sx, spriteBaseY - 26, haloR);
+        rg.addColorStop(0, glowCol);
+        rg.addColorStop(1, 'rgba(245,178,34,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(sx, spriteBaseY - 26, haloR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = u.rarity >= 3 ? 'rgba(245,178,34,0.65)' : 'rgba(150,84,232,0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(sx, spriteBaseY - 2, 26, 7.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        gfx.circ(ctx, sx, spriteBaseY - 2, 22, 'rgba(107,68,38,0.12)', 0);
+      }
       const img = st.RT.IMG && st.RT.IMG[u.img];
-      gfx.drawSprite(ctx, img, x + cardW / 2, spriteBaseY, Math.min(58, cardH * 0.34), false, 1, {
+      gfx.drawSprite(ctx, img, sx, spriteBaseY, Math.min(68, cardH * 0.40), false, 1, {
         key: u.img,
         star: star
       });
@@ -7284,7 +7204,7 @@
     });
     gfx.drawTactileBtn(ctx, padX + tabW + 8, contentTop, tabW, tabH, {
       style: tab === 'enemies' ? 'red' : 'parchment',
-      icon: 'shield',
+      icon: 'fire',
       iconSize: 15,
       label: 'Musuh (' + seenECount + '/' + enemies.length + ')',
       size: 11.5,
@@ -7298,10 +7218,13 @@
     const rows = Math.ceil(list.length / 2);
     const gridTop = contentTop + tabH + 14;
     const bottomLimit = activeLipY - 16;
+    const showMilestone = rows <= 2;
+    const milestoneH = showMilestone ? 64 : 0;
+    const milestoneGap = showMilestone ? 14 : 0;
     const colGap = 11;
     const rowGap = 11;
     const cardW = (innerW - colGap) / 2;
-    const cardH = Math.min(rows <= 2 ? 210 : 162, Math.floor((bottomLimit - gridTop - rowGap * (rows - 1)) / Math.max(1, rows)));
+    const cardH = Math.min(showMilestone ? 212 : 162, Math.floor((bottomLimit - milestoneH - milestoneGap - gridTop - rowGap * (rows - 1)) / Math.max(1, rows)));
 
     for (let i = 0; i < list.length; i++) {
       const item = list[i];
@@ -7323,7 +7246,8 @@
         shadowY: 3
       });
 
-      const spriteBaseY = y + Math.min(78, cardH * 0.48);
+      const spriteBaseY = y + Math.min(82, cardH * 0.44);
+      const img = st.RT.IMG && st.RT.IMG[item.img];
       if (seen) {
         if (isAlly) {
           gfx.box(ctx, x + 7, y + 9, 50, 14, 7, rar.col, 1.3, st.INK);
@@ -7335,34 +7259,76 @@
           gfx.txt(ctx, tag, x + 33, y + 16.4, 8, '#FFE078', 'center', false, 900);
         }
 
-        const img = st.RT.IMG && st.RT.IMG[item.img];
-        gfx.drawSprite(ctx, img, x + cardW / 2, spriteBaseY, Math.min(54, cardH * 0.31), !isAlly, 1, {
+        gfx.drawSprite(ctx, img, x + cardW / 2, spriteBaseY, Math.min(58, cardH * 0.32), !isAlly, 1, {
           key: item.img
         });
 
         gfx.txt(ctx, item.name, x + cardW / 2, spriteBaseY + 11, 11.4, st.INK, 'center', false, 900);
-        gfx.txt(ctx, item.role || '', x + cardW / 2, spriteBaseY + 25, 9.2, accent, 'center', false, 800);
+        gfx.txt(ctx, item.role || '', x + cardW / 2, spriteBaseY + 24, 9, accent, 'center', false, 800);
 
         drawWrappedText(
           ctx,
           isAlly ? item.flavor : item.lore,
-          x + 9,
-          spriteBaseY + 39,
+          x + cardW / 2,
+          spriteBaseY + 37,
           cardW - 18,
-          11,
-          rows <= 2 ? 4 : 3,
-          8.6,
+          10.5,
+          showMilestone ? 3 : 2,
+          8.4,
           '#543A22',
-          'left',
+          'center',
           700
         );
+
+        // Compact HP / ATK stat strip anchoring the card bottom
+        const stripH = 19;
+        const stripY = y + cardH - stripH - 7;
+        gfx.box(ctx, x + 8, stripY, cardW - 16, stripH, 6, 'rgba(107,68,38,0.14)', 1.2, 'rgba(107,68,38,0.34)');
+        const extra = isAlly ? (item.proj ? 'JAUH' : 'DEKAT') : ('SPD ' + item.spd);
+        gfx.txt(ctx, 'HP ' + st.fmt(item.hp) + ' • ATK ' + st.fmt(item.dmg) + ' • ' + extra, x + cardW / 2, stripY + stripH / 2 + 0.5, 8.2, '#472B17', 'center', false, 800);
       } else {
-        // Unseen dark silhouette card
-        gfx.circ(ctx, x + cardW / 2, spriteBaseY - 22, 26, 'rgba(36,24,16,0.22)', 2, '#5C4A38');
-        gfx.drawIcon(ctx, 'lock', x + cardW / 2, spriteBaseY - 22, 24, '#4A3828');
-        gfx.outlined(ctx, '???', x + cardW / 2, spriteBaseY + 14, 15, '#E9D3A3', 3.2, st.INK);
-        gfx.txt(ctx, 'Belum Ditemukan', x + cardW / 2, spriteBaseY + 32, 9.5, '#786048', 'center', false, 800);
-        gfx.txt(ctx, isAlly ? 'Summon di medan' : 'Hadapi di babak baru', x + cardW / 2, spriteBaseY + 46, 8.6, '#8F775C', 'center', false, 700);
+        // Real dark-ink silhouette preview (pure Canvas filter, zero DOM createElement)
+        gfx.circ(ctx, x + cardW / 2, spriteBaseY - 24, 28, 'rgba(36,24,16,0.10)', 0);
+        if (img && img.width && img.height) {
+          ctx.save();
+          if ('filter' in ctx) ctx.filter = 'brightness(0.06) sepia(0.35)';
+          gfx.drawSprite(ctx, img, x + cardW / 2, spriteBaseY, Math.min(58, cardH * 0.32), !isAlly, 0.88, {
+            key: item.img,
+            shadow: false
+          });
+          ctx.restore();
+        } else {
+          gfx.circ(ctx, x + cardW / 2, spriteBaseY - 24, 24, 'rgba(36,24,16,0.28)', 2, '#5C4A38');
+        }
+        // Subtle corner lock badge
+        gfx.circ(ctx, x + cardW - 16, y + 17, 9, '#5C4A38', 1.4, st.INK);
+        gfx.drawIcon(ctx, 'lock', x + cardW - 16, y + 17, 10, '#F6E9C9');
+
+        gfx.outlined(ctx, '???', x + cardW / 2, spriteBaseY + 13, 15, '#E9D3A3', 3.2, st.INK);
+        gfx.txt(ctx, 'Belum Ditemukan', x + cardW / 2, spriteBaseY + 30, 9.5, '#786048', 'center', false, 800);
+        gfx.txt(ctx, isAlly ? 'Summon di medan' : 'Hadapi di babak baru', x + cardW / 2, spriteBaseY + 44, 8.6, '#8F775C', 'center', false, 700);
+      }
+    }
+
+    // Collection Milestone Bar on 2x2 Enemies view to eliminate dead bottom void
+    if (showMilestone) {
+      const totalSeen = seenUCount + seenECount;
+      const totalAll = allies.length + enemies.length;
+      const my = gridTop + rows * (cardH + rowGap) + 4;
+      const mh = Math.min(milestoneH, bottomLimit - my);
+      if (mh >= 48) {
+        gfx.drawWoodPanel(ctx, padX, my, innerW, mh, 12, { rivets: true, shadowY: 3 });
+        gfx.drawParchmentCard(ctx, padX + 8, my + 8, innerW - 16, mh - 16, 8, { notches: false, shadow: false, lw: 1.8 });
+        gfx.drawIcon(ctx, 'book', padX + 26, my + mh / 2, 20);
+        const mx = padX + 44;
+        const mw = innerW - 64;
+        gfx.txt(ctx, 'Koleksi Kodeks: ' + totalSeen + ' / ' + totalAll, mx, my + 20, 11.5, st.INK, 'left', false, 900);
+        gfx.txt(ctx, Math.round((totalSeen / Math.max(1, totalAll)) * 100) + '%', mx + mw, my + 20, 11, '#257A36', 'right', false, 900);
+        gfx.drawProgressBar(ctx, mx, my + 31, mw, 13, totalSeen / Math.max(1, totalAll), '#43B85A', '#362214', {
+          r: 6.5,
+          lw: 1.8,
+          segments: Math.max(2, totalAll)
+        });
       }
     }
 
@@ -7455,12 +7421,12 @@
     const items = data.GEM_SHOP || [];
     const gridTop = contentTop + 42;
     const colGap = 11;
-    const rowGap = 11;
+    const rowGap = 12;
     const cardW = (innerW - colGap) / 2;
-    const perkPanelH = 146;
+    const perkPanelH = 152;
     const bottomLimit = activeLipY - 16;
     const perkY = bottomLimit - perkPanelH;
-    const cardH = Math.min(148, Math.floor((perkY - 14 - gridTop - rowGap) / 2));
+    const cardH = Math.min(184, Math.floor((perkY - 14 - gridTop - rowGap) / 2));
 
     for (let i = 0; i < Math.min(4, items.length); i++) {
       const it = items[i];
@@ -7471,36 +7437,62 @@
       const canBuy = S.gems >= it.cost;
       const accentMap = { gold: '#F5B222', green: '#43B85A', blue: '#3B9BE8', purple: '#9654E8' };
       const acc = accentMap[it.color] || '#F5B222';
+      const isPopular = it.id === 'mythic_relic';
 
       gfx.drawParchmentCard(ctx, x, y, cardW, cardH, 12, {
         accent: acc,
-        accentW: 2.1,
+        accentW: isPopular ? 2.6 : 2.1,
         tint: acc,
         tintH: 6,
-        sheen: it.id === 'mythic_relic',
+        sheen: isPopular,
         notches: false,
         shadowY: 3
       });
 
-      // Icon medallion
-      gfx.circ(ctx, x + cardW / 2, y + 32, 20, '#3E2513', 2, st.INK);
-      gfx.circ(ctx, x + cardW / 2, y + 32, 16, '#FBF3DF', 1.4, acc);
-      gfx.drawIcon(ctx, it.icon || 'gift', x + cardW / 2, y + 32, 21);
+      // Subtle radial sparkle rays behind medallion
+      const medX = x + cardW / 2;
+      const medY = y + Math.max(36, Math.floor(cardH * 0.27));
+      ctx.save();
+      ctx.translate(medX, medY);
+      ctx.strokeStyle = isPopular ? 'rgba(245,178,34,0.42)' : 'rgba(107,68,38,0.16)';
+      ctx.lineWidth = isPopular ? 2.4 : 1.6;
+      const rays = 8;
+      for (let r = 0; r < rays; r++) {
+        const a = (r * Math.PI * 2) / rays + (st.RT.T || 0) * (isPopular ? 0.45 : 0);
+        const r0 = 26;
+        const r1 = (r % 2 === 0) ? 38 : 32;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+        ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+        ctx.stroke();
+      }
+      ctx.restore();
 
-      gfx.txt(ctx, it.name, x + cardW / 2, y + 62, 12, st.INK, 'center', false, 900);
-      drawWrappedText(ctx, it.desc, x + cardW / 2, y + 77, cardW - 20, 11.5, 2, 9, '#5E4124', 'center', 700);
+      // Icon medallion (r: 24 presence)
+      gfx.circ(ctx, medX, medY, 24, '#3E2513', 2.2, st.INK);
+      gfx.circ(ctx, medX, medY, 19.5, '#FBF3DF', 1.6, acc);
+      gfx.drawIcon(ctx, it.icon || 'gift', medX, medY, 25);
 
-      gfx.drawTactileBtn(ctx, x + 12, y + cardH - 36, cardW - 24, 27, {
+      // 'TERPOPULER' mini ribbon badge on Peti Mitos
+      if (isPopular) {
+        gfx.box(ctx, x + cardW / 2 - 42, y - 7, 84, 16, 8, '#DC443A', 1.8, st.INK);
+        gfx.txt(ctx, 'TERPOPULER', x + cardW / 2, y + 1.3, 8.2, '#FFE078', 'center', false, 900);
+      }
+
+      gfx.txt(ctx, it.name, medX, y + Math.floor(cardH * 0.52), 12.6, st.INK, 'center', false, 900);
+      drawWrappedText(ctx, it.desc, medX, y + Math.floor(cardH * 0.63), cardW - 18, 12, 2, 9.2, '#5E4124', 'center', 700);
+
+      gfx.drawTactileBtn(ctx, x + 12, y + cardH - 39, cardW - 24, 30, {
         style: canBuy ? (it.color || 'gold') : 'gray',
         icon: 'gem',
-        iconSize: 13,
+        iconSize: 14,
         label: String(it.cost),
-        size: 11.5,
-        r: 8,
+        size: 12,
+        r: 9,
         lip: 3,
         disabled: !canBuy,
         id: 'shop_buy_' + it.id,
-        cb: () => purchaseGemItem(it, x + cardW / 2, y + cardH / 2)
+        cb: () => purchaseGemItem(it, medX, y + cardH / 2)
       });
     }
 

@@ -318,9 +318,13 @@
     const locked = idx > bestStage;
     const stars = Array.isArray(S.stageStars) ? (S.stageStars[idx] || 0) : 0;
 
-    const cardX = 32;
+    // Deliberate 6px gap outside the card on both sides so arrows never overlap the border
+    const arrowW = 30;
+    const arrowGap = 6;
+    const arrowPadX = 8;
+    const cardX = arrowPadX + arrowW + arrowGap; // 44
     const cardY = 422;
-    const cardW = W - 64;
+    const cardW = W - cardX * 2; // 317
     const cardH = 110;
 
     // Warm parchment card
@@ -334,42 +338,42 @@
 
     // Biome badge pill
     const badgeTxt = `BABAK ${idx + 1} · ${(st.biome || '').toUpperCase()}`;
-    const badgeW = Math.min(200, Math.max(120, G.txtW(ctx, badgeTxt, 10, 900) + 20));
-    G.box(ctx, cardX + 14, cardY + 14, badgeW, 20, 10, locked ? '#786655' : (st.accent || '#43b85a'), 1.8, _INK());
-    G.txt(ctx, badgeTxt, cardX + 14 + badgeW / 2, cardY + 24.5, 9.5, '#FFFDF5', 'center', true, 900);
+    const badgeW = Math.min(204, Math.max(120, G.txtW(ctx, badgeTxt, 9.5, 900) + 18));
+    G.box(ctx, cardX + 12, cardY + 14, badgeW, 20, 10, locked ? '#786655' : (st.accent || '#43b85a'), 1.8, _INK());
+    G.txt(ctx, badgeTxt, cardX + 12 + badgeW / 2, cardY + 24.5, 9.5, '#FFFDF5', 'center', true, 900);
 
     // Stage name
-    G.txt(ctx, st.name || `Babak ${idx + 1}`, cardX + 15, cardY + 50, 17, locked ? '#6B5A48' : _INK(), 'left', false, 900);
+    G.txt(ctx, st.name || `Babak ${idx + 1}`, cardX + 13, cardY + 50, 16, locked ? '#6B5A48' : _INK(), 'left', false, 900);
 
     // 3-star progress row
     for (let s = 0; s < 3; s++) {
       const earned = s < stars;
-      G.drawIcon(ctx, earned ? 'star' : 'starEmpty', cardX + 26 + s * 24, cardY + 76, 20, earned ? '#FFD447' : '#A89474');
+      G.drawIcon(ctx, earned ? 'star' : 'starEmpty', cardX + 23 + s * 22, cardY + 76, 19, earned ? '#FFD447' : '#A89474');
     }
 
-    // Recommended power or locked requirement
+    // Target power or locked requirement
     if (locked) {
-      G.txt(ctx, `Selesaikan Babak ${idx}`, cardX + 104, cardY + 76.5, 10.5, '#9A3A30', 'left', false, 800);
+      G.txt(ctx, `Selesaikan Babak ${idx}`, cardX + 94, cardY + 76.5, 10, '#9A3A30', 'left', false, 800);
     } else {
-      G.txt(ctx, `Daya Rec: ${st.recPow || 1.0}x`, cardX + 104, cardY + 76.5, 10.5, '#6B4C2A', 'left', false, 800);
+      G.txt(ctx, `Target Daya: ${st.recPow || 1.0}x`, cardX + 94, cardY + 76.5, 10, '#6B4C2A', 'left', false, 800);
     }
 
     // Chapter sprite preview inside inked medallion
     const bossKeys = ['enemy_goblin', 'enemy_skel', 'enemy_skel', 'enemy_orc', 'enemy_boss'];
     const previewKey = idx === 4 ? 'enemy_boss' : (bossKeys[idx] || 'enemy_boss');
-    const medX = cardX + cardW - 50;
+    const medX = cardX + cardW - 46;
     const medY = cardY + cardH / 2 + 2;
-    G.circ(ctx, medX, medY, 34, locked ? '#B8A68C' : '#E3CE9E', 2.4, _INK());
-    G.circ(ctx, medX, medY, 29, locked ? '#9E8D74' : 'rgba(255,248,224,0.45)', 0);
+    G.circ(ctx, medX, medY, 32, locked ? '#B8A68C' : '#E3CE9E', 2.4, _INK());
+    G.circ(ctx, medX, medY, 27, locked ? '#9E8D74' : 'rgba(255,248,224,0.45)', 0);
 
-    G.drawSprite(ctx, IMG[previewKey], medX, medY + 26, previewKey === 'enemy_boss' ? 54 : 48, false, locked ? 0.45 : 1, {
+    G.drawSprite(ctx, IMG[previewKey], medX, medY + 25, previewKey === 'enemy_boss' ? 52 : 46, false, locked ? 0.45 : 1, {
       key: previewKey,
       shadow: false
     });
 
     if (locked) {
-      G.circ(ctx, medX, medY, 16, '#472B17', 2, _INK());
-      G.drawIcon(ctx, 'lock', medX, medY, 18, '#FFD452');
+      G.circ(ctx, medX, medY, 15, '#472B17', 2, _INK());
+      G.drawIcon(ctx, 'lock', medX, medY, 17, '#FFD452');
     }
 
     // Mini chapter dots along bottom edge of card
@@ -383,14 +387,14 @@
       G.circ(ctx, dotStartX + i * dotGap, dotY, active ? 4.2 : 2.8, active ? '#F5B222' : (isLk ? '#A39278' : '#785A3A'), active ? 1.5 : 1, _INK());
     }
 
-    // Crisp '<' and '>' arrows flanking the card
+    // Crisp '<' and '>' arrows flanking the card with a clean 6px gap outside the border
     const canPrev = idx > 0;
     const canNext = idx < stages.length - 1;
-    G.drawTactileBtn(ctx, 6, cardY + cardH / 2 - 21, 32, 40, {
+    G.drawTactileBtn(ctx, arrowPadX, cardY + cardH / 2 - 21, arrowW, 40, {
       style: canPrev ? 'wood' : 'gray',
       disabled: !canPrev,
       icon: 'arrowL',
-      iconSize: 16,
+      iconSize: 15,
       r: 10,
       lip: 3.5,
       id: 'menu_stage_prev',
@@ -400,11 +404,11 @@
         _browseStage = idx - 1;
       }
     });
-    G.drawTactileBtn(ctx, W - 38, cardY + cardH / 2 - 21, 32, 40, {
+    G.drawTactileBtn(ctx, W - arrowPadX - arrowW, cardY + cardH / 2 - 21, arrowW, 40, {
       style: canNext ? 'wood' : 'gray',
       disabled: !canNext,
       icon: 'arrowR',
-      iconSize: 16,
+      iconSize: 15,
       r: 10,
       lip: 3.5,
       id: 'menu_stage_next',
@@ -423,7 +427,6 @@
     const rt = _RT();
     const stages = Data().STAGES || [];
     const idx = Math.max(0, Math.min(Math.max(0, stages.length - 1), stageIdx));
-    const st = stages[idx] || { name: 'Babak 1' };
     const bestStage = typeof S.bestStage === 'number' ? S.bestStage : 0;
     const locked = idx > bestStage;
     const W = _W();
@@ -461,10 +464,10 @@
         icon: 'play',
         iconSize: 23,
         label: 'MAINKAN!',
-        sub: `Babak ${idx + 1} · ${st.name}`,
+        sub: 'GRATIS • 5 GELOMBANG',
         size: 21,
         subSize: 10.5,
-        subColor: '#4A2B05',
+        subColor: '#3A2108',
         r: 16,
         lip: 5.5,
         id: 'menu_play_btn',
@@ -584,7 +587,7 @@
     if (!S.settings) S.settings = { sfx: true, bgm: true, haptics: true };
     const rows = [
       { key: 'sfx',     label: 'Efek Suara (SFX)', icon: S.settings.sfx !== false ? 'soundOn' : 'soundOff' },
-      { key: 'bgm',     label: 'Musik Latar (BGM)', icon: 'tiktok' },
+      { key: 'bgm',     label: 'Musik Latar (BGM)', icon: 'music' },
       { key: 'haptics', label: 'Getar (Haptics)',  icon: 'bolt' }
     ];
 
@@ -632,36 +635,46 @@
     ctx.lineTo(px + pw - 34, ry + 4);
     ctx.stroke();
 
-    // Reset Progress button with 2-tap confirm
+    // Compact crimson-outlined warning pill for Reset Progress (2-tap confirm)
     const confirming = _resetConfirmT > 0 && T <= _resetConfirmT;
-    G.drawTactileBtn(ctx, px + 36, ry + 20, pw - 72, 42, {
-      style: confirming ? 'red' : 'parchment',
-      label: confirming ? 'YAKIN RESET? (KETUK LAGI)' : 'Reset Progres',
-      size: confirming ? 12.5 : 13.5,
-      fg: confirming ? '#FFFDF5' : '#8F201A',
-      r: 11,
-      lip: 3.5,
-      id: 'settings_reset_btn',
-      cb: () => {
-        if (!confirming) {
-          _sfxClick();
-          _resetConfirmT = (rt.T || 0) + 4.0;
-          if (typeof FX().toast === 'function') {
-            FX().toast('Ketuk sekali lagi untuk reset progres!', '#FF9E94');
-          }
-          return;
-        }
-        _resetConfirmT = 0;
-        if (typeof State().resetSave === 'function') State().resetSave();
-        _browseStage = 0;
-        const A = Audio();
-        if (typeof A.syncSettings === 'function') A.syncSettings();
-        if (typeof A.play === 'function') A.play('click');
+    const resetW = confirming ? 216 : 148;
+    const resetH = 30;
+    const resetX = px + (pw - resetW) / 2;
+    const resetY = ry + 20;
+    const onResetTap = () => {
+      if (!confirming) {
+        _sfxClick();
+        _resetConfirmT = (rt.T || 0) + 4.0;
         if (typeof FX().toast === 'function') {
-          FX().toast('Progres permainan direset', '#FFE078');
+          FX().toast('Ketuk sekali lagi untuk reset progres!', '#FF9E94');
         }
+        return;
       }
-    });
+      _resetConfirmT = 0;
+      if (typeof State().resetSave === 'function') State().resetSave();
+      _browseStage = 0;
+      const A = Audio();
+      if (typeof A.syncSettings === 'function') A.syncSettings();
+      if (typeof A.play === 'function') A.play('click');
+      if (typeof FX().toast === 'function') {
+        FX().toast('Progres permainan direset', '#FFE078');
+      }
+    };
+    if (confirming) {
+      G.drawTactileBtn(ctx, resetX, resetY, resetW, resetH, {
+        style: 'red',
+        label: 'YAKIN RESET? (KETUK LAGI)',
+        size: 11,
+        r: 15,
+        lip: 2.5,
+        id: 'settings_reset_btn',
+        cb: onResetTap
+      });
+    } else {
+      G.box(ctx, resetX, resetY, resetW, resetH, 15, 'rgba(186, 48, 40, 0.10)', 1.8, '#B8342C');
+      G.txt(ctx, 'Reset Progres', resetX + resetW / 2, resetY + resetH / 2 + 0.5, 12, '#9E261E', 'center', false, 800);
+      G.registerBtn(resetX, resetY, resetW, resetH, onResetTap, 'settings_reset_btn');
+    }
 
     // Close button
     G.drawTactileBtn(ctx, px + 68, py + ph - 72, pw - 136, 44, {
@@ -699,7 +712,7 @@
     }, 'daily_backdrop');
 
     const pw = 362;
-    const ph = 468;
+    const ph = 422;
     const px = (W - pw) / 2;
     const py = Math.round((H - ph) / 2);
 
@@ -711,7 +724,7 @@
 
     // Subtitle
     const displayDay = claimable ? (curIdx + 1) : Math.max(1, curIdx === 0 ? 7 : curIdx);
-    G.txt(ctx, `Login Beruntun · Hari ke-${displayDay} / 7`, W / 2, py + 48, 12.5, '#6B4426', 'center', false, 800);
+    G.txt(ctx, `Login Beruntun · Hari ke-${displayDay} / 7`, W / 2, py + 46, 12.5, '#6B4426', 'center', false, 800);
 
     // 7 Parchment Day Tiles
     // Row 1: Days 1-4 (4 tiles)
@@ -719,8 +732,8 @@
     const tileW = 73;
     const tileH = 104;
     const gap = 8;
-    const row1Y = py + 70;
-    const row2Y = row1Y + tileH + 12;
+    const row1Y = py + 64;
+    const row2Y = row1Y + tileH + 10;
 
     for (let i = 0; i < Math.min(7, rewards.length); i++) {
       const rw = rewards[i];
@@ -749,11 +762,32 @@
       G.txt(ctx, rw.label || `Hari ${i + 1}`, tx + tw / 2, ty + 13.5, 10, '#FFFDF5', 'center', true, 900);
 
       if (isDay7) {
-        G.drawIcon(ctx, 'crown', tx + tw / 2 - 44, ty + 48, 22, '#FFD447');
-        G.drawIcon(ctx, 'coin', tx + tw / 2 - 6, ty + 48, 20);
-        G.txt(ctx, `+${rw.gold}`, tx + tw / 2 + 12, ty + 48.5, 13, _INK(), 'left', false, 900);
-        G.drawIcon(ctx, 'gem', tx + tw / 2 - 6, ty + 74, 19, '#E052B8');
-        G.txt(ctx, `+${rw.gems}`, tx + tw / 2 + 12, ty + 74.5, 13, _INK(), 'left', false, 900);
+        const d7Cx = tx + tw / 2;
+        // Centered warm sunburst halo + larger crown emblem
+        const rg = ctx.createRadialGradient(d7Cx, ty + 47, 4, d7Cx, ty + 47, 26);
+        rg.addColorStop(0, 'rgba(255, 220, 96, 0.58)');
+        rg.addColorStop(1, 'rgba(255, 220, 96, 0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(d7Cx, ty + 47, 26, 0, Math.PI * 2);
+        ctx.fill();
+        G.drawIcon(ctx, 'crown', d7Cx, ty + 46, 26, '#FFD447');
+
+        // Two symmetric reward chips evenly centered below the crown
+        const chipW = 66;
+        const chipH = 24;
+        const chipGap = 8;
+        const chipY = ty + 70;
+        const leftChipX = d7Cx - chipW - chipGap / 2;
+        const rightChipX = d7Cx + chipGap / 2;
+
+        G.box(ctx, leftChipX, chipY, chipW, chipH, 8, '#FFF3CC', 1.6, '#A87624');
+        G.drawIcon(ctx, 'coin', leftChipX + 14, chipY + chipH / 2, 14);
+        G.txt(ctx, `+${rw.gold}`, leftChipX + 25, chipY + chipH / 2 + 0.5, 11.5, _INK(), 'left', false, 900);
+
+        G.box(ctx, rightChipX, chipY, chipW, chipH, 8, '#FCE8F7', 1.6, '#9B4D88');
+        G.drawIcon(ctx, 'gem', rightChipX + 14, chipY + chipH / 2, 13.5, '#E052B8');
+        G.txt(ctx, `+${rw.gems}`, rightChipX + 25, chipY + chipH / 2 + 0.5, 11.5, _INK(), 'left', false, 900);
       } else {
         G.drawIcon(ctx, 'coin', tx + 22, ty + 49, 17);
         G.txt(ctx, `+${rw.gold}`, tx + 35, ty + 49.5, 11.5, _INK(), 'left', false, 900);
@@ -773,9 +807,10 @@
       }
     }
 
-    // Bottom Claim & Close buttons
+    // Tightly spaced Claim & Close buttons (zero dead parchment gap!)
+    const claimY = row2Y + tileH + 16;
     if (claimable) {
-      G.drawTactileBtn(ctx, px + 36, py + ph - 122, pw - 72, 48, {
+      G.drawTactileBtn(ctx, px + 36, claimY, pw - 72, 46, {
         style: 'gold',
         pulse: true,
         glow: 'rgba(255, 206, 68, 0.45)',
@@ -816,7 +851,7 @@
         }
       });
     } else {
-      G.drawTactileBtn(ctx, px + 36, py + ph - 122, pw - 72, 46, {
+      G.drawTactileBtn(ctx, px + 36, claimY, pw - 72, 44, {
         style: 'gray',
         disabled: true,
         icon: 'check',
@@ -828,7 +863,7 @@
       });
     }
 
-    G.drawTactileBtn(ctx, px + 92, py + ph - 64, pw - 184, 38, {
+    G.drawTactileBtn(ctx, px + 92, claimY + 56, pw - 184, 36, {
       style: 'wood',
       label: 'TUTUP',
       size: 13.5,

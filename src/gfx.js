@@ -367,7 +367,13 @@
   }
 
   function resolveBtnStyle(opts) {
-    if (opts.disabled || opts.off) return BTN_STYLES.gray;
+    if (opts.disabled || opts.off) {
+      if (opts.mutedStyle) {
+        if (typeof opts.mutedStyle === 'string' && BTN_STYLES[opts.mutedStyle]) return BTN_STYLES[opts.mutedStyle];
+        if (typeof opts.mutedStyle === 'object' && opts.mutedStyle.base) return opts.mutedStyle;
+      }
+      return BTN_STYLES.gray;
+    }
     const key = opts.style || opts.palette || opts.color || 'gold';
     if (typeof key === 'string' && BTN_STYLES[key]) return BTN_STYLES[key];
     if (typeof key === 'object' && key.base) return key;
@@ -470,15 +476,17 @@
     if (hasSub) {
       const subSize = o.subSize || Math.max(9, Math.min(12, Math.round(h * 0.21)));
       const subY = fy + h - Math.max(9, subSize * 0.92);
-      const subCol = o.subColor || (st === BTN_STYLES.parchment ? '#5E3D1E' : 'rgba(255,252,240,0.95)');
+      const isGoldLight = !o.disabled && !o.off && (st === BTN_STYLES.gold || o.style === 'gold');
+      const isLightFace = st === BTN_STYLES.parchment || isGoldLight;
+      const subCol = o.subColor || (st === BTN_STYLES.parchment ? '#5E3D1E' : (isGoldLight ? '#3A2108' : 'rgba(255,252,240,0.95)'));
       if (o.subIcon) {
         const sw = txtW(ctx, o.sub, subSize, 800);
         const si = subSize + 3;
         const sx = x + (w - (si + 4 + sw)) / 2;
         drawIcon(ctx, o.subIcon, sx + si / 2, subY, si, o.subIconColor);
-        txt(ctx, o.sub, sx + si + 4, subY + 0.4, subSize, subCol, 'left', st !== BTN_STYLES.parchment, 800);
+        txt(ctx, o.sub, sx + si + 4, subY + 0.4, subSize, subCol, 'left', !isLightFace, 800);
       } else {
-        txt(ctx, o.sub, x + w / 2, subY + 0.4, subSize, subCol, 'center', st !== BTN_STYLES.parchment, 800);
+        txt(ctx, o.sub, x + w / 2, subY + 0.4, subSize, subCol, 'center', !isLightFace, 800);
       }
     }
 
@@ -874,6 +882,38 @@
         circ(ctx, -3, -6.8, 2.2, '#FFE066', 1.4, ink);
         circ(ctx, 3, -6.8, 2.2, '#FFE066', 1.4, ink);
         break;
+
+      case 'music': {
+        // Crisp beamed eighth-notes icon in warm storybook style
+        const noteCol = color || '#FFE078';
+        ctx.strokeStyle = ink; ctx.lineWidth = 4.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-2.5, 4.2); ctx.lineTo(-2.5, -6.5);
+        ctx.lineTo(6.2, -8.2); ctx.lineTo(6.2, 2.6);
+        ctx.stroke();
+        ctx.strokeStyle = noteCol; ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-2.5, 4.2); ctx.lineTo(-2.5, -6.5);
+        ctx.lineTo(6.2, -8.2); ctx.lineTo(6.2, 2.6);
+        ctx.stroke();
+        // Thick beam bar
+        ctx.strokeStyle = ink; ctx.lineWidth = 5.4;
+        ctx.beginPath(); ctx.moveTo(-2.5, -6.5); ctx.lineTo(6.2, -8.2); ctx.stroke();
+        ctx.strokeStyle = noteCol; ctx.lineWidth = 3.0;
+        ctx.beginPath(); ctx.moveTo(-2.5, -6.5); ctx.lineTo(6.2, -8.2); ctx.stroke();
+        // Note heads
+        ctx.save();
+        ctx.translate(-5.2, 4.6); ctx.rotate(-0.35);
+        ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 2.7, 0, 0, Math.PI * 2);
+        ctx.fillStyle = noteCol; ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = ink; ctx.stroke();
+        ctx.restore();
+        ctx.save();
+        ctx.translate(3.5, 3.0); ctx.rotate(-0.35);
+        ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 2.7, 0, 0, Math.PI * 2);
+        ctx.fillStyle = noteCol; ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = ink; ctx.stroke();
+        ctx.restore();
+        break;
+      }
 
       case 'tiktok':
         // Crisp stylized musical note emblem in storybook ink frame

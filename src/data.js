@@ -226,7 +226,7 @@
     },
     {
       id: 'mythic_relic', name: 'Peti Mitos', cost: 65, icon: 'crown', color: 'purple',
-      desc: 'Tingkatkan Naga/Singa +1 & +350 Emas',
+      desc: 'Naga/Singa +1 Lv & +350 Emas',
       type: 'mythic_chest', gold: 350, pool: ['dragon', 'lion', 'golem', 'fox']
     }
   ];

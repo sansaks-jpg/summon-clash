@@ -1,0 +1,32 @@
+SUMMON CLASH — AUDIO CREDITS
+=============================
+
+Sound Effects (SFX):
+- Source: Kenney.nl (https://kenney.nl/assets)
+- License: CC0 1.0 Universal (Public Domain Dedication)
+- Files:
+  sfx_click.mp3
+  sfx_card.mp3
+  sfx_summon_common.mp3
+  sfx_summon_rare.mp3
+  sfx_summon_epic.mp3
+  sfx_summon_mythic.mp3
+  sfx_hit.mp3
+  sfx_crit.mp3
+  sfx_slash.mp3
+  sfx_arrow.mp3
+  sfx_fire.mp3
+  sfx_ice.mp3
+  sfx_coin.mp3
+  sfx_gem.mp3
+  sfx_altar.mp3
+  sfx_evolve.mp3
+  sfx_fever.mp3
+  sfx_boss.mp3
+  sfx_victory.mp3
+  sfx_defeat.mp3
+
+Background Music (BGM):
+- File: bgm_adventure.mp3
+- Description: Original seamless medieval fantasy adventure loop created for Summon Clash.
+- Attribution: Original project asset (free for use within Summon Clash).
