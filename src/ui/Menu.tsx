@@ -17,7 +17,7 @@ interface Props {
 }
 
 export default function Menu({ save, onPlay, onTab, onDaily, onHelp, onSettings, blocked }: Props) {
-  const { wide, h } = useStage();
+  const { wide } = useStage();
   const opp = getOpponent(save.level);
   const rank = rankFor(save.trophies);
   const nextUnlock = PLAYER_CARDS.find((c) => !isUnlocked(save, c));
@@ -35,7 +35,11 @@ export default function Menu({ save, onPlay, onTab, onDaily, onHelp, onSettings,
   });
 
   const title = (
-    <h1 className={`outline-text whitespace-nowrap text-center font-display font-extrabold leading-[0.9] !text-[#ffd968] drop-shadow-[0_6px_6px_rgba(0,0,0,0.5)] ${wide ? "text-[68px] [-webkit-text-stroke-width:8px]" : "text-[58px] [-webkit-text-stroke-width:7px]"}`}>
+    <h1
+      className={`outline-text whitespace-nowrap text-center font-display font-extrabold leading-[0.9] !text-[#ffd968] drop-shadow-[0_6px_6px_rgba(0,0,0,0.5)] ${
+        wide ? "text-[62px] [-webkit-text-stroke-width:7px]" : "text-[50px] [-webkit-text-stroke-width:6px]"
+      }`}
+    >
       Summon Clash
     </h1>
   );
@@ -43,11 +47,11 @@ export default function Menu({ save, onPlay, onTab, onDaily, onHelp, onSettings,
   const status = (
     <div className="flex items-center gap-2">
       <div className="pill" title={rank.next ? `${rank.next[0] - save.trophies} trofi lagi jadi ${rank.next[1]}` : rank.name}>
-        <Icon name="cup" size={24} /> {save.trophies}
-        <span className="font-display text-[14px] font-bold text-gold">{rank.name}</span>
+        <Icon name="cup" size={22} /> {save.trophies}
+        <span className="font-display text-[13px] font-bold text-gold">{rank.name}</span>
       </div>
       <Gold value={save.gold} />
-      <div className="ml-auto flex gap-2">
+      <div className="ml-auto flex gap-1.5">
         <IconButton name="help" label="Cara main" onClick={onHelp} />
         <IconButton name="gear" label="Pengaturan" onClick={onSettings} />
       </div>
@@ -55,50 +59,79 @@ export default function Menu({ save, onPlay, onTab, onDaily, onHelp, onSettings,
   );
 
   const rewards = (
-    <div className="flex items-stretch gap-2">
+    <div className={`flex items-stretch ${wide ? "gap-2" : "gap-1.5"}`}>
       {nextUnlock && (
-        <button onClick={() => onTab("cards", nextUnlock)} className="panel flex flex-1 items-center gap-3 px-2.5 py-2 text-left transition-transform hover:-translate-y-0.5 active:scale-[0.98]">
-          <CardFace id={nextUnlock} w={wide ? 64 : 48} />
+        <button
+          onClick={() => onTab("cards", nextUnlock)}
+          className={`panel flex flex-1 items-center text-left transition-transform hover:-translate-y-0.5 active:scale-[0.98] ${
+            wide ? "gap-3 px-2.5 py-2" : "gap-2 px-2 py-1.5"
+          }`}
+        >
+          <CardFace id={nextUnlock} w={wide ? 58 : 38} />
           <span className="min-w-0 leading-tight">
-            <span className="block text-[12px] font-extrabold text-blood">Kartu berikutnya</span>
-            <span className="block font-display text-[22px] font-extrabold leading-tight">{CARDS[nextUnlock].name}</span>
-            <span className="block text-[13px]">{winsLeft <= 1 ? "Menang 1 kali lagi" : `Menang ${winsLeft} kali lagi`} ›</span>
+            <span className={`block font-extrabold text-blood ${wide ? "text-[12px]" : "text-[11px]"}`}>Kartu berikutnya</span>
+            <span className={`block truncate font-display font-extrabold leading-tight ${wide ? "text-[21px]" : "text-[18px]"}`}>{CARDS[nextUnlock].name}</span>
+            <span className={`block ${wide ? "text-[13px]" : "text-[11px]"}`}>{winsLeft <= 1 ? "Menang 1 kali lagi" : `Menang ${winsLeft} kali lagi`} ›</span>
           </span>
         </button>
       )}
-      <div className={`panel flex flex-col items-center justify-center px-2.5 py-1.5 ${nextUnlock ? "w-[112px]" : "flex-1"}`} title="Kumpulkan mahkota untuk membuka peti">
-        <Chest tier="gold" size={wide ? 54 : 42} />
-        <div className="relative mt-0.5 h-3.5 w-full overflow-hidden rounded-[4px] border-2 border-ink bg-[#1a1420]">
+      <div
+        className={`panel flex flex-col items-center justify-center ${
+          nextUnlock ? (wide ? "w-[106px] px-2.5 py-1.5" : "w-[88px] px-2 py-1") : "flex-1 px-2.5 py-1.5"
+        }`}
+        title="Kumpulkan mahkota untuk membuka peti"
+      >
+        <Chest tier="gold" size={wide ? 50 : 34} />
+        <div className="relative mt-0.5 h-3 w-full overflow-hidden rounded-[4px] border-2 border-ink bg-[#1a1420]">
           <div className="h-full bg-gold" style={{ width: `${(save.chest / CHEST_CROWNS) * 100}%` }} />
         </div>
-        <div className="num flex items-center gap-1 text-[12px]">
-          <Icon name="crown" size={14} /> {save.chest}/{CHEST_CROWNS}
+        <div className={`num flex items-center gap-0.5 ${wide ? "text-[12px]" : "text-[11px]"}`}>
+          <Icon name="crown" size={12} /> {save.chest}/{CHEST_CROWNS}
         </div>
       </div>
     </div>
   );
 
   const extras = !newbie && (
-    <div className="flex gap-2">
-      <button onClick={onDaily} disabled={!daily} className={`btn flex h-12 flex-1 items-center justify-center gap-2 text-lg leading-none ${daily ? "btn-parch" : "btn-night"}`}>
-        <span className={daily ? "bob" : "opacity-50 grayscale"}><Chest tier="wood" size={44} /></span>
-        {daily ? "Ambil peti harian" : "Peti: besok"}
-      </button>
-      <button onClick={() => onTab("cards")} className="btn btn-night flex h-12 flex-1 items-center justify-center gap-2 text-lg leading-none">
-        <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-2 border-ink" style={{ background: hero.color }}>
-          <Portrait icon={hero.face} size={42} />
+    <div className={`flex ${wide ? "gap-2" : "gap-1.5"}`}>
+      <button
+        onClick={onDaily}
+        disabled={!daily}
+        className={`btn flex flex-1 items-center justify-center leading-none ${
+          wide ? "h-12 gap-2 text-lg" : "h-10 gap-1.5 text-[15px]"
+        } ${daily ? "btn-parch" : "btn-night"}`}
+      >
+        <span className={daily ? "bob" : "opacity-50 grayscale"}>
+          <Chest tier="wood" size={wide ? 40 : 32} />
         </span>
-        <span className="text-left">Hero<span className="block text-[13px] font-bold text-gold">{hero.name}</span></span>
+        {daily ? "Peti harian" : "Peti: besok"}
+      </button>
+      <button
+        onClick={() => onTab("cards")}
+        className={`btn btn-night flex flex-1 items-center justify-center leading-none ${wide ? "h-12 gap-2 text-lg" : "h-10 gap-1.5 text-[15px]"}`}
+      >
+        <span
+          className={`flex items-center justify-center overflow-hidden rounded-full border-2 border-ink ${wide ? "h-9 w-9" : "h-7 w-7"}`}
+          style={{ background: hero.color }}
+        >
+          <Portrait icon={hero.face} size={wide ? 38 : 30} />
+        </span>
+        <span className="text-left">
+          Hero<span className={`block font-bold text-gold ${wide ? "text-[12px]" : "text-[11px]"}`}>{hero.name}</span>
+        </span>
       </button>
     </div>
   );
 
   const playBtn = (
-    <button onClick={onPlay} className={`btn btn-green shine flex w-full flex-col items-center justify-center !rounded-[14px] ${wide ? "h-[112px]" : "h-[76px]"}`}>
-      <span className={`flex items-center gap-3 leading-none ${wide ? "text-[58px]" : "text-[44px]"}`}>
-        <Icon name="sword" size={wide ? 50 : 38} /> {newbie ? "Mulai" : "Main"}
+    <button
+      onClick={onPlay}
+      className={`btn btn-green shine flex w-full flex-col items-center justify-center !rounded-[14px] ${wide ? "h-[104px]" : "h-[64px]"}`}
+    >
+      <span className={`flex items-center gap-2.5 leading-none ${wide ? "text-[54px]" : "text-[38px]"}`}>
+        <Icon name="sword" size={wide ? 46 : 32} /> {newbie ? "Mulai" : "Main"}
       </span>
-      <span className="mt-0.5 font-body text-[14px]">
+      <span className={`mt-0.5 font-body ${wide ? "text-[14px]" : "text-[12px]"}`}>
         Stage {save.level} · {chapterInfo(opp.chapter).name}
         {opp.kind !== "normal" && ` · ${KINDS[opp.kind].name}`}
         {save.streak > 1 && ` · Beruntun ${save.streak}x`}
@@ -111,11 +144,11 @@ export default function Menu({ save, onPlay, onTab, onDaily, onHelp, onSettings,
       {wide ? (
         <>
           <img src={KEYART_WIDE} alt="" className="absolute inset-0 h-full w-full object-cover object-left" style={{ left: RAIL / 2 }} />
-          <div className="absolute inset-y-0 right-0 w-[620px] bg-gradient-to-l from-[#120d22]/90 via-[#120d22]/60 to-transparent" />
-          <div className="absolute inset-y-0 right-8 flex w-[440px] flex-col py-5">
+          <div className="absolute inset-y-0 right-0 w-[520px] bg-gradient-to-l from-[#120d22]/90 via-[#120d22]/55 to-transparent" />
+          <div className="absolute inset-y-0 right-6 flex w-[410px] flex-col py-5">
             {status}
-            <div className="mt-8">{title}</div>
-            <div className="mt-auto flex flex-col gap-4 pb-2">
+            <div className="mt-6">{title}</div>
+            <div className="mt-auto flex flex-col gap-3.5 pb-1">
               {rewards}
               {extras}
               {playBtn}
@@ -124,14 +157,15 @@ export default function Menu({ save, onPlay, onTab, onDaily, onHelp, onSettings,
         </>
       ) : (
         <>
-          <img src={KEYART} alt="" className="absolute left-0 w-full object-cover" style={{ top: -80, height: h }} />
-          <div className="absolute inset-x-0 top-0 h-[210px] bg-gradient-to-b from-[#0f1640]/80 to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 h-[400px] bg-gradient-to-t from-[#140f28] via-[#140f28]/80 to-transparent" />
+          {/* Geser ilustrasi ke atas supaya wajah naga, golem, burung hantu, ksatria, dan rubah selalu bebas */}
+          <img src={KEYART} alt="" className="absolute inset-x-0 w-full object-cover object-[50%_22%]" style={{ top: -72, height: "calc(100% - 40px)" }} />
+          <div className="absolute inset-x-0 top-0 h-[150px] bg-gradient-to-b from-[#0f1640]/80 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-[270px] bg-gradient-to-t from-[#140f28] via-[#140f28]/75 to-transparent" />
           <header className="relative p-2.5">
             {status}
-            <div className="mt-2">{title}</div>
+            <div className="mt-1.5">{title}</div>
           </header>
-          <div className="absolute inset-x-3 flex flex-col gap-2.5" style={{ bottom: BAR + 12 }}>
+          <div className="absolute inset-x-2.5 flex flex-col gap-1.5" style={{ bottom: BAR + 8 }}>
             {rewards}
             {extras}
             {playBtn}
