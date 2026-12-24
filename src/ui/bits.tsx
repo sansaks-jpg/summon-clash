@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 import { FX_FREEZE, FX_METEOR, SHEETS, UI_CHESTS, UI_FRAMES, UI_ICONS } from "../game/assets";
 import { CARDS, MAX_CARD_LEVEL, RARITY, copiesNeeded, rarityOf, type CardId, type Sprite } from "../game/data";
+import { Glyph, type GlyphName } from "./Glyph";
 import { useStage } from "./stage";
 
 export type IconName = "star" | "cards" | "map" | "up" | "left" | "right" | "coin" | "gem" | "crown" | "cup" | "lock" | "pause" | "sword" | "shield" | "note" | "speaker";
 
 export function Icon({ name, size = 20, className = "" }: { name: IconName; size?: number; className?: string }) {
+  // panah & jeda memakai simbol standar supaya langsung dikenali
+  if (name === "left" || name === "right" || name === "pause") return <Glyph name={name} size={size} className={className} />;
   return (
     <img
       src={UI_ICONS[name]}
@@ -153,32 +156,35 @@ export const BAR = 70;
 
 export function NavBar({ tab, onTab, badge }: { tab: Tab; onTab: (t: Tab) => void; badge: number }) {
   const { wide } = useStage();
-  const items = [["map", "Peta", "map"], ["home", "Tempur", "sword"], ["cards", "Pasukan", "cards"]] as const;
+  const map = ["map", "Peta"] as const;
+  const home = ["home", "Beranda"] as const;
+  const cards = ["cards", "Kartu"] as const;
+  // HP: Beranda di tengah bawah. PC: Beranda paling atas, seperti situs pada umumnya.
+  const items = wide ? [home, map, cards] : [map, home, cards];
   return (
     <nav
-      className={`absolute z-20 flex bg-[#2c3552] ${wide ? "inset-y-0 left-0 flex-col justify-center border-r-[3px] border-ink" : "inset-x-0 bottom-0 border-t-[3px] border-ink"}`}
+      aria-label="Menu utama"
+      className={`absolute z-20 flex bg-[#2c3552] ${wide ? "inset-y-0 left-0 flex-col border-r-[3px] border-ink pt-3" : "inset-x-0 bottom-0 border-t-[3px] border-ink"}`}
       style={wide ? { width: RAIL } : { height: BAR }}
     >
-      {items.map(([id, label, icon]) => {
+      {items.map(([id, label]) => {
         const on = tab === id;
-        const mid = id === "home";
         return (
           <button
             key={id}
             onClick={() => onTab(id)}
-            aria-current={on}
-            className={`relative flex flex-col items-center justify-center font-display text-[16px] font-extrabold leading-tight text-white transition-colors ${wide ? "h-[112px]" : "flex-1"} ${
+            data-sfx="tab"
+            aria-current={on ? "page" : undefined}
+            className={`relative flex flex-col items-center justify-center gap-0.5 font-display text-[16px] font-extrabold leading-tight transition-colors ${wide ? "h-[92px]" : "flex-1"} ${
               on
-                ? wide
-                  ? "bg-[#4a79c9] shadow-[inset_4px_0_0_#ffd23f]"
-                  : "bg-[#4a79c9] shadow-[inset_0_4px_0_#ffd23f]"
-                : "opacity-80 hover:bg-white/5 hover:opacity-100"
-            } ${mid ? (wide ? "border-y-[3px] border-ink" : "border-x-[3px] border-ink") : ""}`}
+                ? `bg-[#4a79c9] text-white ${wide ? "shadow-[inset_4px_0_0_#ffd23f]" : "shadow-[inset_0_4px_0_#ffd23f]"}`
+                : "text-[#c9d0ea] hover:bg-white/10 hover:text-white"
+            }`}
           >
-            <Icon name={icon} size={on ? (wide ? 42 : 34) : wide ? 34 : 26} className="mb-0.5" />
+            {id === "home" ? <Glyph name="home" size={30} /> : <Icon name={id} size={30} />}
             <span>{label}</span>
             {id === "cards" && badge > 0 && (
-              <span className={`num absolute flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-ink bg-blood px-1 text-[13px] text-white ${wide ? "right-3 top-3" : "right-7 top-1"}`}>{badge}</span>
+              <span aria-label={`${badge} kartu bisa ditingkatkan`} className={`num absolute flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-ink bg-blood px-1 text-[13px] text-white ${wide ? "right-3 top-2" : "right-7 top-1"}`}>{badge}</span>
             )}
           </button>
         );
@@ -187,19 +193,40 @@ export function NavBar({ tab, onTab, badge }: { tab: Tab; onTab: (t: Tab) => voi
   );
 }
 
-export function Modal({ children }: { children: ReactNode }) {
+export function Modal({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#0b0710]/75 p-6">
-      <div className="panel pop w-full max-w-[400px] p-5 text-center">{children}</div>
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#0b0710]/75 p-5" onClick={onClose}>
+      <div className="panel pop relative flex max-h-full w-full max-w-[400px] flex-col p-5 text-center" onClick={(e) => e.stopPropagation()}>
+        {children}
+      </div>
     </div>
   );
 }
 
-export function Toggle({ on, onClick, icon, label }: { on: boolean; onClick: () => void; icon: "note" | "speaker"; label: string }) {
+export function CloseButton({ onClick }: { onClick: () => void }) {
   return (
-    <button onClick={onClick} aria-label={label} aria-pressed={on} title={label} className="btn btn-parch flex h-10 w-10 items-center justify-center">
-      <Icon name={icon} size={22} />
-      {!on && <span className="absolute h-1 w-8 -rotate-45 rounded bg-blood" />}
+    <button onClick={onClick} aria-label="Tutup" title="Tutup (Esc)" className="btn btn-parch absolute right-2.5 top-2.5 z-10 flex h-9 w-9 items-center justify-center">
+      <Glyph name="close" size={18} />
+    </button>
+  );
+}
+
+export function IconButton({ name, label, onClick }: { name: GlyphName; label: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} aria-label={label} title={label} className="btn btn-parch flex h-10 w-10 shrink-0 items-center justify-center">
+      <Glyph name={name} size={22} />
+    </button>
+  );
+}
+
+/** Saklar hidup/mati berlabel. */
+export function Switch({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
+  return (
+    <button role="switch" data-sfx="toggle" aria-checked={on} onClick={onClick} className="flex w-full items-center justify-between rounded-lg border-2 border-ink bg-parch-light px-3 py-2.5 font-display text-xl font-extrabold">
+      {label}
+      <span className={`flex h-7 w-[52px] items-center rounded-full border-2 border-ink p-0.5 transition-colors ${on ? "justify-end bg-leaf" : "justify-start bg-[#978a74]"}`}>
+        <span className="h-5 w-5 rounded-full border-2 border-ink bg-white" />
+      </span>
     </button>
   );
 }

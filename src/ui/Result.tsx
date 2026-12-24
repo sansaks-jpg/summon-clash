@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { sfx } from "../game/audio";
 import { BG, BG_WIDE } from "../game/assets";
 import { useStage } from "./stage";
 import { getOpponent } from "../game/data";
@@ -22,10 +24,11 @@ export default function Result({ save, summary, reward, onClaim, onNext, onRetry
   const opp = getOpponent(summary.level);
   const upgrades = upgradableCount(save);
   const waiting = save.pending.length;
-  const headline = won
-    ? summary.crowns === 3 ? "Kemenangan sempurna!" : summary.myLeft < 25 ? "Nyaris tumbang, tapi menang!" : "Benteng lawan takluk!"
-    : summary.foeLeft <= 25 ? `Sedikit lagi! Benteng lawan tinggal ${summary.foeLeft}%` : draw ? "Imbang ketat" : `${opp.name} masih berdiri`;
-
+  // bintang berdenting satu per satu, lalu koin hadiah
+  useEffect(() => {
+    for (let i = 0; i < summary.crowns; i++) sfx("star", { delay: 250 + i * 170, rate: 1 + i * 0.25 });
+    if (reward.gold > 0) sfx("coins", { delay: 900 });
+  }, [summary, reward]);
   return (
     <div className="relative h-full w-full" style={{ backgroundImage: `url(${wide ? BG_WIDE : BG})`, backgroundSize: "cover" }}>
       <div className={`absolute inset-0 ${won ? "bg-[#141d4a]/80" : "bg-[#2a0f16]/84"}`} />
@@ -38,7 +41,9 @@ export default function Result({ save, summary, reward, onClaim, onNext, onRetry
           ))}
         </div>
         <h2 className={`outline-text mt-2 text-center font-display text-7xl font-extrabold ${won ? "!text-gold" : ""}`}>{won ? "Menang" : draw ? "Seri" : "Kalah"}</h2>
-        <p className="outline-text mt-1 text-center font-display text-xl">{headline}</p>
+        <p className="outline-text mt-1 text-center font-display text-xl">
+          Stage {summary.level}{!won && ` · benteng lawan sisa ${summary.foeLeft}%`}
+        </p>
 
         <div className="panel rise mt-4 p-4">
           <div className="flex justify-around font-display text-2xl">
@@ -50,7 +55,7 @@ export default function Result({ save, summary, reward, onClaim, onNext, onRetry
           <div className="mt-2 text-center text-[13px]">
             {reward.firstWin && <div>Bonus kemenangan pertama hari ini: emas 2x</div>}
             {won && reward.streak > 1 && <div>Menang beruntun {reward.streak}x</div>}
-            <div>{summary.kills} musuh tumbang · combo terbaik {summary.combo}x · {summary.time} detik</div>
+            <div>{summary.kills} musuh tumbang · {summary.time} detik</div>
           </div>
           {!won && (
             <div className="mt-3 rounded-lg border-2 border-ink bg-parch-light px-3 py-2 text-center text-sm">
@@ -59,7 +64,7 @@ export default function Result({ save, summary, reward, onClaim, onNext, onRetry
                   Bantuan aktif: benteng +{Math.min(3, save.fails) * 10}%, kristal awal +{Math.min(3, save.fails)}
                 </div>
               )}
-              {upgrades ? `Ada ${upgrades} kartu siap di-upgrade!` : opp.tip}
+              {upgrades ? `${upgrades} kartu bisa ditingkatkan. Buka Kartu di bawah.` : <><b>Tips:</b> {opp.tip}</>}
             </div>
           )}
         </div>
@@ -71,12 +76,12 @@ export default function Result({ save, summary, reward, onClaim, onNext, onRetry
         ) : (
           <>
             <button onClick={won ? onNext : onRetry} className="btn btn-green shine mt-5 w-full py-3 text-3xl">
-              {won ? "Babak berikutnya" : "Coba lagi"}
+              {won ? "Stage berikutnya" : "Coba lagi"}
             </button>
             <div className="mt-4 flex gap-3">
               <button onClick={onMap} className="btn btn-parch flex-1 py-2 text-lg">Peta</button>
               <button onClick={onCards} className={`btn flex-1 py-2 text-lg ${upgrades ? "ring-2 ring-gold" : "btn-blue"}`}>
-                Pasukan{upgrades ? ` (${upgrades} upgrade)` : ""}
+                Kartu{upgrades ? ` (${upgrades})` : ""}
               </button>
             </div>
           </>

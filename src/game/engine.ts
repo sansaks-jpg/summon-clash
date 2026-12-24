@@ -67,12 +67,14 @@ export interface Spell {
 }
 
 export type GameEvent =
-  | { type: "spawn"; x: number; y: number; side: Side }
+  | { type: "spawn"; x: number; y: number; side: Side; card: CardId }
   | { type: "hit"; x: number; y: number; dmg: number; side: Side; big: boolean }
-  | { type: "death"; x: number; y: number; side: Side }
+  | { type: "death"; x: number; y: number; side: Side; card: CardId }
+  | { type: "attack"; x: number; card: CardId }
+  | { type: "cast"; x: number; kind: "meteor" | "freeze" }
   | { type: "castle"; side: Side; dmg: number }
   | { type: "blast"; x: number; y: number; kind: "meteor" | "freeze"; radius: number }
-  | { type: "shot"; kind: Shot["kind"] }
+  | { type: "shot"; kind: Shot["kind"]; x: number }
   | { type: "warn"; lane: Lane; card: CardId }
   | { type: "banner"; text: string; sub: string }
   | { type: "heal"; x: number; y: number }
@@ -208,7 +210,7 @@ function spawnUnits(m: Match, side: Side, card: CardId, lane: Lane, at?: number,
       cd: 0.3, moving: false, face: side, anim: m.rng() * 4, atk: 0, hitDone: true, target: null,
       slow: 0, frozen: 0, spawn: 0.45, flash: 0, run: 0, buff: 0, healT: 1.2, summonT: 2.5, elite,
     });
-    m.events.push({ type: "spawn", x, y: LANE_Y[lane] + dy, side });
+    m.events.push({ type: "spawn", x, y: LANE_Y[lane] + dy, side, card });
   }
 }
 
@@ -238,6 +240,7 @@ export function playCard(m: Match, side: Side, slot: number, lane: Lane, x?: num
     const power = (side === 1 ? cardPower(a.levels[id] ?? 1) : m.opp.power) * (elite ? ELITE_BOOST : 1);
     const tx = Math.max(70, Math.min(380, x ?? 225));
     m.spells.push({ side, card: id, lane, x: tx, t: 0, dur: card.spell.delay + (side === -1 ? 0.6 : 0), power });
+    m.events.push({ type: "cast", x: tx, kind: card.spell.kind });
   } else if (side === -1) {
     // Musuh diberi tanda peringatan dulu supaya pemain sempat bereaksi
     m.pending.push({ card: id, lane, t: 0.9 });
@@ -365,7 +368,7 @@ function hurtUnit(m: Match, u: Unit, dmg: number) {
         m.events.push({ type: "combo", n: m.combo.n, x: u.x, y: unitY(u) - 50 });
       }
     }
-    m.events.push({ type: "death", x: u.x, y: unitY(u), side: u.side });
+    m.events.push({ type: "death", x: u.x, y: unitY(u), side: u.side, card: u.card });
   }
 }
 
@@ -453,7 +456,7 @@ function explode(m: Match, u: Unit) {
   const foe = -u.side as Side;
   if ((GATE_X[foe] - u.x) * u.side <= e.radius * 0.7) hurtCastle(m, foe, dmg * (m.overtime ? 1.6 : 1));
   u.hp = 0;
-  m.events.push({ type: "death", x: u.x, y: unitY(u), side: u.side });
+  m.events.push({ type: "death", x: u.x, y: unitY(u), side: u.side, card: u.card });
 }
 
 function stepUnit(m: Match, u: Unit, dt: number) {
@@ -483,7 +486,7 @@ function stepUnit(m: Match, u: Unit, dt: number) {
           side: u.side, kind: u.s.ranged, x0: u.x + u.side * 14, y0, x1, y1, t: 0, dur: 0.22,
           dmg, target: u.target, splash: u.s.splash ?? 0, slow: u.s.slow ?? 0, lane: u.lane,
         });
-        m.events.push({ type: "shot", kind: u.s.ranged });
+        m.events.push({ type: "shot", kind: u.s.ranged, x: u.x });
       } else {
         if (u.s.charge && u.run > 1.2) {
           dmg *= u.s.charge;
@@ -491,6 +494,7 @@ function stepUnit(m: Match, u: Unit, dt: number) {
           if (t) t.x += u.side * 22;
         }
         u.run = 0;
+        m.events.push({ type: "attack", x: u.x, card: u.card });
         impact(m, u.side, u.target, u.lane, dmg, u.s.splash ?? 0, u.s.slow ?? 0);
       }
     }
@@ -577,6 +581,7 @@ function castleFire(m: Match, side: Side, dt: number) {
   }
   if (!best) return;
   a.cool = 0.85;
+  m.events.push({ type: "shot", kind: "bolt", x: CASTLE_X[side] });
   m.shots.push({
     side, kind: "bolt", x0: CASTLE_X[side], y0: 330, x1: best.x, y1: unitY(best) - best.s.size * 0.45,
     t: 0, dur: 0.25, dmg: 40 * (side === -1 ? m.opp.power : 1), target: best.id, splash: 0, slow: 0, lane: best.lane,
@@ -744,7 +749,7 @@ export function step(m: Match, dt: number) {
     if (!m.overtime && Math.abs(a - b) < 0.05) {
       m.overtime = true;
       m.timeLeft = OVERTIME;
-      m.events.push({ type: "banner", text: "BABAK PENENTU", sub: "Benteng kini rapuh" });
+      m.events.push({ type: "banner", text: "PERPANJANGAN WAKTU", sub: "Benteng kini rapuh" });
     } else {
       finish(m, Math.abs(a - b) < 0.001 ? 0 : a > b ? 1 : -1);
       return;

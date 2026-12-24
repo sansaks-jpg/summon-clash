@@ -264,7 +264,7 @@ export const KINDS: Record<LevelKind, { name: string; desc: string; color: strin
   rush: { name: "Serbuan Kilat", desc: "Benteng rapuh, kristal deras, waktu singkat.", color: "#f08a24" },
   bounty: { name: "Berburu Harta", desc: "Peti jatuh terus. Emas 2x!", color: "#58ad3c" },
   elite: { name: "Panglima Elit", desc: "Lawan lebih kuat, hadiah kartu 1,5x.", color: "#9a4fd6" },
-  boss: { name: "BOS BAB", desc: "Kalahkan Raja Iblis untuk membuka bab baru.", color: "#d8453a" },
+  boss: { name: "Bos Bab", desc: "Kalahkan Raja Iblis untuk membuka bab baru.", color: "#d8453a" },
 };
 
 export const CHAPTER_SIZE = 10;

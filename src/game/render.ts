@@ -10,7 +10,7 @@ import { ALTAR, BACK_X, CASTLE_X, HOLD_X, LANE_Y, unitY, type Crate, type Lane, 
 export interface View { W: number; H: number; kx: number; ky: number; s: number; cy: number; wide: boolean; demo?: boolean }
 
 export function battleView(W: number, H: number, wide: boolean): View {
-  if (!wide) return { W, H, kx: 1, ky: 1, s: 1, cy: 414, wide };
+  if (!wide) return { W, H, kx: 1, ky: 1, s: 1, cy: 414 + (H - 800) / 2, wide };
   return { W, H, kx: Math.min(2.75, (W - 90) / 450), ky: 1.55, s: 1.55, cy: 360, wide };
 }
 
@@ -650,7 +650,11 @@ function drawBackground(c: C2D, v: View) {
     const w = bg.naturalWidth * k;
     const h = bg.naturalHeight * k;
     c.drawImage(bg, (v.W - w) / 2, 357 - h * 0.5, w, h);
-  } else c.drawImage(bg, -6, -6, 462, 812);
+  } else {
+    // potret: perbesar seperlunya agar menutup layar, jalan tetap sejajar dengan jalur
+    const k = Math.max(1, (v.cy + 6) / 420, (v.H - v.cy + 6) / 392);
+    c.drawImage(bg, (v.W - 462 * k) / 2, v.cy - 420 * k, 462 * k, 812 * k);
+  }
 }
 
 export function draw(c: C2D, m: Match, fx: Fx, aim: Aim, T: number, v: View) {

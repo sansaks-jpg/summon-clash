@@ -1,34 +1,46 @@
 import { useEffect, useState } from "react";
 import { BG, BG_WIDE } from "./game/assets";
-import { music, setAudio, sfx, unlockAudio } from "./game/audio";
-import { applyResult, canUpgrade, claimDaily, claimPending, loadSave, storeSave, type Reward, type Save } from "./game/save";
+import { music, setAudio, uiClick, unlockAudio } from "./game/audio";
+import { applyResult, claimDaily, claimPending, loadSave, storeSave, type Reward, type Save } from "./game/save";
 import Battle, { type BattleSummary } from "./ui/Battle";
 import Deck from "./ui/Deck";
+import Guide, { GUIDE_STAGES } from "./ui/Guide";
+import Settings from "./ui/Settings";
 import MapScreen from "./ui/MapScreen";
 import Menu from "./ui/Menu";
 import Result from "./ui/Result";
 import Rewards from "./ui/Rewards";
 import type { Tab } from "./ui/bits";
-import { PLAYER_CARDS, type CardId } from "./game/data";
+import type { CardId } from "./game/data";
 import { StageContext, measureStage } from "./ui/stage";
 
 type Screen =
   | { name: Tab; focus?: CardId }
-  | { name: "battle"; key: number; level: number }
+  | { name: "battle"; key: number; level: number; practice?: boolean }
   | { name: "result"; summary: BattleSummary; reward: Reward };
 
 export default function App() {
   const [save, setSave] = useState<Save>(loadSave);
   const [screen, setScreen] = useState<Screen>({ name: "home" });
   const [claiming, setClaiming] = useState(false);
+  const [guide, setGuide] = useState<number | null>(null);
+  const [settings, setSettings] = useState(false);
   const [stage, setStage] = useState(measureStage);
 
   useEffect(() => {
     const onResize = () => setStage(measureStage());
+    // bunyi klik untuk semua tombol; data-sfx memilih bunyi lain ("none" = diam)
+    const onClick = (e: MouseEvent) => {
+      const button = (e.target as Element).closest?.("button");
+      const name = button?.dataset.sfx;
+      if (button && name !== "none") uiClick(name);
+    };
+    window.addEventListener("click", onClick);
     window.addEventListener("resize", onResize);
     window.addEventListener("pointerdown", unlockAudio);
     window.addEventListener("keydown", unlockAudio);
     return () => {
+      window.removeEventListener("click", onClick);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointerdown", unlockAudio);
       window.removeEventListener("keydown", unlockAudio);
@@ -36,19 +48,24 @@ export default function App() {
   }, []);
 
   useEffect(() => storeSave(save), [save]);
-  useEffect(() => setAudio(save.sound, save.music), [save.sound, save.music]);
+  useEffect(
+    () => setAudio({ sound: save.sound, music: save.music, sfxVol: save.sfxVol, musicVol: save.musicVol }),
+    [save.sound, save.music, save.sfxVol, save.musicVol],
+  );
   useEffect(() => {
-    if (screen.name !== "battle" && screen.name !== "result") music("menu");
+    if (screen.name !== "battle" && screen.name !== "result") music(screen.name === "map" ? "map" : "menu");
   }, [screen.name]);
   useEffect(() => {
     if (!save.pending.length) setClaiming(false);
   }, [save.pending.length]);
 
-  const go = (s: Screen) => {
-    sfx("click");
-    setScreen(s);
-  };
+  const go = (s: Screen) => setScreen(s);
   const play = (level: number) => go({ name: "battle", key: Date.now(), level });
+  const practice = () => {
+    setGuide(null);
+    setSettings(false);
+    go({ name: "battle", key: Date.now(), level: 1, practice: true });
+  };
   const tab = (name: Tab, focus?: CardId) => go({ name, focus });
   const toggle = (k: "music" | "sound") => setSave((s) => ({ ...s, [k]: !s[k] }));
 
@@ -65,9 +82,17 @@ export default function App() {
           style={{ width: stage.w, height: stage.h, transform: `translate(-50%, -50%) scale(${stage.zoom})` }}
         >
           {screen.name === "home" && (
-            <Menu save={save} onPlay={() => play(save.level)} onTab={tab} onToggle={toggle} onDaily={() => setSave(claimDaily(save))} />
+            <Menu
+              save={save}
+              onPlay={() => play(save.level)}
+              onTab={tab}
+              onDaily={() => setSave(claimDaily(save))}
+              onHelp={() => setGuide(0)}
+              onSettings={() => setSettings(true)}
+              blocked={guide !== null || settings}
+            />
           )}
-          {screen.name === "map" && <MapScreen save={save} onPlay={play} onTab={tab} />}
+          {screen.name === "map" && <MapScreen save={save} onPlay={play} onTab={tab} onHelp={() => setGuide(GUIDE_STAGES)} />}
           {screen.name === "cards" && <Deck save={save} focus={screen.focus} onChange={setSave} onTab={tab} />}
           {screen.name === "battle" && (
             <Battle
@@ -75,8 +100,12 @@ export default function App() {
               level={screen.level}
               save={save}
               onToggle={toggle}
+              onVolume={(k, v) => setSave((s) => ({ ...s, [k]: v }))}
               onSpeed={(speed) => setSave((s) => ({ ...s, speed }))}
-              onRestart={() => play(screen.level)}
+              practice={screen.practice}
+              onHelp={() => setGuide(1)}
+              onTipSeen={(level) => setSave((s) => ({ ...s, tips: [...s.tips, level] }))}
+              onRestart={() => (screen.practice ? practice() : play(screen.level))}
               onTutorialDone={() => setSave((s) => ({ ...s, tutorialDone: true }))}
               onExit={() => tab("home")}
               onEnd={(summary) => {
@@ -92,17 +121,18 @@ export default function App() {
               save={save}
               summary={screen.summary}
               reward={screen.reward}
-              onClaim={() => {
-                sfx("click");
-                setClaiming(true);
-              }}
+              onClaim={() => setClaiming(true)}
               onNext={() => play(save.level)}
               onRetry={() => play(screen.summary.level)}
               onMap={() => tab("map")}
-              onCards={() => tab("cards", PLAYER_CARDS.find((c) => canUpgrade(save, c)))}
+              onCards={() => tab("cards")}
             />
           )}
           {showRewards && <Rewards save={save} onClaim={(choice) => setSave(claimPending(save, choice))} />}
+          {settings && (
+            <Settings save={save} onToggle={toggle} onVolume={(k, v) => setSave((s) => ({ ...s, [k]: v }))} onClose={() => setSettings(false)} onPractice={practice} onHelp={() => { setSettings(false); setGuide(0); }} />
+          )}
+          {guide !== null && <Guide start={guide} onClose={() => setGuide(null)} onPractice={screen.name === "battle" ? undefined : practice} />}
         </div>
       </main>
     </StageContext.Provider>

@@ -20,7 +20,7 @@ export default function Rewards({ save, onClaim }: { save: Save; onClaim: (choic
 function Step({ p, save, onClaim }: { p: Pending; save: Save; onClaim: (choice?: number) => void }) {
   const [pick, setPick] = useState<number | null>(null);
   const [shown, setShown] = useState(-1); // peti: -1 tertutup, lalu kartu ke-n
-  useEffect(() => sfx(p.kind === "chest" || p.kind === "draft" ? "card" : "evolve"), [p]);
+  useEffect(() => sfx(p.kind === "chest" ? "deploy" : p.kind === "draft" ? "open" : "unlock"), [p]);
 
   if (p.kind === "unlock" || p.kind === "hero") {
     const card = p.kind === "unlock" ? CARDS[p.card] : null;
@@ -44,10 +44,10 @@ function Step({ p, save, onClaim }: { p: Pending; save: Save; onClaim: (choice?:
           </div>
         )}
         <p className="mt-1 max-w-[300px] text-[15px]">
-          {card ? `${card.role}. Unggulan: ${card.good}.` : `Jurus ${hero!.skill}: ${hero!.desc} Pilih di menu Kartu.`}
+          {card ? `${card.role}. Unggulan: ${card.good}.` : `Jurus ${hero!.skill}: ${hero!.desc} Ganti hero di menu Kartu.`}
         </p>
         {card && save.deck.includes(card.id) && <p className="mt-1 text-[13px] text-[#8dfa8a]">Sudah masuk pasukanmu</p>}
-        <button onClick={() => onClaim()} className="btn btn-green mt-6 w-[220px] py-2 text-2xl">Mantap!</button>
+        <button onClick={() => onClaim()} className="btn btn-green mt-6 w-[220px] py-2 text-2xl">Lanjut</button>
       </div>
     );
   }
@@ -64,13 +64,13 @@ function Step({ p, save, onClaim }: { p: Pending; save: Save; onClaim: (choice?:
     return (
       <div className="relative flex w-full max-w-[460px] flex-col items-center text-center">
         <div className="outline-text pop font-display text-5xl font-extrabold !text-gold">Pilih 1 hadiah</div>
-        <p className="text-sm">Perkuat kartu andalanmu</p>
+        <p className="text-sm">Salinan kartu dipakai untuk naik level</p>
         <div className="mt-5 flex w-full justify-center gap-3">
           {p.options.map((d, i) => (
             <button
               key={d.id}
               onClick={() => {
-                sfx("click");
+                sfx("select");
                 setPick(i);
               }}
               aria-pressed={pick === i}
@@ -96,7 +96,9 @@ function Step({ p, save, onClaim }: { p: Pending; save: Save; onClaim: (choice?:
   const drop = p.cards[shown];
   const advance = () => {
     if (done) return;
-    sfx(shown < 0 ? "evolve" : "coin");
+    // setelah kartu terakhir masih ada satu ketukan menuju ringkasan
+    sfx(shown < 0 ? "chest" : "reveal");
+    if (shown >= 0) sfx("coin");
     setShown((n) => n + 1);
   };
   return (
@@ -119,7 +121,7 @@ function Step({ p, save, onClaim }: { p: Pending; save: Save; onClaim: (choice?:
               <Chest tier={p.tier} open size={120} />
             </>
           )}
-          <button className="btn mt-4 w-[240px] py-2 text-2xl">{shown < 0 ? "Buka peti!" : `Lanjut (${p.cards.length - shown - 1} lagi)`}</button>
+          <button onClick={(e) => { e.stopPropagation(); advance(); }} className="btn mt-4 w-[240px] py-2 text-2xl">{shown < 0 ? "Buka peti!" : `Lanjut (${p.cards.length - shown - 1} lagi)`}</button>
         </>
       )}
       {done && (
@@ -134,7 +136,7 @@ function Step({ p, save, onClaim }: { p: Pending; save: Save; onClaim: (choice?:
               </div>
             ))}
           </div>
-          <button onClick={() => onClaim()} className="btn btn-green mt-6 w-[220px] py-2 text-2xl">Ambil semua</button>
+          <button onClick={(e) => { e.stopPropagation(); onClaim(); }} className="btn btn-green mt-6 w-[220px] py-2 text-2xl">Ambil semua</button>
         </>
       )}
     </div>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { CARDS, MAX_CARD_LEVEL, PLAYER_CARDS, RARITY, UNLOCK_AT, cardPower, copiesNeeded, rarityOf, upgradeCost, type CardId } from "../game/data";
 import { cardCopies, cardLevel, isUnlocked, upgradeCard, type Save } from "../game/save";
 import { sfx } from "../game/audio";
-import { CardFace, CopyBar, Cost, Icon, type IconName } from "./bits";
+import { CardFace, CloseButton, CopyBar, Cost, Icon, type IconName } from "./bits";
 import DemoArena from "./DemoArena";
 import { useStage } from "./stage";
 
@@ -73,15 +73,24 @@ export default function CardDetail({ id, save, onChange, onClose, onUse, onOpen 
   const need = copiesNeeded(lvl);
   const lack = have < need ? `Kurang ${need - have} salinan kartu` : save.gold < cost ? `Kurang ${cost - save.gold} emas` : "";
 
+  // tiap kartu "menyapa" dengan suaranya sendiri & reset preview saat ganti kartu
+  useEffect(() => {
+    setPreview(false);
+    sfx(card.unit ? `voice_${card.unit.sprite}` : `${card.spell!.kind}_cast`, { delay: 200 });
+  }, [card]);
+
   const sibling = (d: number) => PLAYER_CARDS[(PLAYER_CARDS.indexOf(id) + d + PLAYER_CARDS.length) % PLAYER_CARDS.length];
   const go = (d: number) => {
-    sfx("click");
+    sfx("tab");
     onOpen(sibling(d));
   };
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        sfx("click");
+        onClose();
+      }
       else if (e.key === "ArrowLeft") go(-1);
       else if (e.key === "ArrowRight") go(1);
     };
@@ -90,14 +99,17 @@ export default function CardDetail({ id, save, onChange, onClose, onUse, onOpen 
   });
 
   const upgrade = () => {
+    if (maxed || lack) {
+      sfx("error");
+      return;
+    }
     // ketukan 1: tunjukkan apa yang bertambah. ketukan 2: upgrade sungguhan.
     if (!preview) {
-      sfx("card");
+      sfx("open");
       setPreview(true);
       return;
     }
-    if (lack) return;
-    sfx("evolve");
+    sfx("upgrade");
     onChange(upgradeCard(save, id));
     setPreview(false);
     setBurst((b) => b + 1);
@@ -109,7 +121,7 @@ export default function CardDetail({ id, save, onChange, onClose, onUse, onOpen 
 
   const header = (
     <header className="flex shrink-0 items-center gap-2.5 text-[#fff1cc]">
-      <button onClick={onClose} aria-label="Kembali" title="Kembali (Esc)" className="btn btn-night flex h-10 w-11 items-center justify-center">
+      <button onClick={onClose} data-sfx="click" aria-label="Kembali" title="Kembali (Esc)" className="btn btn-night flex h-10 w-11 items-center justify-center">
         <Icon name="left" />
       </button>
       <Cost value={card.cost} size={wide ? 40 : 32} />
@@ -190,16 +202,16 @@ export default function CardDetail({ id, save, onChange, onClose, onUse, onOpen 
 
   const actions = !unlocked ? (
     <div className="plate flex shrink-0 items-center justify-center gap-2 py-2.5 font-display text-xl font-bold">
-      <Icon name="lock" size={26} /> Terbuka setelah menang di babak {UNLOCK_AT[id]}
+      <Icon name="lock" size={26} /> Terbuka setelah menang di stage {UNLOCK_AT[id]}
     </div>
   ) : (
     <div className="shrink-0">
       <div className="mb-2"><CopyBar have={have} level={lvl} /></div>
-      {preview && lack && !maxed && <div className="mb-1 text-center text-[14px] text-[#ff9a88]">{lack}. Menangkan babak & buka peti.</div>}
+      {lack && !maxed && <div className="mb-1 text-center text-[14px] text-[#ff9a88]">{lack}. Dapatkan dari stage dan peti.</div>}
       <div className="flex gap-2 pb-1.5">
         {!inDeck && <button onClick={() => onUse(id)} className="btn btn-blue px-5 py-2 text-xl">Pakai</button>}
-        {inDeck && <span className="flex items-center rounded-lg border-2 border-[#8fd36a] px-3 font-display text-[16px] font-bold text-[#b7f08f]">Di pasukan</span>}
-        <button onClick={upgrade} disabled={maxed || (preview && !!lack)} className={`btn shine flex min-h-[54px] flex-1 items-center justify-center gap-3 py-1 leading-tight ${preview ? "btn-green" : ""}`}>
+        {inDeck && <span className="flex items-center rounded-lg border-2 border-[#8fd36a] px-3 font-display text-[16px] font-bold text-[#b7f08f]">Dipakai</span>}
+        <button onClick={upgrade} disabled={maxed || !!lack} className={`btn shine flex min-h-[54px] flex-1 items-center justify-center gap-3 py-1 leading-tight ${preview ? "btn-green" : ""}`}>
           <span className="flex items-center gap-1.5 text-[22px]">
             {maxed ? "Level maksimal" : preview ? "Konfirmasi upgrade" : <><Icon name="up" size={24} /> Tingkatkan</>}
           </span>
@@ -211,9 +223,17 @@ export default function CardDetail({ id, save, onChange, onClose, onUse, onOpen 
   );
 
   return (
-    <div className="pop absolute inset-0 z-30 bg-[radial-gradient(circle_at_40%_30%,#33457a,#141a30_75%)]">
+    <div
+      className="pop absolute inset-0 z-30 flex items-center justify-center bg-[radial-gradient(circle_at_40%_30%,#33457a,#141a30_75%)]"
+      onClick={() => {
+        sfx("click");
+        onClose();
+      }}
+    >
+      <div className="relative h-full w-full" onClick={(e) => e.stopPropagation()}>
+        <CloseButton onClick={onClose} />
       {wide ? (
-        <div className="flex h-full gap-5 p-5">
+        <div className="flex h-full gap-5 p-5 pr-14">
           <div className="flex min-w-0 flex-col gap-4" style={{ width: demoW }}>
             {header}
             <DemoArena id={id} level={lvl} width={demoW} height={demoH} />
@@ -247,6 +267,7 @@ export default function CardDetail({ id, save, onChange, onClose, onUse, onOpen 
           <div className="outline-text mt-2 font-display text-5xl font-extrabold !text-gold">Naik level!</div>
         </div>
       )}
+      </div>
     </div>
   );
 }

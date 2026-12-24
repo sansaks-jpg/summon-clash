@@ -31,8 +31,12 @@ export interface Save {
   lastWinDay: string;
   speed: number;
   tutorialDone: boolean;
+  /** stage yang penjelasan fitur barunya sudah dibaca */
+  tips: number[];
   music: boolean;
   sound: boolean;
+  musicVol: number; // 0..1
+  sfxVol: number; // 0..1
 }
 
 const KEY = "summonClash_web_v2";
@@ -40,7 +44,7 @@ const KEY = "summonClash_web_v2";
 const fresh = (): Save => ({
   level: 1, gold: 0, trophies: 0, streak: 0, chest: 0, chestsOpened: 0,
   deck: START_DECK.slice(), levels: {}, copies: {}, stars: {}, fails: 0, hero: "roar", pending: [],
-  lastDaily: "", lastWinDay: "", speed: 1, tutorialDone: false, music: true, sound: true,
+  lastDaily: "", lastWinDay: "", speed: 1, tutorialDone: false, tips: [], music: true, sound: true, musicVol: 0.7, sfxVol: 0.9,
 });
 
 export const today = () => new Date().toLocaleDateString("en-CA");
@@ -92,7 +96,9 @@ export function loadSave(): Save {
     s.deck = fillDeck(s, deck);
     for (const k of ["levels", "copies", "stars"] as const) if (!s[k] || typeof s[k] !== "object") s[k] = {};
     if (!Array.isArray(s.pending)) s.pending = [];
+    if (!Array.isArray(s.tips)) s.tips = [];
     if (!HERO_IDS.includes(s.hero) || !heroUnlocked(s, s.hero)) s.hero = "roar";
+    for (const k of ["musicVol", "sfxVol"] as const) s[k] = Math.max(0, Math.min(1, Number.isFinite(s[k]) ? s[k] : fresh()[k]));
     s.speed = [1, 1.5, 2].includes(s.speed) ? s.speed : 1;
     return s;
   } catch {

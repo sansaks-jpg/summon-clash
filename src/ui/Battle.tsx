@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { CARDS, DECK_SIZE, HEROES, KINDS, chapterInfo, getOpponent, type CardId } from "../game/data";
 import {
-  ELITE_CHARGE, LANE_Y, MINER_BONUS, MINER_COST, STANCE_CD, collectCrate, createMatch, crownsFor, finish, hireMiner,
+  ELITE_CHARGE, LANE_Y, MINER_BONUS, MINER_COST, STANCE_CD, collectCrate, createMatch, crownsFor, hireMiner,
   incomeMul, playCard, setStance, step, useUlti, type Lane, type Match, type Stance,
 } from "../game/engine";
-import { battleView, consumeEvents, createFx, draw, toWorld, updateFx, type Aim } from "../game/render";
-import { music, sfx } from "../game/audio";
+import { battleView, consumeEvents, createFx, draw, toScreenX, toScreenY, toWorld, updateFx, type Aim } from "../game/render";
+import { dimMusic, duck, music, sfx } from "../game/audio";
+import { playEvent } from "../game/battle-audio";
 import type { Save } from "../game/save";
 import { CASTLE_FOE, CASTLE_ME } from "../game/assets";
-import { AnimSprite, CardFace, Cost, Icon, Modal, Portrait, Toggle } from "./bits";
+import { AnimSprite, CardFace, Cost, Icon, Modal, Portrait, Switch } from "./bits";
+import { NewFeature, hasTip } from "./Guide";
 import { useStage } from "./stage";
 
 export interface BattleSummary {
@@ -27,23 +29,28 @@ interface Props {
   level: number;
   save: Save;
   onToggle: (k: "music" | "sound") => void;
+  onVolume: (k: "musicVol" | "sfxVol", v: number) => void;
   onTutorialDone: () => void;
   onEnd: (s: BattleSummary) => void;
   onRestart: () => void;
   onSpeed: (speed: number) => void;
   onExit: () => void;
+  onHelp: () => void;
+  onTipSeen: (level: number) => void;
+  /** latihan diulang dari menu */
+  practice?: boolean;
 }
 
 // 0 pilih kartu, 1 pilih jalur, 2 tonton, 3 hadang, 4 tonton, 5 penjelasan, 6 selesai
 type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
-export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, onRestart, onSpeed, onExit }: Props) {
+export default function Battle({ level, save, onToggle, onVolume, onTutorialDone, onEnd, onRestart, onSpeed, onExit, onHelp, onTipSeen, practice }: Props) {
   const stage = useStage();
   const stageRef = useRef(stage);
   stageRef.current = stage;
   const { wide } = stage;
   const dockH = wide ? 178 : 222;
-  const tutorial = useRef(!save.tutorialDone && level === 1);
+  const tutorial = useRef(practice || (!save.tutorialDone && level === 1));
   const [match] = useState<Match>(() => {
     const m = createMatch(getOpponent(level), save.deck.slice(0, DECK_SIZE), save.levels, {
       ordered: tutorial.current,
@@ -60,14 +67,18 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
   const [tut, setTut] = useState<Step>(tutorial.current ? 0 : 6);
   const [banner, setBanner] = useState<{ text: string; sub: string; k: number } | null>(null);
   const [intro, setIntro] = useState(true);
+  const [tip, setTip] = useState(() => hasTip(level) && level === save.level && !save.tips.includes(level));
+  const tipRef = useRef(tip);
+  tipRef.current = tip;
+  const [confirm, setConfirm] = useState<"restart" | "exit" | null>(null);
   const introRef = useRef(true);
   introRef.current = intro;
   const speedRef = useRef(save.speed);
   speedRef.current = save.speed;
   useEffect(() => {
-    const t = setTimeout(() => setIntro(false), level > 1 && level <= 4 ? 3400 : 1900);
+    const t = setTimeout(() => setIntro(false), 2200);
     return () => clearTimeout(t);
-  }, [level]);
+  }, []);
   const canvas = useRef<HTMLCanvasElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const aim = useRef<Aim>({ lane: null, x: 225, spellRadius: null, active: false, only: null });
@@ -94,8 +105,12 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
     let endT = 0;
     let ended = false;
     let drawT = 0;
-    music(match.opp.isBoss ? "boss" : "battle");
-    sfx("horn", 0.5);
+    const theme = match.opp.isBoss ? "boss" : match.opp.level % 2 ? "battle" : "battle2";
+    music(theme);
+    sfx("start", { volume: 0.7 });
+    let lastSecond = 99;
+    let rageWas = false;
+    let wasPaused = false;
 
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
@@ -103,7 +118,7 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
       prev = now;
       const L = live.current;
       const frozenByTutorial = L.tut === 0 || L.tut === 1 || L.tut === 3 || L.tut === 5;
-      const running = !L.paused && !frozenByTutorial && !introRef.current;
+      const running = !L.paused && !frozenByTutorial && !introRef.current && !tipRef.current;
 
       if (running) {
         // simulasi mengikuti tiap frame layar (sub-langkah maks. 1/40 dtk) supaya gerak tidak tersendat
@@ -130,32 +145,24 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
       }
 
       for (const e of match.events) {
-        if (e.type === "spawn" && e.side === 1) sfx("summon", 0.45);
-        else if (e.type === "hit") sfx(e.big ? "crit" : "hit", e.big ? 0.45 : 0.28);
-        else if (e.type === "shot") sfx(e.kind === "arrow" || e.kind === "bolt" ? "arrow" : e.kind === "ice" ? "ice" : "fire", 0.25);
-        else if (e.type === "castle" && e.side === -1) sfx("slash", 0.5);
-        else if (e.type === "blast") sfx(e.kind === "meteor" ? "fire" : "ice", 0.9);
-        else if (e.type === "warn") sfx("card", 0.5);
-        else if (e.type === "boom") sfx("fire", 0.7);
-        else if (e.type === "miner" && e.side === 1) sfx("coin", 0.6);
-        else if (e.type === "altar") sfx(e.side === 1 ? "evolve" : "card", 0.5);
-        else if (e.type === "crate") sfx("coin", 0.35);
-        else if (e.type === "pickup") sfx("evolve", 0.6);
-        else if (e.type === "ulti") sfx("horn", 0.7);
-        else if (e.type === "combo") sfx("coin", 0.6);
-        else if (e.type === "elite") {
-          setBanner({ text: "PASUKAN ELIT!", sub: `${CARDS[e.card].name} +45% kekuatan`, k: now });
-          sfx("evolve", 0.7);
-        }
-        else if (e.type === "death" && e.side === -1) sfx("coin", 0.3);
-        else if (e.type === "banner") {
-          setBanner({ text: e.text, sub: e.sub, k: now });
-          sfx("horn", 0.6);
-        } else if (e.type === "end") {
-          music(null);
-          sfx(match.winner === 1 ? "victory" : "defeat", 0.8);
-          setSel(null);
-        }
+        playEvent(e, match);
+        if (e.type === "elite") setBanner({ text: "PASUKAN ELIT!", sub: `${CARDS[e.card].name} +45% kekuatan`, k: now });
+        else if (e.type === "banner") setBanner({ text: e.text, sub: e.sub, k: now });
+        else if (e.type === "end") setSel(null);
+      }
+      if (L.paused !== wasPaused) {
+        wasPaused = L.paused;
+        dimMusic(L.paused);
+      }
+      if (match.winner === null) {
+        // detik-detik genting: musik menegang dan jam berdetak
+        music(!match.opp.isBoss && (match.overtime || match.timeLeft <= 30) ? "tense" : theme);
+        const second = Math.ceil(match.timeLeft);
+        if (!L.paused && second !== lastSecond && second > 0 && second <= 10) sfx("tick", { rate: second <= 3 ? 1.5 : 1 });
+        lastSecond = second;
+        const rageFull = match.rage >= 100;
+        if (rageFull && !rageWas) sfx("ready", { volume: 0.55 });
+        rageWas = rageFull;
       }
       consumeEvents(match, fx);
       match.events.length = 0;
@@ -205,6 +212,7 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
     document.addEventListener("visibilitychange", hide);
     return () => {
       cancelAnimationFrame(raf);
+      dimMusic(false);
       document.removeEventListener("visibilitychange", hide);
     };
   }, [match, fx]);
@@ -212,12 +220,12 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
   // ---------- input ----------
   const choose = useCallback(
     (slot: number) => {
-      if (match.winner !== null || live.current.paused || introRef.current) return;
+      if (match.winner !== null || live.current.paused || introRef.current || tipRef.current) return;
       const t = live.current.tut;
       const need: CardId | null = t === 0 || t === 1 ? "cat" : t === 3 ? "trio" : null;
       if (need && match.me.hand[slot] !== need) return;
       if (t === 5) return;
-      sfx("click");
+      sfx("select");
       aim.current.lane = null;
       live.current.sel = slot;
       setSel(slot);
@@ -229,11 +237,14 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
   const deploy = useCallback(
     (lane: Lane, x: number) => {
       const L = live.current;
-      if (L.sel === null || L.paused || introRef.current || L.tut === 0 || L.tut === 5) return false;
+      if (L.sel === null || L.paused || introRef.current || tipRef.current || L.tut === 0 || L.tut === 5) return false;
       if (L.tut === 1 && lane !== 0) return false;
       if (L.tut === 3 && (lane !== 1 || match.me.hand[L.sel] !== "trio")) return false;
-      if (!playCard(match, 1, L.sel, lane, x)) return false; // kristal kurang: kartu tetap terpilih
-      sfx("card");
+      if (!playCard(match, 1, L.sel, lane, x)) {
+        sfx("error"); // kristal kurang: kartu tetap terpilih
+        return false;
+      }
+      sfx("deploy");
       live.current.sel = null;
       setSel(null);
       if (L.tut === 1) goTut(2);
@@ -289,10 +300,11 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
     window.addEventListener("pointercancel", up);
   };
 
-  const canAct = () => live.current.tut === 6 && !introRef.current && !live.current.paused && match.winner === null;
+  const canAct = () => live.current.tut === 6 && !introRef.current && !tipRef.current && !live.current.paused && match.winner === null;
   const command = (stance: Stance) => {
     if (canAct() && setStance(match, stance)) {
-      sfx("click");
+      sfx(stance === "back" ? "retreat" : stance, { volume: 0.7 });
+      if (stance === "charge") duck(0.6, 400);
       setFrame((f) => f + 1);
     }
   };
@@ -317,7 +329,10 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
       else if (e.key === " ") {
         e.preventDefault();
         roar();
-      } else if (e.key === "Escape") setPaused((p) => !p);
+      } else if (e.key === "Escape") {
+        setConfirm(null);
+        setPaused((p) => !p);
+      }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -332,13 +347,26 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
   const income = incomeMul(match, 1);
   const rageReady = match.rage >= 100;
   const hero = HEROES[match.hero];
-  const fresh = level === 2 ? "Penambang & Komando pasukan" : level === 3 ? "Altar Kristal di tengah" : level === 4 ? "Peti jatuh dari langit" : null;
-
-  const hint =
-    tut === 0 ? "Ketuk kartu Ksatria di bawah." :
-    tut === 1 ? "Sekarang ketuk jalur ATAS untuk mengirimnya." :
-    tut === 3 ? "Goblin menyerbu jalur BAWAH! Pilih Trio Kucing, lalu ketuk jalur bawah." :
+  const need: CardId | null = tut === 0 || tut === 1 ? "cat" : tut === 3 ? "trio" : null;
+  const picked = sel !== null && me.hand[sel] === need;
+  // [nomor langkah, judul, penjelasan]
+  const coach: [number, string, string] | null =
+    tut === 0 ? [1, "Ketuk kartu Ksatria", "Kartu ada di bawah. Angka di pojoknya = harga kristal."] :
+    tut === 1 ? [2, "Ketuk jalur ATAS", "Ksatria akan turun di situ, lalu berjalan dan menyerang sendiri."] :
+    tut === 2 ? [2, "Lihat pasukanmu maju", "Tujuanmu: hancurkan benteng merah di kanan."] :
+    tut === 3 ? (picked
+      ? [3, "Sekarang ketuk jalur BAWAH", "Hadang musuh di jalur yang sama."]
+      : [3, "Awas, goblin di jalur bawah!", "Ketuk kartu Trio Kucing."]) :
+    tut === 4 ? [3, "Bagus, serangan dihadang", "Kristal di bar bawah terisi lagi sendiri."] :
     null;
+  const skipTutorial = () => {
+    match.aiEnabled = true;
+    goTut(6);
+    onTutorialDone();
+  };
+  // penanda "Ketuk di sini" pada jalur yang diminta latihan
+  const markLane = tut === 1 ? 0 : tut === 3 && picked ? 1 : null;
+  const view = battleView(stage.w, stage.h, wide);
 
   const speedBtn = tut === 6 && (
     <button
@@ -369,7 +397,7 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
         </span>
       </span>
       <span className="-mt-3 whitespace-nowrap rounded-[5px] border-2 border-ink px-2 font-display text-[14px] font-extrabold leading-5 text-[#fff1cc]" style={{ background: rageReady ? "#a32f24" : "#202a4a", position: "relative" }}>
-        {rageReady ? hero.skill : `Amarah ${Math.floor(match.rage)}%`}
+        {rageReady ? `Tekan: ${hero.skill}` : `Amarah ${Math.floor(match.rage)}%`}
       </span>
     </button>
   );
@@ -384,9 +412,9 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
     >
       <Portrait icon="miner" size={40} />
       <span className="text-[14px]">
-        Penambang {me.miners}/{MINER_COST.length}
+        {minerCost === undefined ? "Penambang" : "+ Penambang"} {me.miners}/{MINER_COST.length}
         <span className="num mt-0.5 flex items-center gap-0.5 text-[12px]">
-          {minerCost === undefined ? "Penuh" : <><Icon name="gem" size={13} />{minerCost} · +{MINER_BONUS * 100}%</>}
+          {minerCost === undefined ? "Penuh" : <><Icon name="gem" size={13} />{minerCost} · isi +{MINER_BONUS * 100}%</>}
         </span>
       </span>
     </button>
@@ -418,12 +446,14 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
   const cardW = wide ? 92 : 86;
   const hand = (
     <div className="flex items-end justify-center gap-1.5">
-      <div className="mr-1 flex flex-col items-center">
-        <span className="font-display text-[13px] font-bold leading-none text-parch">Berikutnya</span>
-        <div className="mt-1.5">
-          <CardFace id={next ?? me.hand[0]} w={wide ? 56 : 50} />
+      {next && (
+        <div className="mr-1 flex flex-col items-center">
+          <span className="font-display text-[13px] font-bold leading-none text-parch">Berikutnya</span>
+          <div className="mt-1.5">
+            <CardFace id={next} w={wide ? 56 : 50} />
+          </div>
         </div>
-      </div>
+      )}
       {me.hand.map((id, i) => {
         const card = CARDS[id];
         const ready = me.crystal >= card.cost;
@@ -439,6 +469,11 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
             className={`rise relative touch-none rounded-lg transition-transform duration-150 ${on ? "-translate-y-4 drop-shadow-[0_0_10px_#ffd45a]" : "hover:-translate-y-1.5"}`}
           >
             <CardFace id={id} w={cardW} elite={elite} />
+            {id === need && !on && !intro && (
+              <span className="pointer-events-none absolute -inset-1.5 rounded-xl border-4 border-gold shadow-[0_0_18px_#ffd45a]">
+                <span className="bob outline-text absolute inset-x-0 -top-9 text-center text-3xl">▼</span>
+              </span>
+            )}
             {/* tirai biru turun seiring kristal terkumpul */}
             {!ready && (
               <span className="pointer-events-none absolute inset-x-[5%] bottom-[3%] top-[4%] overflow-hidden rounded-md">
@@ -471,7 +506,7 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
           </div>
         ))}
       </div>
-      <span className="num w-9 text-right text-sm text-parch-light">x{income.toFixed(1)}</span>
+      <span className="num w-9 text-right text-sm text-parch-light" title="Kristal / kecepatan isi">{income > 1 ? `+${Math.round((income - 1) * 100)}%` : "/10"}</span>
     </div>
   );
 
@@ -490,23 +525,21 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
       {/* HUD atas */}
       <div className={`pointer-events-none absolute inset-x-0 top-0 flex items-start justify-center ${wide ? "gap-5 px-5 pt-3" : "gap-1.5 p-2"}`}>
         <Bar name="Kamu" hp={me.hp} max={me.max} color="#2f86e0" castle={CASTLE_ME} wide={wide} />
-        <div className="flex shrink-0 flex-col items-center">
-          <div className={`plate flex flex-col items-center py-1 ${wide ? "w-[110px]" : "w-[76px]"}`}>
-            <div className={`num leading-none ${wide ? "text-3xl" : "text-2xl"} ${time <= 15 ? "text-[#ff7b66]" : ""}`}>
-              {Math.floor(time / 60)}:{String(time % 60).padStart(2, "0")}
-            </div>
-            <div className="font-display text-[13px] font-bold leading-tight text-gold">{match.overtime ? "Penentuan" : `Babak ${opp.level}`}</div>
+        <div className={`plate flex shrink-0 flex-col items-center py-1 ${wide ? "w-[110px]" : "w-[82px]"}`}>
+          <div className={`num leading-none ${wide ? "text-3xl" : "text-2xl"} ${time <= 15 ? "text-[#ff7b66]" : ""}`}>
+            {Math.floor(time / 60)}:{String(time % 60).padStart(2, "0")}
           </div>
-          <div className="pointer-events-auto mt-2 flex gap-2">
-            {speedBtn}
-            <button onClick={() => setPaused(true)} aria-label="Jeda" title="Jeda (Esc)" className="btn btn-night flex h-9 w-12 items-center justify-center">
-              <Icon name="pause" size={18} />
-            </button>
-          </div>
+          <div className="font-display text-[13px] font-bold leading-tight text-gold">{match.overtime ? "Tambahan" : `Stage ${opp.level}`}</div>
         </div>
         <Bar name={opp.name} hp={foe.hp} max={foe.max} color="#d0463a" castle={CASTLE_FOE} wide={wide} right />
       </div>
-      <div className="pointer-events-none absolute right-3 flex flex-col items-end gap-1 font-display text-[15px] font-extrabold" style={{ top: wide ? 82 : 66 }}>
+      <div className="absolute right-2.5 flex gap-2" style={{ top: wide ? 86 : 64 }}>
+        {speedBtn}
+        <button onClick={() => setPaused(true)} aria-label="Jeda" title="Jeda (Esc)" className="btn btn-night flex h-9 w-12 items-center justify-center">
+          <Icon name="pause" size={20} />
+        </button>
+      </div>
+      <div className="pointer-events-none absolute left-2.5 flex flex-col items-start gap-1 font-display text-[15px] font-extrabold" style={{ top: wide ? 86 : 64 }}>
         {match.double && <span className="rounded-md border-2 border-ink bg-crystal px-2 text-white">Kristal 2x</span>}
         {opp.modifier.id !== "none" && <span className="rounded-md border-2 border-ink bg-gold px-2" title={opp.modifier.desc}>{opp.modifier.name}</span>}
       </div>
@@ -525,16 +558,35 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
         </div>
       )}
 
-      {hint && !intro && (
-        <div className="panel pop pointer-events-none absolute left-1/2 top-[150px] w-[min(400px,88%)] -translate-x-1/2 px-4 py-3 text-center font-display text-[22px] font-bold leading-tight">{hint}</div>
+      {coach && !intro && (
+        <div className="panel pointer-events-none absolute left-1/2 w-[min(420px,92%)] -translate-x-1/2 px-3 py-2 text-center" style={{ top: wide ? 100 : 112 }}>
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] font-extrabold text-blood">Latihan · langkah {coach[0]} dari 3</span>
+            <button onClick={skipTutorial} className="pointer-events-auto rounded px-2 py-0.5 text-[13px] font-extrabold text-royal underline">Lewati</button>
+          </div>
+          <div className="font-display text-[23px] font-extrabold leading-tight">{coach[1]}</div>
+          <div className="text-[14px] leading-snug">{coach[2]}</div>
+        </div>
+      )}
+      {markLane !== null && !intro && (
+        <div
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+          style={{ left: toScreenX(view, 156), top: toScreenY(view, LANE_Y[markLane] - 14) }}
+        >
+          <div className="bob whitespace-nowrap rounded-full border-2 border-ink bg-gold px-3 py-1 font-display text-lg font-extrabold shadow-lg">Ketuk di sini</div>
+        </div>
       )}
 
       {/* petunjuk kartu terpilih */}
-      {selCard && !hint && match.winner === null && (
-        <div className="panel pointer-events-none absolute left-1/2 w-[min(400px,86%)] -translate-x-1/2 px-3 py-1.5 text-center text-[14px] leading-snug" style={wide ? { bottom: dockH + 26 } : { top: 128 }}>
+      {selCard && tut === 6 && match.winner === null && (
+        <div className="panel pointer-events-none absolute left-1/2 w-[min(420px,88%)] -translate-x-1/2 px-3 py-1.5 text-center text-[14px] leading-snug" style={wide ? { bottom: dockH + 26 } : { top: 112 }}>
           <b className="font-display text-lg font-extrabold">{selCard.name}</b> · {selCard.role}
           <br />
-          {me.crystal < selCard.cost ? <span className="text-blood">Kristal belum cukup</span> : <span>{wide ? "Klik jalur (atau W / S)" : "Ketuk jalur"}. Unggul lawan: {selCard.good}</span>}
+          {me.crystal < selCard.cost ? (
+            <span className="text-blood">Tunggu, kristal belum cukup</span>
+          ) : (
+            <span>{selCard.spell ? "Ketuk musuh yang ingin dikenai" : wide ? "Klik jalur atas/bawah (W / S)" : "Ketuk jalur atas atau bawah"}</span>
+          )}
         </div>
       )}
 
@@ -550,7 +602,7 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
             <div className="w-[480px]">{crystalBar}</div>
           </div>
           <div className="flex w-[200px] justify-center">
-            {stances || <p className="text-center font-display text-lg font-bold leading-tight text-parch">Seret atau klik kartu, lalu pilih jalur</p>}
+            {stances}
           </div>
         </div>
       ) : (
@@ -558,7 +610,7 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
           <div className="absolute left-2" style={{ bottom: dockH + 8 }}>{minerBtn}</div>
           <div className="absolute right-2" style={{ bottom: dockH + 4 }}>{heroBtn(72)}</div>
           <div className="wood absolute inset-x-0 bottom-0 flex flex-col items-center justify-between px-2.5 pb-1.5 pt-2" style={{ height: dockH }}>
-            {stances || <p className="flex h-11 items-center font-display text-lg font-bold text-parch">Seret kartu ke jalur untuk menyerang</p>}
+            {stances || <p className={`flex h-11 items-center font-display text-lg font-bold text-parch ${tut === 6 ? "" : "invisible"}`}>Pilih kartu, lalu ketuk jalur</p>}
             {hand}
             {crystalBar}
           </div>
@@ -567,7 +619,7 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
 
       {intro && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center overflow-hidden bg-[#0d0a18]/70" onClick={() => setIntro(false)}>
-          <div className="ribbon pop mb-5 text-2xl">{chapterInfo(opp.chapter).name} · Babak {opp.level}</div>
+          <div className="ribbon pop mb-5 text-2xl">{chapterInfo(opp.chapter).name} · Stage {opp.level}</div>
           <div className="slide-l flex w-full items-center justify-center gap-3 border-y-4 border-ink bg-[linear-gradient(90deg,#173f74,#2b6fc4,#173f74)] py-2">
             <AnimSprite icon={hero.face} size={wide ? 140 : 96} />
             <div className="outline-text w-[190px] font-display text-4xl font-extrabold">Pasukanmu</div>
@@ -580,35 +632,37 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
             </div>
             <AnimSprite icon={opp.face} size={wide ? 140 : 96} />
           </div>
-          <div className="pop mt-5 rounded-lg border-2 border-ink px-5 py-1 font-display text-xl font-extrabold text-white" style={{ background: KINDS[opp.kind].color, animationDelay: ".45s" }}>
-            {KINDS[opp.kind].name}
-          </div>
-          {fresh && tut === 6 && (
-            <div className="panel pop mt-3 px-5 py-2 text-center" style={{ animationDelay: ".7s" }}>
-              <div className="font-display font-extrabold text-blood">Fitur baru</div>
-              <div className="font-display text-xl font-bold">{fresh}</div>
+          {opp.kind !== "normal" && (
+            <div className="panel pop mt-5 max-w-[360px] px-5 py-2 text-center" style={{ animationDelay: ".45s" }}>
+              <div className="font-display text-xl font-extrabold" style={{ color: KINDS[opp.kind].color }}>{KINDS[opp.kind].name}</div>
+              <div className="text-[14px]">{KINDS[opp.kind].desc}</div>
             </div>
           )}
+          <div className="absolute bottom-5 text-[14px] text-white/80">Ketuk untuk lewati</div>
         </div>
+      )}
+
+      {tip && !intro && (
+        <NewFeature
+          level={level}
+          onClose={() => {
+            sfx("click");
+            setTip(false);
+            onTipSeen(level);
+          }}
+        />
       )}
 
       {tut === 5 && (
         <Modal>
-          <h2 className="font-display text-3xl font-extrabold">Kamu sudah bisa!</h2>
+          <h2 className="font-display text-3xl font-extrabold">Latihan selesai</h2>
+          <p className="mt-2 text-[15px]">Sekarang lawan mulai menyerang. Ingat tiga hal ini:</p>
           <ul className="mt-3 space-y-2 text-left text-[15px] leading-snug">
-            <li><b>Menang:</b> hancurkan benteng lawan.</li>
-            <li><b>Kartu Elit:</b> mainkan kartu yang sama 2x, yang ke-3 jadi jauh lebih kuat.</li>
-            <li><b>Combo:</b> tumbangkan musuh beruntun untuk bonus kristal.</li>
-            <li><b>Jurus Hero</b> (bulatan potret) terbuka saat amarah penuh.</li>
+            <li><b>Menang:</b> hancurkan benteng merah di kanan.</li>
+            <li><b>Bertahan:</b> kirim pasukan ke jalur yang diserang.</li>
+            <li><b>Jurus hero:</b> tekan tombol bulat saat amarah 100%.</li>
           </ul>
-          <button
-            className="btn mt-5 w-full py-2 text-2xl"
-            onClick={() => {
-              match.aiEnabled = true;
-              goTut(6);
-              onTutorialDone();
-            }}
-          >
+          <button className="btn btn-green mb-1.5 mt-5 w-full py-2 text-2xl" onClick={skipTutorial}>
             Lanjut bertempur
           </button>
         </Modal>
@@ -616,27 +670,44 @@ export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, o
 
       {paused && match.winner === null && (
         <Modal>
-          <h2 className="font-display text-3xl font-extrabold">Jeda</h2>
-          <p className="mt-1 text-[15px]">{opp.tip}</p>
-          {wide && <p className="mt-2 text-[13px] opacity-75">1-4 pilih kartu · W/S jalur · Z/X/C komando · F penambang · Spasi jurus · klik kanan batal</p>}
-          <div className="mt-3 flex justify-center gap-3">
-            <Toggle icon="note" label="Musik" on={save.music} onClick={() => onToggle("music")} />
-            <Toggle icon="speaker" label="Efek suara" on={save.sound} onClick={() => onToggle("sound")} />
-          </div>
-          <button className="btn btn-green mt-4 w-full py-2 text-2xl" onClick={() => setPaused(false)}>Lanjutkan</button>
-          {tut === 6 && <button className="btn btn-parch mt-4 w-full py-2 text-lg" onClick={onExit}>Keluar ke menu</button>}
-          {tut === 6 ? (
-            <button
-              className="btn btn-red mt-4 w-full py-2 text-lg"
-              onClick={() => {
-                setPaused(false);
-                finish(match, -1);
-              }}
-            >
-              Menyerah (dihitung kalah)
-            </button>
+          {confirm ? (
+            <>
+              <h2 className="font-display text-3xl font-extrabold">{confirm === "restart" ? "Ulangi stage?" : "Keluar?"}</h2>
+              <p className="mt-1 text-[15px]">Pertandingan yang sedang berjalan akan hilang.</p>
+              <button className="btn btn-red mt-5 w-full py-2 text-xl" onClick={confirm === "restart" ? onRestart : onExit}>
+                {confirm === "restart" ? "Ya, ulangi" : "Ya, keluar"}
+              </button>
+              <button className="btn btn-parch mb-1.5 mt-4 w-full py-2 text-xl" onClick={() => setConfirm(null)}>Batal</button>
+            </>
           ) : (
-            <button className="btn btn-parch mt-4 w-full py-2 text-lg" onClick={onRestart}>Ulangi latihan</button>
+            <>
+              <h2 className="font-display text-3xl font-extrabold">Jeda</h2>
+              <p className="mt-1 text-[15px]"><b>Tips lawan:</b> {opp.tip}</p>
+              <button className="btn btn-green mt-4 w-full py-2 text-2xl" onClick={() => setPaused(false)}>Lanjutkan</button>
+              <button className="btn btn-parch mt-4 w-full py-2 text-lg" onClick={onHelp}>Cara main</button>
+              <div className="mt-4 flex gap-3">
+                <button className="btn btn-parch flex-1 py-2 text-lg" onClick={() => setConfirm("restart")}>Ulangi</button>
+                <button className="btn btn-red flex-1 py-2 text-lg" onClick={() => setConfirm("exit")}>Keluar</button>
+              </div>
+              <div className="mt-4 space-y-2">
+                <Switch label="Musik" on={save.music} onClick={() => onToggle("music")} />
+                {save.music && (
+                  <label className="flex items-center gap-3 px-2 text-sm">
+                    <span className="w-14 shrink-0">Vol</span>
+                    <input type="range" min={0} max={1} step={0.05} value={save.musicVol} onChange={(e) => onVolume("musicVol", +e.target.value)} className="h-2 flex-1 accent-[#3e8e26]" />
+                    <span className="num w-9 text-right text-xs">{Math.round(save.musicVol * 100)}%</span>
+                  </label>
+                )}
+                <Switch label="Efek suara" on={save.sound} onClick={() => onToggle("sound")} />
+                {save.sound && (
+                  <label className="flex items-center gap-3 px-2 text-sm">
+                    <span className="w-14 shrink-0">Vol</span>
+                    <input type="range" min={0} max={1} step={0.05} value={save.sfxVol} onChange={(e) => { onVolume("sfxVol", +e.target.value); sfx("coin"); }} className="h-2 flex-1 accent-[#3e8e26]" />
+                    <span className="num w-9 text-right text-xs">{Math.round(save.sfxVol * 100)}%</span>
+                  </label>
+                )}
+              </div>
+            </>
           )}
         </Modal>
       )}

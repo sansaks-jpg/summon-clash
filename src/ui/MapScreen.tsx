@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MAPART, MAPART_WIDE } from "../game/art-urls";
 import { CARDS, CHAPTER_SIZE, KINDS, PLAYER_CARDS, UNLOCK_AT, HEROES, HERO_IDS, chapterInfo, chapterOf, getOpponent, type CardId, type LevelKind } from "../game/data";
 import { upgradableCount, type Save } from "../game/save";
 import { sfx } from "../game/audio";
-import { BAR, CardFace, Chest, Gold, Icon, NavBar, Portrait, RAIL, type Tab } from "./bits";
+import { BAR, CardFace, Chest, CloseButton, Gold, Icon, IconButton, NavBar, Portrait, RAIL, type Tab } from "./bits";
 import { useStage } from "./stage";
 
 // posisi 10 titik pada jalur berkelok (potret: piksel 450x800, lanskap: persen bidang peta)
@@ -11,7 +11,7 @@ const TALL_NODES: [number, number][] = [[110, 640], [235, 610], [345, 555], [270
 const WIDE_NODES: [number, number][] = [[11, 82], [23, 76], [36, 68], [30, 52], [17, 42], [28, 28], [46, 36], [62, 54], [74, 38], [86, 26]];
 const KIND_ICON: Record<LevelKind, "sword" | "coin" | "crown" | "up" | null> = { normal: null, rush: "up", bounty: "coin", elite: "crown", boss: "crown" };
 
-export default function MapScreen({ save, onPlay, onTab }: { save: Save; onPlay: (level: number) => void; onTab: (t: Tab, focus?: CardId) => void }) {
+export default function MapScreen({ save, onPlay, onTab, onHelp }: { save: Save; onPlay: (level: number) => void; onTab: (t: Tab, focus?: CardId) => void; onHelp: () => void }) {
   const { w, h, wide } = useStage();
   const current = chapterOf(save.level);
   const [chapter, setChapter] = useState(current);
@@ -27,11 +27,17 @@ export default function MapScreen({ save, onPlay, onTab }: { save: Save; onPlay:
     setChapter((c) => c + d);
   };
 
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setSel(null);
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+
   const areaW = wide ? w - RAIL : w;
-  const areaH = wide ? h : 800;
+  const areaH = h;
   const nodes: [number, number][] = wide
     ? WIDE_NODES.map(([px, py]) => [(px / 100) * areaW, (py / 100) * areaH])
-    : TALL_NODES;
+    : TALL_NODES.map(([px, py]) => [px, (py / 800) * areaH]);
 
   return (
     <div className="relative h-full w-full overflow-hidden">
@@ -44,19 +50,17 @@ export default function MapScreen({ save, onPlay, onTab }: { save: Save; onPlay:
             <Icon name="left" />
           </button>
           <div className={`panel !rounded-xl py-0.5 text-center font-display font-extrabold leading-tight ${wide ? "min-w-[240px] px-5" : "flex-1"}`}>
-            <div className="text-[12px] text-blood">BAB {chapter}</div>
+            <div className="text-[12px] text-blood">Bab {chapter}</div>
             <div className={wide ? "text-2xl" : "text-xl"}>{info.name}</div>
           </div>
           <button onClick={() => move(1)} disabled={chapter > current} aria-label="Bab berikutnya" className="btn btn-blue flex h-11 w-11 items-center justify-center">
             <Icon name="right" />
           </button>
-          {wide && <div className="ml-auto"><Gold value={save.gold} /></div>}
-        </header>
-        {!wide && (
-          <div className="absolute right-2.5 top-[74px] z-10">
-            <Gold value={save.gold} />
+          <div className={`flex gap-2 ${wide ? "ml-auto" : ""}`}>
+            {wide && <Gold value={save.gold} />}
+            <IconButton name="help" label="Penjelasan stage" onClick={onHelp} />
           </div>
-        )}
+        </header>
 
         <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${areaW} ${areaH}`}>
           <polyline points={nodes.map((n) => n.join(",")).join(" ")} fill="none" stroke="#5a3a1e" strokeWidth={wide ? 24 : 20} strokeLinecap="round" strokeLinejoin="round" />
@@ -87,7 +91,7 @@ export default function MapScreen({ save, onPlay, onTab }: { save: Save; onPlay:
                   sfx("click");
                   setSel(level);
                 }}
-                aria-label={`Babak ${level}`}
+                aria-label={`Stage ${level}`}
                 className={`btn relative flex items-center justify-center !rounded-full !p-0 ${here ? "ring-4 ring-gold" : ""}`}
                 style={{
                   width: size,
@@ -132,9 +136,10 @@ export default function MapScreen({ save, onPlay, onTab }: { save: Save; onPlay:
           style={!wide ? { paddingBottom: BAR } : { paddingLeft: RAIL }}
           onClick={() => setSel(null)}
         >
-          <div className={`panel rise m-2.5 w-full p-3.5 ${wide ? "max-w-[440px]" : ""}`} onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-2xl font-extrabold">Babak {sel}</h3>
+          <div className={`panel rise relative m-2.5 w-full p-3.5 ${wide ? "max-w-[440px]" : ""}`} onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-2 pr-10">
+              <CloseButton onClick={() => setSel(null)} />
+              <h3 className="font-display text-2xl font-extrabold">Stage {sel}</h3>
               <span className="rounded-lg border-2 border-ink px-2 font-display font-bold text-white" style={{ background: KINDS[opp.kind].color }}>
                 {KINDS[opp.kind].name}
               </span>
@@ -152,7 +157,7 @@ export default function MapScreen({ save, onPlay, onTab }: { save: Save; onPlay:
             <div className="mt-2 flex items-center gap-2 rounded-xl border-2 border-ink bg-parch-light px-2 py-1.5 text-[13px]">
               <span className="font-display text-base font-extrabold">Hadiah:</span>
               {sel < save.level ? (
-                <span>Emas (ulang untuk melengkapi bintang)</span>
+                <span>Emas dan bintang yang belum didapat</span>
               ) : (
                 <>
                   <span className="flex items-center gap-1"><Icon name="cards" size={22} /> Pilih kartu</span>
@@ -161,13 +166,13 @@ export default function MapScreen({ save, onPlay, onTab }: { save: Save; onPlay:
                       <CardFace id={card} w={28} /> <b className="underline decoration-dotted">{CARDS[card].name}</b>
                     </button>
                   )}
-                  {hero && <span><b>Panglima {HEROES[hero].name}</b></span>}
+                  {hero && <span><b>Hero {HEROES[hero].name}</b></span>}
                   {opp.kind === "boss" && <Chest tier="magic" size={34} />}
                 </>
               )}
             </div>
             <button disabled={sel > save.level} onClick={() => onPlay(sel)} className="btn btn-green shine mt-3 w-full py-2 text-2xl">
-              {sel > save.level ? `Selesaikan babak ${save.level} dulu` : sel < save.level ? "Main ulang" : "TEMPUR"}
+              {sel > save.level ? `Selesaikan stage ${save.level} dulu` : sel < save.level ? "Main ulang" : "Main"}
             </button>
           </div>
         </div>

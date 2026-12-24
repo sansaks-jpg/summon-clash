@@ -25,19 +25,19 @@ export default function Deck({ save, focus, onChange, onTab }: Props) {
   const hero = HEROES[save.hero];
 
   const tap = (id: CardId) => {
-    sfx("click");
     if (swap && save.deck.includes(id)) {
       onChange({ ...save, deck: save.deck.map((d) => (d === id ? swap : d)) });
       setSwap(null);
-      sfx("card");
+      sfx("deploy");
       return;
     }
     setSwap(null);
+    sfx("open");
     setOpen(id);
   };
 
   const use = (id: CardId) => {
-    sfx("card");
+    sfx("select");
     setOpen(null);
     if (save.deck.length < DECK_SIZE) onChange({ ...save, deck: [...save.deck, id] });
     else setSwap(id);
@@ -54,7 +54,7 @@ export default function Deck({ save, focus, onChange, onTab }: Props) {
           {unlocked ? (
             <CopyBar have={cardCopies(save, id)} level={cardLevel(save, id)} />
           ) : (
-            <div className="h-[18px] text-center font-display text-[11px] font-bold leading-[18px] text-white/75">Menang babak {UNLOCK_AT[id]}</div>
+            <div className="h-[18px] text-center font-display text-[11px] font-bold leading-[18px] text-white/75">Menang stage {UNLOCK_AT[id]}</div>
           )}
         </div>
         {canUpgrade(save, id) && (
@@ -69,7 +69,7 @@ export default function Deck({ save, focus, onChange, onTab }: Props) {
   const heroes = (
     <section className="shrink-0 rounded-2xl border-[3px] border-ink bg-[#3a4a7e] p-2.5">
       <div className="flex items-baseline justify-between font-display font-extrabold text-white">
-        <span className="text-xl">Panglima</span>
+        <span className="text-xl">Hero</span>
         <span className="text-base text-gold">Jurus: {hero.skill}</span>
       </div>
       <div className="mt-1.5 grid grid-cols-4">
@@ -79,9 +79,10 @@ export default function Deck({ save, focus, onChange, onTab }: Props) {
           return (
             <button
               key={h}
+              data-sfx="none"
               disabled={!ok}
               onClick={() => {
-                sfx("click");
+                sfx(`voice_${x.face}`);
                 onChange({ ...save, hero: h });
               }}
               aria-pressed={save.hero === h}
@@ -93,7 +94,7 @@ export default function Deck({ save, focus, onChange, onTab }: Props) {
               >
                 <Portrait icon={x.face} size={60} />
               </span>
-              <span className="mt-0.5">{ok ? x.name : `Babak ${x.unlock}`}</span>
+              <span className="mt-0.5">{ok ? x.name : `Stage ${x.unlock}`}</span>
             </button>
           );
         })}
@@ -107,9 +108,11 @@ export default function Deck({ save, focus, onChange, onTab }: Props) {
     <section className="shrink-0">
       <div className="flex items-baseline justify-between text-white">
         <h3 className={`font-display text-2xl font-extrabold ${swap ? "text-gold" : ""}`}>
-          {swap ? `Pilih kartu yang diganti ${CARDS[swap].name}` : `Pasukan tempur ${save.deck.length}/${DECK_SIZE}`}
+          {swap ? "Ketuk kartu yang diganti" : `Pasukan ${save.deck.length}/${DECK_SIZE}`}
         </h3>
-        {!swap && (
+        {swap ? (
+          <button onClick={() => setSwap(null)} className="btn btn-parch px-3 py-0.5 text-base !text-ink">Batal</button>
+        ) : (
           <span className="flex items-center gap-1 text-[14px]">
             rata-rata <Icon name="gem" size={16} /> <b className="num text-base font-normal">{avg.toFixed(1)}</b>
           </span>
@@ -146,9 +149,9 @@ export default function Deck({ save, focus, onChange, onTab }: Props) {
       {wide ? (
         <div className="flex h-full gap-5 py-4 pr-5" style={{ paddingLeft: RAIL + 20 }}>
           <div className="no-scrollbar flex w-[400px] shrink-0 flex-col gap-3 overflow-y-auto pb-2">
-            <h2 className="outline-text font-display text-4xl font-extrabold">Pasukan</h2>
-            {heroes}
+            <h2 className="outline-text font-display text-4xl font-extrabold">Kartu</h2>
             {deck}
+            {heroes}
           </div>
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex justify-end"><Gold value={save.gold} /></div>
@@ -160,11 +163,11 @@ export default function Deck({ save, focus, onChange, onTab }: Props) {
       ) : (
         <div className="no-scrollbar flex h-full flex-col gap-3 overflow-y-auto px-3 pt-2.5" style={{ paddingBottom: BAR + 14 }}>
           <header className="flex shrink-0 items-center justify-between">
-            <h2 className="outline-text font-display text-4xl font-extrabold">Pasukan</h2>
+            <h2 className="outline-text font-display text-4xl font-extrabold">Kartu</h2>
             <Gold value={save.gold} />
           </header>
-          {heroes}
           {deck}
+          {heroes}
           <div>{collection}</div>
         </div>
       )}
