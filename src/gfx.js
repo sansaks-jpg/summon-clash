@@ -1076,11 +1076,31 @@
       return;
     }
 
-    const sw = img.width;
-    const sh = img.height;
-    const sc = targetH / sh;
-    const dw = sw * sc;
-    const dh = sh * sc;
+    const isSheet = !!(o.sheetCols && o.sheetRows && o.sheetCols > 0 && o.sheetRows > 0);
+    let sx0 = 0;
+    let sy0 = 0;
+    let sw = img.width;
+    let sh = img.height;
+    if (isSheet) {
+      const fw = img.width / o.sheetCols;
+      const fh = img.height / o.sheetRows;
+      const totalFrames = o.sheetCols * o.sheetRows;
+      const frameIdx = Math.max(0, Math.floor(o.frameIdx || 0)) % totalFrames;
+      const col = frameIdx % o.sheetCols;
+      const row = Math.floor(frameIdx / o.sheetCols);
+      sx0 = col * fw;
+      sy0 = row * fh;
+      sw = fw;
+      sh = fh;
+    }
+
+    const drawScaleH = isSheet ? (o.sheetScale || 1.12) : 1;
+    const dh = targetH * drawScaleH;
+    const dw = dh * (sw / sh);
+
+    const hurtF = (o.hurtFlash && o.hurtFlash > 0) ? Math.min(1, Number(o.hurtFlash)) : 0;
+    const recoilDir = o.facing === 'right' ? -1 : (o.facing === 'left' ? 1 : (useFlip ? 1 : -1));
+    const recoilX = hurtF > 0 ? recoilDir * hurtF * 4.5 : 0;
 
     ctx.save();
     if (alpha !== undefined && alpha !== 1) ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
@@ -1090,7 +1110,7 @@
       ctx.save();
       ctx.fillStyle = o.shadowColor || 'rgba(36,24,16,0.34)';
       ctx.beginPath();
-      ctx.ellipse(x, y + (o.shadowOffsetY || 0), dw * 0.36 * (o.shadowScale || 1), Math.max(4, dh * 0.11), 0, 0, Math.PI * 2);
+      ctx.ellipse(x + recoilX * 0.4, y + (o.shadowOffsetY || 0), dw * 0.36 * (o.shadowScale || 1), Math.max(4, dh * 0.11), 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -1103,7 +1123,7 @@
       const ry = dh * (star >= 3 ? 0.2 : 0.16) * pulse;
 
       ctx.save();
-      ctx.translate(x, y);
+      ctx.translate(x + recoilX * 0.5, y);
       // Soft radial glow behind body
       const rg = ctx.createRadialGradient(0, -dh * 0.46, dh * 0.08, 0, -dh * 0.46, dh * (star >= 3 ? 0.72 : 0.56));
       rg.addColorStop(0, star >= 3 ? 'rgba(255,214,70,0.52)' : 'rgba(255,228,112,0.36)');
@@ -1132,18 +1152,21 @@
 
     // Draw the sprite
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(x + recoilX, y);
     if (o.tilt) ctx.rotate(o.tilt);
     ctx.scale((o.sx || 1) * (useFlip ? -1 : 1), o.sy || 1);
-    ctx.drawImage(img, 0, 0, sw, sh, -dw / 2, -dh, dw, dh);
+    ctx.drawImage(img, sx0, sy0, sw, sh, -dw / 2, -dh, dw, dh);
 
-    // Hit flash highlight (pure Canvas 2D, no DOM canvas allocation)
-    if (o.hitFlash) {
-      const fi = typeof o.hitFlash === 'number' ? Math.min(1, o.hitFlash) : 0.72;
+    // Hit/hurt flash highlight (pure Canvas 2D, no DOM canvas allocation, no box artifacts)
+    const flashAmt = Math.max(
+      o.hitFlash ? (typeof o.hitFlash === 'number' ? Math.min(1, o.hitFlash) : 0.72) : 0,
+      hurtF
+    );
+    if (flashAmt > 0) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha *= fi * 0.75;
-      ctx.drawImage(img, 0, 0, sw, sh, -dw / 2, -dh, dw, dh);
+      ctx.globalAlpha *= flashAmt * (hurtF > 0 ? 0.85 : 0.75);
+      ctx.drawImage(img, sx0, sy0, sw, sh, -dw / 2, -dh, dw, dh);
       ctx.restore();
     }
     ctx.restore();

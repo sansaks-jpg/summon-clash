@@ -148,17 +148,34 @@
       for (let i = 0; i < sorted.length; i++) {
         const u = sorted[i];
         const def = u.def || {};
-        const spr = IMG[def.img];
-        const isAtk = (u.atkT || 0) > 0;
-        const bob = Math.abs(Math.sin((u.walk || 0) * 6.5)) * 4.5;
-        const lunge = isAtk ? (u.side === 1 ? 6 : -6) * Math.sin((u.atkT / 0.24) * Math.PI) : 0;
-        const tilt = isAtk ? (u.side === 1 ? 0.14 : -0.14) : Math.sin((u.walk || 0) * 6.5) * 0.04;
+        const sheetImg = def.sheet ? IMG[def.sheet] : null;
+        const useSheet = !!(sheetImg && sheetImg.width > 0 && sheetImg.height > 0);
+        const spr = useSheet ? sheetImg : IMG[def.img];
+        const atkAnim = (u.attackAnimT !== undefined ? u.attackAnimT : (u.atkT || 0));
+        const isAtk = atkAnim > 0;
+        let frameIdx = 0;
+        if (useSheet) {
+          if (isAtk) {
+            const denom = u.attackAnimT !== undefined ? 0.52 : 0.24;
+            const prog = 1 - Math.min(1, atkAnim / denom);
+            frameIdx = 4 + Math.min(3, Math.floor(prog * 4));
+          } else {
+            const ph = (u.animPhase !== undefined) ? u.animPhase : (u.walk || 0);
+            frameIdx = Math.floor(ph * 6.5) % 4;
+          }
+        }
+        const bob = useSheet ? 0 : Math.abs(Math.sin((u.walk || 0) * 6.5)) * 4.5;
+        const lunge = isAtk ? (u.side === 1 ? 4 : -4) * Math.sin(Math.min(1, atkAnim / (useSheet ? 0.52 : 0.24)) * Math.PI) : 0;
+        const tilt = useSheet ? 0 : (isAtk ? (u.side === 1 ? 0.14 : -0.14) : Math.sin((u.walk || 0) * 6.5) * 0.04);
         const h = (def.size || 52) * 0.96;
         const facing = u.side === 1 ? 'right' : 'left';
         const nativeDir = def.nativeDir || facing;
 
         G.drawSprite(ctx, spr, u.x + lunge, u.y - bob, h, false, 1, {
-          key: def.img,
+          key: useSheet ? def.sheet : def.img,
+          sheetCols: useSheet ? 4 : undefined,
+          sheetRows: useSheet ? 2 : undefined,
+          frameIdx: useSheet ? frameIdx : undefined,
           nativeDir,
           facing,
           tilt,

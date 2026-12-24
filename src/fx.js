@@ -1,6 +1,6 @@
 /* =========================================================================
-   SUMMON CLASH — Juice, Particles, Banners & HitStop FX Manager
-   Pure Canvas 2D + JS (Zero DOM dependencies)
+   SUMMON CLASH — Handcrafted Storybook Comic VFX Manager
+   Pure Canvas 2D + JS (Zero DOM dependencies, crisp #241810 ink outlines)
    Global: SummonFX
    ========================================================================= */
 (function (root) {
@@ -8,7 +8,7 @@
 
   const g = typeof globalThis !== 'undefined' ? globalThis : root;
 
-  const MAX_FX = 160;
+  const MAX_FX = 180;
   const MAX_FLOATS = 32;
   const MAX_CONFETTI = 110;
   const CONFETTI_COLORS = ['#F5B222', '#FF6B57', '#3B9BE8', '#43B85A', '#C27DFF', '#FFE078', '#FFF7E8'];
@@ -37,20 +37,25 @@
     ctx.lineWidth = lw || 3.6;
     ctx.strokeStyle = _INK();
     ctx.strokeText(text, x, y);
-    ctx.fillStyle = color || '#fff';
+    ctx.fillStyle = color || '#FFFFFF';
     ctx.fillText(text, x, y);
   }
 
   function _drawCoin(ctx, x, y, r) {
     const ink = _INK();
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = '#F5B222'; ctx.fill();
-    ctx.lineWidth = 1.8; ctx.strokeStyle = ink; ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#F5B222';
+    ctx.fill();
+    ctx.lineWidth = 1.9;
+    ctx.strokeStyle = ink;
+    ctx.stroke();
 
-    ctx.beginPath(); ctx.arc(x, y, r * 0.62, 0, Math.PI * 2);
-    ctx.fillStyle = '#FFE078'; ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.62, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFE078';
+    ctx.fill();
 
-    // Small star/shine glint
     ctx.fillStyle = '#A86800';
     ctx.fillRect(x - r * 0.14, y - r * 0.36, r * 0.28, r * 0.72);
   }
@@ -58,21 +63,157 @@
   function _drawGem(ctx, x, y, r) {
     const ink = _INK();
     ctx.beginPath();
-    ctx.moveTo(x, y - r * 1.1);
+    ctx.moveTo(x, y - r * 1.12);
     ctx.lineTo(x + r * 0.85, y - r * 0.15);
-    ctx.lineTo(x, y + r * 1.05);
+    ctx.lineTo(x, y + r * 1.06);
     ctx.lineTo(x - r * 0.85, y - r * 0.15);
     ctx.closePath();
-    ctx.fillStyle = '#38C8FF'; ctx.fill();
-    ctx.lineWidth = 1.8; ctx.strokeStyle = ink; ctx.stroke();
+    ctx.fillStyle = '#38C8FF';
+    ctx.fill();
+    ctx.lineWidth = 1.9;
+    ctx.strokeStyle = ink;
+    ctx.stroke();
 
     ctx.beginPath();
-    ctx.moveTo(x, y - r * 0.65);
+    ctx.moveTo(x, y - r * 0.68);
     ctx.lineTo(x + r * 0.38, y - r * 0.15);
     ctx.lineTo(x, y + r * 0.45);
     ctx.lineTo(x - r * 0.38, y - r * 0.15);
     ctx.closePath();
-    ctx.fillStyle = '#C9F2FF'; ctx.fill();
+    ctx.fillStyle = '#C9F2FF';
+    ctx.fill();
+  }
+
+  // Hand-inked 4-point comic spark diamond
+  function _drawSpark(ctx, x, y, r, rot, fill, ink) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 1.35);
+    ctx.lineTo(r * 0.38, -r * 0.38);
+    ctx.lineTo(r * 1.35, 0);
+    ctx.lineTo(r * 0.38, r * 0.38);
+    ctx.lineTo(0, r * 1.35);
+    ctx.lineTo(-r * 0.38, r * 0.38);
+    ctx.lineTo(-r * 1.35, 0);
+    ctx.lineTo(-r * 0.38, -r * 0.38);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (r > 2.4) {
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = ink;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Spiky comic starburst flash with crisp #241810 ink outline
+  function _drawStarburst(ctx, x, y, outerR, innerR, spikes, rot, fill, coreFill, ink) {
+    const n = spikes || 9;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot || 0);
+    ctx.beginPath();
+    for (let i = 0; i < n * 2; i++) {
+      const rr = (i % 2 === 0) ? outerR : innerR;
+      const a = (i * Math.PI) / n;
+      const px = Math.cos(a) * rr;
+      const py = Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.lineJoin = 'round';
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = ink;
+    ctx.stroke();
+
+    // Inner bright core star
+    ctx.beginPath();
+    for (let i = 0; i < n * 2; i++) {
+      const rr = ((i % 2 === 0) ? outerR : innerR) * 0.52;
+      const a = (i * Math.PI) / n;
+      const px = Math.cos(a) * rr;
+      const py = Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = coreFill;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Billowing multi-circle storybook smoke/soul cloud with clean outer ink rim
+  function _drawCloudPuff(ctx, puffs, x, y, k, fill, ink) {
+    ctx.save();
+    ctx.translate(x, y);
+    // Pass 1: thick ink silhouette
+    ctx.fillStyle = ink;
+    for (const pf of puffs) {
+      const r = pf.r * (0.72 + 0.55 * k);
+      const px = pf.ox * (0.55 + 0.9 * k);
+      const py = pf.oy * (0.55 + 0.9 * k) - k * 14;
+      ctx.beginPath();
+      ctx.arc(px, py, Math.max(0.5, r + 2.2), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Pass 2: crisp warm cloud interior (merges circles cleanly!)
+    ctx.fillStyle = fill;
+    for (const pf of puffs) {
+      const r = pf.r * (0.72 + 0.55 * k);
+      const px = pf.ox * (0.55 + 0.9 * k);
+      const py = pf.oy * (0.55 + 0.9 * k) - k * 14;
+      ctx.beginPath();
+      ctx.arc(px, py, Math.max(0.5, r), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Pass 3: top-left highlight arcs
+    ctx.fillStyle = '#FFFFFF';
+    ctx.globalAlpha *= 0.55;
+    for (let i = 0; i < Math.min(3, puffs.length); i++) {
+      const pf = puffs[i];
+      const r = pf.r * (0.72 + 0.55 * k) * 0.42;
+      const px = pf.ox * (0.55 + 0.9 * k) - r * 0.45;
+      const py = pf.oy * (0.55 + 0.9 * k) - k * 14 - r * 0.45;
+      ctx.beginPath();
+      ctx.arc(px, py, Math.max(0.4, r), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Faceted jagged comic bolt polygon
+  function _buildBoltPolygon(segs, baseHalfW) {
+    const left = [];
+    const right = [];
+    const last = segs.length - 1;
+    for (let i = 0; i < segs.length; i++) {
+      const p = segs[i];
+      const t = i / Math.max(1, last);
+      const hw = Math.max(1.2, baseHalfW * (1 - t * 0.72));
+      left.push({ x: p.x - hw, y: p.y });
+      right.push({ x: p.x + hw, y: p.y });
+    }
+    return left.concat(right.reverse());
+  }
+
+  function _drawBoltShape(ctx, poly) {
+    if (!poly || poly.length < 3) return;
+    ctx.beginPath();
+    ctx.moveTo(poly[0].x, poly[0].y);
+    for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+    ctx.closePath();
+  }
+
+  // Shared helper to push safely within MAX_FX
+  function _push(arr, item) {
+    if (arr.length >= MAX_FX) arr.shift();
+    arr.push(item);
   }
 
   const FX = {
@@ -146,87 +287,402 @@
       });
     },
 
+    // Spiky comic starburst flash (gold/white for crit, warm ivory for normal)
+    starburst(x, y, isCrit, dir) {
+      const crit = !!isCrit;
+      _push(this.fx, {
+        type: 'starburst',
+        x, y,
+        dir: dir === -1 ? -1 : 1,
+        crit,
+        rot: Math.random() * Math.PI,
+        outerR: crit ? 23 : 14,
+        innerR: crit ? 10 : 6.5,
+        spikes: crit ? 10 : 7,
+        t: crit ? 0.24 : 0.17,
+        max: crit ? 0.24 : 0.17
+      });
+    },
+
+    // Handcrafted billowing death smoke/soul puff + rising golden sparkle
+    deathPuff(x, y, tintColor) {
+      const puffs = [];
+      const count = 6;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+        const dist = 5 + Math.random() * 9;
+        puffs.push({
+          ox: Math.cos(a) * dist,
+          oy: Math.sin(a) * dist * 0.65 - 6,
+          r: 7 + Math.random() * 5.5
+        });
+      }
+      puffs.push({ ox: 0, oy: -10, r: 10.5 });
+      _push(this.fx, {
+        type: 'deathpuff',
+        x, y,
+        puffs,
+        fill: tintColor || '#F6E9C9',
+        t: 0.52,
+        max: 0.52
+      });
+      // Rising golden coin sparkle
+      _push(this.fx, {
+        type: 'p',
+        shape: 'spark',
+        x, y: y - 14,
+        vx: (Math.random() - 0.5) * 26,
+        vy: -78,
+        g: 45,
+        t: 0.55,
+        max: 0.55,
+        col: '#FFE078',
+        r: 4.4,
+        rot: 0,
+        vr: 5.2
+      });
+    },
+
+    // Faceted cyan crystal splinters for ice/frost impacts
+    iceBurst(x, y, count) {
+      const n = Math.max(3, Math.min(14, count || 7));
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 45 + Math.random() * 95;
+        const dur = 0.34 + Math.random() * 0.18;
+        _push(this.fx, {
+          type: 'p',
+          shape: 'shard',
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - 28,
+          g: 210,
+          t: dur,
+          max: dur,
+          col: i % 2 === 0 ? '#7CE8FF' : '#D9F8FF',
+          r: 4.2 + Math.random() * 2.8,
+          rot: a,
+          vr: (Math.random() - 0.5) * 10
+        });
+      }
+    },
+
+    // Layered flame embers for fireball/dragon impacts
+    fireBurst(x, y, count) {
+      const n = Math.max(3, Math.min(14, count || 7));
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 38 + Math.random() * 88;
+        const dur = 0.32 + Math.random() * 0.22;
+        _push(this.fx, {
+          type: 'p',
+          shape: 'spark',
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - 52,
+          g: 130,
+          t: dur,
+          max: dur,
+          col: i % 3 === 0 ? '#FFE066' : (i % 3 === 1 ? '#FF6A1A' : '#DC443A'),
+          r: 3.4 + Math.random() * 2.6,
+          rot: Math.random() * Math.PI,
+          vr: (Math.random() - 0.5) * 8
+        });
+      }
+    },
+
     burst(x, y, color, count, speed) {
       const n = Math.max(1, Math.min(36, count || 8));
       const sp = speed || 95;
       const col = color || '#FFE078';
+      const lowCol = String(col).toLowerCase();
+
+      // Context-aware comic impact flair while staying 100% backward-compatible
+      if (lowCol === '#ffdd66' || lowCol === '#ffe078' || lowCol === '#ffe066') {
+        if (n >= 7) this.starburst(x, y, true, 1);
+      } else if (lowCol === '#ffffff' || lowCol === '#fff4cc' || lowCol === '#ffd8a6') {
+        if (n >= 4) this.starburst(x, y, false, 1);
+      } else if (lowCol === '#7ce8ff' || lowCol === '#38c8ff' || lowCol === '#8fe8ff') {
+        this.iceBurst(x, y, Math.min(8, Math.max(4, Math.round(n * 0.7))));
+        return;
+      } else if (lowCol === '#ff6a1a' || lowCol === '#ff7733' || lowCol === '#ff5a1a') {
+        this.fireBurst(x, y, Math.min(8, Math.max(4, Math.round(n * 0.7))));
+        return;
+      } else if (lowCol === '#c7a98b' || lowCol === '#d8c5aa' || lowCol === '#e8dcc4') {
+        // Enemy/ally defeat dust cloud feel
+        if (n >= 6) {
+          this.deathPuff(x, y, '#F6E9C9');
+          return;
+        }
+      }
+
       for (let i = 0; i < n; i++) {
-        if (this.fx.length >= MAX_FX) this.fx.shift();
         const a = Math.random() * Math.PI * 2;
-        const s = 22 + Math.random() * sp;
-        const dur = 0.34 + Math.random() * 0.24;
-        this.fx.push({
+        const s = 26 + Math.random() * sp;
+        const dur = 0.30 + Math.random() * 0.22;
+        _push(this.fx, {
           type: 'p',
+          shape: (i % 3 === 0) ? 'spark' : 'puff',
           x, y,
           vx: Math.cos(a) * s,
-          vy: Math.sin(a) * s - 30,
-          g: 230,
+          vy: Math.sin(a) * s - 32,
+          g: 235,
           t: dur,
           max: dur,
           col,
-          r: 2.4 + Math.random() * 2.6
+          r: 2.6 + Math.random() * 2.4,
+          rot: a,
+          vr: (Math.random() - 0.5) * 9
         });
       }
     },
 
     ring(x, y, color, rMax, lw) {
-      if (this.fx.length >= MAX_FX) this.fx.shift();
-      this.fx.push({
+      _push(this.fx, {
         type: 'ring',
         x, y,
-        r: 6,
+        r: 7,
         maxR: rMax || 42,
-        lw: lw || 3.4,
+        lw: lw || 3.8,
         t: 0.32,
         max: 0.32,
         col: color || '#FFE078'
       });
     },
 
+    // Sharp tapered crescent blade slash + 3 steel sparks
     slash(x, y, dir, color) {
-      if (this.fx.length >= MAX_FX) this.fx.shift();
-      this.fx.push({
+      const d = dir === -1 ? -1 : 1;
+      _push(this.fx, {
         type: 'slash',
         x, y,
-        dir: dir === -1 ? -1 : 1,
-        r: 24,
-        t: 0.2,
-        max: 0.2,
-        col: color || '#FFF4CC'
+        dir: d,
+        r: 25,
+        t: 0.21,
+        max: 0.21,
+        col: color || '#FFF8E1'
       });
+      // 3 crisp steel sparks shooting toward target
+      for (let i = 0; i < 3; i++) {
+        const ang = (i - 1) * 0.42 + (Math.random() - 0.5) * 0.16;
+        const sp = 75 + Math.random() * 55;
+        _push(this.fx, {
+          type: 'p',
+          shape: 'spark',
+          x: x + d * 12,
+          y: y + (i - 1) * 5,
+          vx: Math.cos(ang) * sp * d,
+          vy: Math.sin(ang) * sp - 18,
+          g: 160,
+          t: 0.18 + Math.random() * 0.08,
+          max: 0.24,
+          col: i === 1 ? '#FFFFFF' : '#FFE078',
+          r: 3.0 + (i === 1 ? 1.1 : 0),
+          rot: ang,
+          vr: 10 * d
+        });
+      }
     },
 
     pillar(x, y, color, label) {
-      if (this.fx.length >= MAX_FX) this.fx.shift();
-      this.fx.push({
+      _push(this.fx, {
         type: 'pillar',
         x, y,
         col: color || '#F5B222',
         label: label || '',
-        t: 0.85,
-        max: 0.85
+        t: 0.88,
+        max: 0.88
       });
+      // Orbiting diamond sparkles on summon pillar
+      for (let i = 0; i < 6; i++) {
+        _push(this.fx, {
+          type: 'p',
+          shape: 'spark',
+          x: x + (Math.random() - 0.5) * 34,
+          y: y - 10 - Math.random() * 48,
+          vx: (Math.random() - 0.5) * 40,
+          vy: -65 - Math.random() * 55,
+          g: 40,
+          t: 0.55 + Math.random() * 0.22,
+          max: 0.72,
+          col: '#FFFDF0',
+          r: 3.4 + Math.random() * 1.8,
+          rot: Math.random() * Math.PI,
+          vr: 6
+        });
+      }
     },
 
+    // Jagged comic thunderbolt pillar + ground scorch crack ring
     lightning(x, y) {
-      if (this.fx.length >= MAX_FX) this.fx.shift();
       const segs = [];
-      const topY = 30;
-      const steps = 6;
+      const topY = 24;
+      const steps = 7;
       for (let i = 0; i <= steps; i++) {
         const k = i / steps;
-        const jx = (i === 0 || i === steps) ? 0 : (Math.random() - 0.5) * 30;
-        segs.push({ x: x + jx, y: topY + (y - topY) * k });
+        const amp = (i === 0 || i === steps) ? 0 : (1 - k * 0.45) * 28;
+        const jx = (i % 2 === 0 ? -1 : 1) * (0.45 + Math.random() * 0.55) * amp;
+        segs.push({ x: x + (i === 0 || i === steps ? 0 : jx), y: topY + (y - topY) * k });
       }
-      this.fx.push({
+      const cracks = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + (Math.random() - 0.5) * 0.28;
+        const len = 18 + Math.random() * 16;
+        cracks.push({
+          mx: Math.cos(a + 0.14) * len * 0.5,
+          my: Math.sin(a + 0.14) * len * 0.24,
+          ex: Math.cos(a) * len,
+          ey: Math.sin(a) * len * 0.45
+        });
+      }
+      _push(this.fx, {
         type: 'bolt',
         x, y,
         segs,
-        t: 0.28,
-        max: 0.28
+        cracks,
+        t: 0.36,
+        max: 0.36
       });
-      this.ring(x, y, '#FFE078', 36, 3);
-      this.burst(x, y, '#FFE078', 8, 120);
+      this.starburst(x, y - 4, true, 1);
+      this.ring(x, y, '#FFE078', 42, 4);
+      this.burst(x, y, '#FFE078', 6, 120);
+    },
+
+    // Handcrafted storybook projectile renderer (usable from battle.js or standalone)
+    drawProjectile(ctx, p, x, y, ang) {
+      if (!ctx || !p) return;
+      const ink = _INK();
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang || 0);
+
+      if (p.kind === 'fire') {
+        // Layered comic teardrop flame + trailing ember sparks
+        ctx.beginPath();
+        ctx.moveTo(11, 0);
+        ctx.quadraticCurveTo(4, -9.5, -5, -6.2);
+        ctx.quadraticCurveTo(-13, -3, -15, 0);
+        ctx.quadraticCurveTo(-13, 3, -5, 6.2);
+        ctx.quadraticCurveTo(4, 9.5, 11, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#FF6A1A';
+        ctx.fill();
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+
+        // Mid flame layer
+        ctx.beginPath();
+        ctx.moveTo(8, 0);
+        ctx.quadraticCurveTo(3, -5.6, -4, -3.5);
+        ctx.lineTo(-9, 0);
+        ctx.lineTo(-4, 3.5);
+        ctx.quadraticCurveTo(3, 5.6, 8, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#FFA828';
+        ctx.fill();
+
+        // Bright sun-gold core
+        ctx.beginPath();
+        ctx.arc(2.5, 0, 3.6, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFF08A';
+        ctx.fill();
+
+        // Tiny trailing ember sparks
+        ctx.fillStyle = '#FFE066';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(-18, -3.5, 1.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(-15, 4.2, 1.4, 0, Math.PI * 2); ctx.fill();
+      } else if (p.kind === 'ice') {
+        // Faceted diamond icicle with crisp #241810 outline
+        ctx.beginPath();
+        ctx.moveTo(12, 0);
+        ctx.lineTo(1, -5.5);
+        ctx.lineTo(-10, -2.2);
+        ctx.lineTo(-12, 0);
+        ctx.lineTo(-10, 2.2);
+        ctx.lineTo(1, 5.5);
+        ctx.closePath();
+        ctx.fillStyle = '#47C9FF';
+        ctx.fill();
+        ctx.lineWidth = 2.0;
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+
+        // Top sunlit icy facet
+        ctx.beginPath();
+        ctx.moveTo(11, 0);
+        ctx.lineTo(1, -4.6);
+        ctx.lineTo(-9, -1.5);
+        ctx.lineTo(0, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#E0FAFF';
+        ctx.fill();
+
+        // Tiny crisp frost glint
+        _drawSpark(ctx, -14, -1.5, 2.3, 0.3, '#C9F6FF', ink);
+      } else {
+        // Real wooden arrow (emerald/white fletching for allies, purple energy fletching for 'dark' enemy arrows)
+        const isDark = p.kind === 'dark';
+
+        // Crisp wind-streak lines trailing arrow
+        ctx.strokeStyle = isDark ? 'rgba(194,125,255,0.75)' : 'rgba(255,255,255,0.78)';
+        ctx.lineWidth = 1.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-21, -3.5); ctx.lineTo(-12, -3.5);
+        ctx.moveTo(-19, 3.5);  ctx.lineTo(-11, 3.5);
+        ctx.stroke();
+
+        // Wooden shaft with ink outline
+        ctx.lineWidth = 4.6;
+        ctx.strokeStyle = ink;
+        ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(6, 0); ctx.stroke();
+
+        ctx.lineWidth = 2.1;
+        ctx.strokeStyle = isDark ? '#59425F' : '#C8925A';
+        ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(6, 0); ctx.stroke();
+
+        // Fletching feathers (emerald/white for allies, purple energy for skeleton enemy)
+        const fCol1 = isDark ? '#B96BFF' : '#43B85A';
+        const fCol2 = isDark ? '#E9CCFF' : '#FFFDF5';
+        ctx.lineWidth = 1.3;
+        ctx.strokeStyle = ink;
+        ctx.fillStyle = fCol1;
+        ctx.beginPath();
+        ctx.moveTo(-11.5, 0); ctx.lineTo(-16.5, -4.5); ctx.lineTo(-9.5, -4.2); ctx.lineTo(-6.5, 0);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = fCol2;
+        ctx.beginPath();
+        ctx.moveTo(-11.5, 0); ctx.lineTo(-16.5, 4.5); ctx.lineTo(-9.5, 4.2); ctx.lineTo(-6.5, 0);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Silver triangular arrowhead with ink border
+        ctx.beginPath();
+        ctx.moveTo(12.5, 0);
+        ctx.lineTo(3.5, -4.5);
+        ctx.lineTo(5.2, 0);
+        ctx.lineTo(3.5, 4.5);
+        ctx.closePath();
+        ctx.fillStyle = isDark ? '#DFB3FF' : '#DCE4EC';
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+
+        // Upper bevel highlight on arrowhead
+        ctx.beginPath();
+        ctx.moveTo(10.5, 0);
+        ctx.lineTo(4.6, -2.9);
+        ctx.lineTo(5.4, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+      }
+      ctx.restore();
     },
 
     confettiBurst(cx, cy, count) {
@@ -274,7 +730,6 @@
     banner(title, sub, color, dur) {
       if (!title) return;
       const d = Math.max(0.6, dur || 1.6);
-      // Keep max 2 queued banners so screen never stacks clutter
       if (this.banners.length >= 2) this.banners.shift();
       this.banners.push({
         title: String(title),
@@ -288,7 +743,6 @@
     update(dt) {
       const d = Math.min(0.05, Math.max(0, dt || 0));
 
-      // Shake decays continuously even during hitStop for snappy feel
       if (this.shakeAmount > 0) {
         this.shakeAmount = Math.max(0, this.shakeAmount - d * 28);
       }
@@ -298,9 +752,7 @@
         if (this._toast.t <= 0) this._toast = null;
       }
 
-      for (const b of this.banners) {
-        b.t -= d;
-      }
+      for (const b of this.banners) b.t -= d;
       this.banners = this.banners.filter(b => b.t > 0);
 
       for (const c of this.confetti) {
@@ -313,10 +765,9 @@
       }
       this.confetti = this.confetti.filter(c => c.t > 0);
 
-      // HitStop pauses world-space particles/coins/combat feel briefly
       if (this.hitStop > 0) {
         this.hitStop = Math.max(0, this.hitStop - d);
-        return true; // frozen
+        return true;
       }
 
       for (const f of this.fx) {
@@ -325,6 +776,7 @@
           f.x += f.vx * d;
           f.y += f.vy * d;
           f.vy += f.g * d;
+          if (f.vr) f.rot = (f.rot || 0) + f.vr * d;
         }
       }
       this.fx = this.fx.filter(f => f.t > 0);
@@ -350,63 +802,167 @@
 
     drawWorld(ctx) {
       if (!ctx) return;
+      const ink = _INK();
 
       for (const f of this.fx) {
         if (f.type === 'p') {
-          const a = Math.max(0, Math.min(1, (f.t / f.max) * 1.4));
+          const a = Math.max(0, Math.min(1, (f.t / f.max) * 1.5));
+          const rad = Math.max(0.8, f.r * (0.45 + 0.55 * a));
           ctx.globalAlpha = a;
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r * (0.5 + 0.5 * a), 0, Math.PI * 2);
-          ctx.fillStyle = f.col;
-          ctx.fill();
+          if (f.shape === 'spark') {
+            _drawSpark(ctx, f.x, f.y, rad, f.rot || 0, f.col, ink);
+          } else if (f.shape === 'shard') {
+            ctx.save();
+            ctx.translate(f.x, f.y);
+            ctx.rotate(f.rot || 0);
+            ctx.beginPath();
+            ctx.moveTo(rad * 1.5, 0);
+            ctx.lineTo(0, -rad * 0.65);
+            ctx.lineTo(-rad * 1.2, 0);
+            ctx.lineTo(0, rad * 0.65);
+            ctx.closePath();
+            ctx.fillStyle = f.col;
+            ctx.fill();
+            ctx.lineWidth = 1.4;
+            ctx.strokeStyle = ink;
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, rad, 0, Math.PI * 2);
+            ctx.fillStyle = f.col;
+            ctx.fill();
+            ctx.lineWidth = 1.2;
+            ctx.strokeStyle = ink;
+            ctx.stroke();
+          }
+        } else if (f.type === 'deathpuff') {
+          const k = 1 - f.t / f.max;
+          ctx.globalAlpha = Math.max(0, Math.min(1, (1 - k) * 1.65));
+          _drawCloudPuff(ctx, f.puffs, f.x, f.y, k, f.fill, ink);
+        } else if (f.type === 'starburst') {
+          const k = 1 - f.t / f.max;
+          const sc = k < 0.25 ? 0.5 + (k / 0.25) * 0.72 : 1.22 - (k - 0.25) * 0.48;
+          ctx.globalAlpha = Math.max(0, (1 - k) * 1.35);
+          _drawStarburst(
+            ctx, f.x, f.y,
+            f.outerR * sc, f.innerR * sc,
+            f.spikes, f.rot + k * 0.35,
+            f.crit ? '#F5B222' : '#FFE8C2',
+            '#FFFFFF',
+            ink
+          );
+          // Directional comic hit lines
+          if (f.crit) {
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = 2.6;
+            ctx.lineCap = 'round';
+            for (let i = 0; i < 4; i++) {
+              const a = (i * Math.PI) / 2 + 0.38;
+              const r0 = f.outerR * sc * 0.92;
+              const r1 = r0 + 8 * (1 - k * 0.5);
+              ctx.beginPath();
+              ctx.moveTo(f.x + Math.cos(a) * r0, f.y + Math.sin(a) * r0);
+              ctx.lineTo(f.x + Math.cos(a) * r1, f.y + Math.sin(a) * r1);
+              ctx.stroke();
+            }
+          }
         } else if (f.type === 'ring') {
           const k = 1 - f.t / f.max;
+          const rr = f.r + (f.maxR - f.r) * k;
+          const w = Math.max(1.2, f.lw * (1 - k * 0.45));
           ctx.globalAlpha = Math.max(0, 1 - k);
+          // Crisp dark ink outer contour
           ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r + (f.maxR - f.r) * k, 0, Math.PI * 2);
-          ctx.lineWidth = Math.max(1, f.lw * (1 - k * 0.45));
+          ctx.arc(f.x, f.y, rr, 0, Math.PI * 2);
+          ctx.lineWidth = w + 3.2;
+          ctx.strokeStyle = ink;
+          ctx.stroke();
+          // Vibrant color band
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, rr, 0, Math.PI * 2);
+          ctx.lineWidth = w;
           ctx.strokeStyle = f.col;
           ctx.stroke();
+          // Bright top-left glint arc
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, rr, -2.5, -1.1);
+          ctx.lineWidth = Math.max(0.8, w * 0.42);
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.stroke();
         } else if (f.type === 'slash') {
+          // Sharp tapered crescent blade slash with ivory core & #241810 ink border
           const k = 1 - f.t / f.max;
+          const rOut = f.r + k * 7;
+          const rIn = Math.max(4, rOut - (13.5 * (1 - k * 0.55)));
+          const a0 = -1.22 + k * 0.36;
+          const a1 = 0.96 + k * 0.22;
+          const cx = -5;
           ctx.save();
           ctx.translate(f.x, f.y);
           ctx.scale(f.dir, 1);
-          ctx.globalAlpha = Math.max(0, 1 - k);
-          ctx.lineCap = 'round';
-          // Outer ink edge for crisp storybook feel
-          ctx.strokeStyle = _INK();
-          ctx.lineWidth = 8.5 * (1 - k * 0.45);
+          ctx.globalAlpha = Math.max(0, 1 - k * 0.92);
+
           ctx.beginPath();
-          ctx.arc(-6, 0, f.r + k * 4, -1.15 + k * 0.45, 0.95 + k * 0.25);
+          ctx.arc(cx, 0, rOut, a0, a1, false);
+          ctx.arc(cx - 4, 0, rIn, a1, a0, true);
+          ctx.closePath();
+
+          ctx.fillStyle = f.col || '#FFF8E1';
+          ctx.fill();
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 2.6;
+          ctx.strokeStyle = ink;
           ctx.stroke();
-          // Bright inner crescent
-          ctx.strokeStyle = f.col;
-          ctx.lineWidth = 4.6 * (1 - k * 0.45);
+
+          // Bright pure ivory leading edge streak
           ctx.beginPath();
-          ctx.arc(-6, 0, f.r + k * 4, -1.15 + k * 0.45, 0.95 + k * 0.25);
+          ctx.arc(cx, 0, rOut - 2.0, a0 + 0.14, a1 - 0.12, false);
+          ctx.lineWidth = Math.max(1, 2.8 * (1 - k * 0.6));
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineCap = 'round';
           ctx.stroke();
           ctx.restore();
         } else if (f.type === 'pillar') {
           const a = Math.max(0, f.t / f.max);
-          const halfW = 28 * (0.4 + 0.6 * a);
-          const topY = 40;
-          const beamH = Math.max(20, f.y - topY);
-          // Outer glow beam
-          ctx.globalAlpha = a * 0.46;
-          ctx.fillStyle = f.col;
-          ctx.fillRect(f.x - halfW, topY, halfW * 2, beamH);
-          // Bright inner core
-          ctx.globalAlpha = a * 0.62;
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(f.x - halfW * 0.35, topY, halfW * 0.7, beamH);
-          // Ground ring base
-          ctx.globalAlpha = a * 0.85;
-          ctx.strokeStyle = f.col;
-          ctx.lineWidth = 3;
+          const halfW = 28 * (0.45 + 0.55 * a);
+          const topY = 32;
+          ctx.save();
+          // Tapered inked sun-beam cone
+          ctx.globalAlpha = a * 0.52;
           ctx.beginPath();
-          ctx.ellipse(f.x, f.y, 30 * (1.2 - a * 0.3), 10 * (1.2 - a * 0.3), 0, 0, Math.PI * 2);
+          ctx.moveTo(f.x - halfW * 0.62, topY);
+          ctx.lineTo(f.x + halfW * 0.62, topY);
+          ctx.lineTo(f.x + halfW * 1.15, f.y);
+          ctx.lineTo(f.x - halfW * 1.15, f.y);
+          ctx.closePath();
+          ctx.fillStyle = f.col;
+          ctx.fill();
+
+          // Crisp vertical ivory core ray
+          ctx.globalAlpha = a * 0.72;
+          ctx.beginPath();
+          ctx.moveTo(f.x - halfW * 0.22, topY);
+          ctx.lineTo(f.x + halfW * 0.22, topY);
+          ctx.lineTo(f.x + halfW * 0.42, f.y);
+          ctx.lineTo(f.x - halfW * 0.42, f.y);
+          ctx.closePath();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fill();
+
+          // Ground inked magic seal ellipse
+          const rx = 32 * (1.2 - a * 0.28);
+          const ry = 10.5 * (1.2 - a * 0.28);
+          ctx.globalAlpha = a * 0.9;
+          ctx.beginPath();
+          ctx.ellipse(f.x, f.y, rx, ry, 0, 0, Math.PI * 2);
+          ctx.lineWidth = 4.6;
+          ctx.strokeStyle = ink;
           ctx.stroke();
+          ctx.lineWidth = 2.4;
+          ctx.strokeStyle = f.col;
+          ctx.stroke();
+          ctx.restore();
 
           if (f.label) {
             ctx.globalAlpha = Math.min(1, a * 1.8);
@@ -414,21 +970,49 @@
           }
         } else if (f.type === 'bolt') {
           const a = Math.max(0, f.t / f.max);
-          ctx.globalAlpha = a;
-          const segs = f.segs || [{ x: f.x, y: 30 }, { x: f.x, y: f.y }];
-          // Outer gold glow
+          const segs = f.segs || [{ x: f.x, y: 24 }, { x: f.x, y: f.y }];
+          const poly = _buildBoltPolygon(segs, 9.5 * (0.55 + 0.45 * a));
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, a * 1.35);
+
+          // Ground scorch mark + jagged comic crack lines
+          ctx.beginPath();
+          ctx.ellipse(f.x, f.y + 1, 22, 8, 0, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(36,24,16,0.68)';
+          ctx.fill();
+          ctx.lineWidth = 2.0;
+          ctx.strokeStyle = ink;
+          ctx.stroke();
+
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 2.1;
+          ctx.lineCap = 'round';
+          for (const cr of (f.cracks || [])) {
+            ctx.beginPath();
+            ctx.moveTo(f.x, f.y + 1);
+            ctx.lineTo(f.x + cr.mx, f.y + 1 + cr.my);
+            ctx.lineTo(f.x + cr.ex, f.y + 1 + cr.ey);
+            ctx.stroke();
+          }
+
+          // Outer jagged ink contour
+          _drawBoltShape(ctx, poly);
+          ctx.fillStyle = '#FFE055';
+          ctx.fill();
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 3.2;
+          ctx.strokeStyle = ink;
+          ctx.stroke();
+
+          // Electric white core zig-zag
           ctx.beginPath();
           ctx.moveTo(segs[0].x, segs[0].y);
           for (let i = 1; i < segs.length; i++) ctx.lineTo(segs[i].x, segs[i].y);
-          ctx.strokeStyle = '#FFE078';
-          ctx.lineWidth = 6.5 * a + 1.5;
-          ctx.lineJoin = 'round';
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = Math.max(1.4, 3.6 * a);
           ctx.lineCap = 'round';
           ctx.stroke();
-          // Inner white core
-          ctx.strokeStyle = '#FFFFFF';
-          ctx.lineWidth = 2.4 * a + 0.6;
-          ctx.stroke();
+          ctx.restore();
         }
         ctx.globalAlpha = 1;
       }
@@ -469,7 +1053,7 @@
         ctx.globalAlpha = a;
         ctx.fillStyle = c.col;
         ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
-        ctx.lineWidth = 0.9;
+        ctx.lineWidth = 1.0;
         ctx.strokeStyle = ink;
         ctx.strokeRect(-c.w / 2, -c.h / 2, c.w, c.h);
         ctx.restore();
@@ -493,22 +1077,18 @@
 
         ctx.save();
         ctx.globalAlpha = alpha;
-        // Drop shadow lip
         _rrect(ctx, bx, by + 5, bw, bh, 14);
         ctx.fillStyle = 'rgba(36,24,16,0.55)';
         ctx.fill();
-        // Main inked ribbon plate
         _rrect(ctx, bx, by, bw, bh, 14);
         ctx.fillStyle = b.color;
         ctx.fill();
         ctx.lineWidth = 3;
         ctx.strokeStyle = ink;
         ctx.stroke();
-        // Top highlight strip
         _rrect(ctx, bx + 10, by + 4, bw - 20, 6, 3);
         ctx.fillStyle = 'rgba(255,255,255,0.34)';
         ctx.fill();
-        // Corner gold rivets
         ctx.fillStyle = '#FFE078';
         for (const rx of [bx + 12, bx + bw - 12]) {
           ctx.beginPath(); ctx.arc(rx, by + bh / 2, 3.2, 0, Math.PI * 2); ctx.fill();

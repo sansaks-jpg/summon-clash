@@ -155,6 +155,11 @@
       const y = p.y + (p.ty - p.y) * k - Math.sin(k * Math.PI) * 28;
       const ang = Math.atan2(p.ty - p.y - Math.cos(k * Math.PI) * 28 * 0.55, p.tx - p.x);
 
+      if (typeof FX().drawProjectile === 'function') {
+        FX().drawProjectile(ctx, p, x, y, ang);
+        continue;
+      }
+
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(ang);
@@ -364,12 +369,27 @@
     for (const u of sorted) {
       const def = u.def;
       if (!def) continue;
-      const img = IMG[def.img];
+      const sheetImg = def.sheet ? IMG[def.sheet] : null;
+      const useSheet = !!(sheetImg && sheetImg.width > 0 && sheetImg.height > 0);
+      const img = useSheet ? sheetImg : IMG[def.img];
       const baseSize = (def.size || 54) * (u.sizeMult || 1);
       const isDragon = def.id === 'dragon';
       const star = u.star || 1;
       const nativeDir = def.nativeDir || (u.side === 1 ? 'right' : 'left');
       const facing = u.side === 1 ? 'right' : 'left';
+
+      // Sprite sheet frame selection (4x2: Row 0 walk 0..3, Row 1 attack 4..7)
+      let frameIdx = 0;
+      const atkAnim = (u.attackAnimT !== undefined) ? u.attackAnimT : 0;
+      if (useSheet) {
+        if (atkAnim > 0) {
+          const progress = 1 - Math.min(1, atkAnim / 0.52);
+          frameIdx = 4 + Math.min(3, Math.floor(progress * 4));
+        } else {
+          const ph = (u.animPhase !== undefined) ? u.animPhase : (u.walk || 0);
+          frameIdx = Math.floor(ph * 6.5) % 4;
+        }
+      }
 
       // Elastic spawn pop
       let sx = 1, sy = 1;
@@ -380,23 +400,29 @@
         sy = pop;
       }
 
-      // Bouncy walk & attack lunge (only ally_dragon hovers)
-      const walkBob = u.dying > 0 ? 0 : Math.abs(Math.sin((u.walk || 0) * 9.5)) * (isDragon ? 4 : 5.5);
-      const hover = isDragon ? 10 + Math.sin(T * 5 + u.x * 0.05) * 3.5 : 0;
-      const lunge = u.atkT > 0 ? Math.sin((u.atkT / 0.26) * Math.PI) * 9 * u.side : 0;
+      // Clean natural motion for hand-drawn sprite sheets; fallback bounce/tilt for static sprites
+      const walkBob = (useSheet || u.dying > 0) ? 0 : Math.abs(Math.sin((u.walk || 0) * 9.5)) * (isDragon ? 4 : 5.5);
+      const hover = isDragon ? (useSheet ? (8 + Math.sin(T * 4 + u.x * 0.05) * 2.5) : (10 + Math.sin(T * 5 + u.x * 0.05) * 3.5)) : 0;
+      const lunge = useSheet
+        ? (atkAnim > 0 ? Math.sin(Math.min(1, atkAnim / 0.52) * Math.PI) * 3.5 * u.side : 0)
+        : (u.atkT > 0 ? Math.sin((u.atkT / 0.26) * Math.PI) * 9 * u.side : 0);
       const tilt = u.dying > 0
         ? (1 - u.dying / 0.28) * 1.45 * -u.side
-        : (u.atkT > 0 ? 0.14 * u.side : Math.sin((u.walk || 0) * 9.5) * 0.05);
+        : (useSheet ? 0 : (u.atkT > 0 ? 0.14 * u.side : Math.sin((u.walk || 0) * 9.5) * 0.05));
       const alpha = u.dying > 0 ? Math.max(0, u.dying / 0.28) : 1;
 
       const drawX = u.x + lunge;
       const drawY = u.y - walkBob - hover;
 
       G.drawSprite(ctx, img, drawX, drawY, baseSize, false, alpha, {
-        key: def.img,
+        key: useSheet ? def.sheet : def.img,
+        sheetCols: useSheet ? 4 : undefined,
+        sheetRows: useSheet ? 2 : undefined,
+        frameIdx: useSheet ? frameIdx : undefined,
         nativeDir: nativeDir,
         facing: facing,
         star: u.side === 1 ? star : 1,
+        hurtFlash: u.hurtT || 0,
         hitFlash: u.hitT > 0 ? 0.85 : 0,
         auraColor: (u.side === 1 && isFever && star < 2) ? 'rgba(255,214,70,0.65)' : undefined,
         tilt: tilt,

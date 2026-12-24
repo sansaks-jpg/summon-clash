@@ -628,30 +628,39 @@
     icon_sword:     'assets/icons/icon_sword.png',
     icon_shield:    'assets/icons/icon_shield.png',
     icon_crown:     'assets/icons/icon_crown.png',
-    icon_star:      'assets/icons/icon_star.png',
-    icon_starEmpty: 'assets/icons/icon_starEmpty.png',
-    icon_fire:      'assets/icons/icon_fire.png',
-    icon_ice:       'assets/icons/icon_ice.png',
-    icon_clover:    'assets/icons/icon_clover.png',
-    icon_bolt:      'assets/icons/icon_bolt.png',
-    icon_castle:    'assets/icons/icon_castle.png',
-    icon_book:      'assets/icons/icon_book.png',
-    icon_gift:      'assets/icons/icon_gift.png',
-    icon_play:      'assets/icons/icon_play.png',
-    icon_pause:     'assets/icons/icon_pause.png',
-    icon_gear:      'assets/icons/icon_gear.png',
-    icon_soundOn:   'assets/icons/icon_soundOn.png',
-    icon_soundOff:  'assets/icons/icon_soundOff.png',
-    icon_music:     'assets/icons/icon_music.png',
-    icon_video:     'assets/icons/icon_video.png',
-    icon_share:     'assets/icons/icon_share.png',
-    icon_lock:      'assets/icons/icon_lock.png',
-    icon_check:     'assets/icons/icon_check.png',
-    icon_arrowL:    'assets/icons/icon_arrowL.png',
-    icon_arrowR:    'assets/icons/icon_arrowR.png',
-    icon_swap:      'assets/icons/icon_swap.png',
-    icon_skull:     'assets/icons/icon_skull.png',
-    icon_heart:     'assets/icons/icon_heart.png'
+    icon_star:       'assets/icons/icon_star.png',
+    icon_star_empty: 'assets/icons/icon_star_empty.png',
+    icon_fire:       'assets/icons/icon_fire.png',
+    icon_ice:        'assets/icons/icon_ice.png',
+    icon_clover:     'assets/icons/icon_clover.png',
+    icon_bolt:       'assets/icons/icon_bolt.png',
+    icon_castle:     'assets/icons/icon_castle.png',
+    icon_book:       'assets/icons/icon_book.png',
+    icon_gift:       'assets/icons/icon_gift.png',
+    icon_play:       'assets/icons/icon_play.png',
+    icon_pause:      'assets/icons/icon_pause.png',
+    icon_gear:       'assets/icons/icon_gear.png',
+    icon_sound_on:   'assets/icons/icon_sound_on.png',
+    icon_sound_off:  'assets/icons/icon_sound_off.png',
+    icon_music:      'assets/icons/icon_music.png',
+    icon_video:      'assets/icons/icon_video.png',
+    icon_share:      'assets/icons/icon_share.png',
+    icon_lock:       'assets/icons/icon_lock.png',
+    icon_check:      'assets/icons/icon_check.png',
+    icon_swap:       'assets/icons/icon_swap.png',
+    icon_skull:      'assets/icons/icon_skull.png',
+    icon_heart:      'assets/icons/icon_heart.png',
+    // Animated 4x2 sprite sheets (row 0 = walk/idle, row 1 = attack)
+    sheet_ally_cat:     'assets/sheets/ally_cat_sheet.png',
+    sheet_ally_owl:     'assets/sheets/ally_owl_sheet.png',
+    sheet_ally_fox:     'assets/sheets/ally_fox_sheet.png',
+    sheet_ally_golem:   'assets/sheets/ally_golem_sheet.png',
+    sheet_ally_dragon:  'assets/sheets/ally_dragon_sheet.png',
+    sheet_ally_lion:    'assets/sheets/ally_lion_sheet.png',
+    sheet_enemy_goblin: 'assets/sheets/enemy_goblin_sheet.png',
+    sheet_enemy_skel:   'assets/sheets/enemy_skel_sheet.png',
+    sheet_enemy_orc:    'assets/sheets/enemy_orc_sheet.png',
+    sheet_enemy_boss:   'assets/sheets/enemy_boss_sheet.png'
   };
 
   // Calibrated Castle Display Heights (from sprite_audit.md)
@@ -672,45 +681,45 @@
   // 6 Distinct Ally Units — Clash Royale Elixir costs, nativeDir='right', calibrated sizes
   const ALLIES = [
     {
-      id: 'cat', img: 'ally_cat', name: 'Ksatria Kucing', role: 'Petarung Gesit',
+      id: 'cat', img: 'ally_cat', sheet: 'sheet_ally_cat', cols: 4, rows: 2, name: 'Ksatria Kucing', role: 'Petarung Gesit',
       synergy: 'BAJA', flavor: 'Perisai berani penjaga benteng.',
       nativeDir: 'right', cost: 2,
-      rarity: 0, hp: 46, dmg: 10, range: 26, spd: 52, cd: 0.85, size: 48, proj: null,
+      rarity: 0, hp: 46, dmg: 10, range: 26, spd: 26, cd: 0.85, size: 48, proj: null,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
-      id: 'owl', img: 'ally_owl', name: 'Pemanah Hantu', role: 'Penembak Cepat',
+      id: 'owl', img: 'ally_owl', sheet: 'sheet_ally_owl', cols: 4, rows: 2, name: 'Pemanah Hantu', role: 'Penembak Cepat',
       synergy: 'HOKI', flavor: 'Matanya tajam menembus kabut, memburu celah paling berharga.',
       nativeDir: 'right', cost: 3,
-      rarity: 0, hp: 32, dmg: 13, range: 132, spd: 44, cd: 1.0, size: 50, proj: 'arrow',
+      rarity: 0, hp: 32, dmg: 13, range: 132, spd: 23, cd: 1.0, size: 50, proj: 'arrow',
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
-      id: 'fox', img: 'ally_fox', name: 'Rubah Es', role: 'Penyihir Slow',
+      id: 'fox', img: 'ally_fox', sheet: 'sheet_ally_fox', cols: 4, rows: 2, name: 'Rubah Es', role: 'Penyihir Slow',
       synergy: 'ES', flavor: 'Tongkat kristalnya membekukan langkah musuh dalam sekejap.',
       nativeDir: 'right', cost: 3,
-      rarity: 1, hp: 48, dmg: 17, range: 126, spd: 44, cd: 1.2, size: 58, proj: 'ice', splash: 42, slow: 1.8,
+      rarity: 1, hp: 48, dmg: 17, range: 126, spd: 22, cd: 1.2, size: 58, proj: 'ice', splash: 42, slow: 1.8,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
-      id: 'golem', img: 'ally_golem', name: 'Golem Lumut', role: 'Tank Dorong',
+      id: 'golem', img: 'ally_golem', sheet: 'sheet_ally_golem', cols: 4, rows: 2, name: 'Golem Lumut', role: 'Tank Dorong',
       synergy: 'BAJA', flavor: 'Raksasa batu penjaga jembatan, mendorong balik gelombang musuh.',
       nativeDir: 'right', cost: 4,
-      rarity: 1, hp: 145, dmg: 18, range: 28, spd: 34, cd: 1.25, size: 70, proj: null, knock: 14,
+      rarity: 1, hp: 145, dmg: 18, range: 28, spd: 15, cd: 1.25, size: 70, proj: null, knock: 14,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
-      id: 'dragon', img: 'ally_dragon', name: 'Naga Api', role: 'Semburan Area',
+      id: 'dragon', img: 'ally_dragon', sheet: 'sheet_ally_dragon', cols: 4, rows: 2, name: 'Naga Api', role: 'Semburan Area',
       synergy: 'API', flavor: 'Semburan bara hangatnya menyapu barisan goblin tanpa ampun.',
       nativeDir: 'right', cost: 5,
-      rarity: 2, hp: 135, dmg: 38, range: 112, spd: 48, cd: 1.15, size: 66, proj: 'fire', splash: 54,
+      rarity: 2, hp: 135, dmg: 38, range: 112, spd: 24, cd: 1.15, size: 66, proj: 'fire', splash: 54,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
-      id: 'lion', img: 'ally_lion', name: 'Raja Singa', role: 'Pahlawan Mitos',
+      id: 'lion', img: 'ally_lion', sheet: 'sheet_ally_lion', cols: 4, rows: 2, name: 'Raja Singa', role: 'Pahlawan Mitos',
       synergy: 'API', flavor: 'Penguasa pedang surya yang raungannya memicu semangat pasukan.',
       nativeDir: 'right', cost: 6,
-      rarity: 3, hp: 310, dmg: 68, range: 36, spd: 46, cd: 0.92, size: 72, proj: null, splash: 62, knock: 18,
+      rarity: 3, hp: 310, dmg: 68, range: 36, spd: 20, cd: 0.92, size: 72, proj: null, splash: 62, knock: 18,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     }
   ];
@@ -722,28 +731,28 @@
   // 4 Distinct Enemy Types — nativeDir='left', calibrated sizes
   const ENEMIES = {
     goblin: {
-      id: 'goblin', img: 'enemy_goblin', name: 'Goblin', role: 'Penyerbu Cepat',
+      id: 'goblin', img: 'enemy_goblin', sheet: 'sheet_enemy_goblin', cols: 4, rows: 2, name: 'Goblin', role: 'Penyerbu Cepat',
       lore: 'Pencuri berkulit ungu yang senang menyerbu beramai-ramai membawa pentungan paku.',
       nativeDir: 'left',
-      hp: 58, dmg: 12, range: 24, spd: 50, cd: 0.92, size: 46, gold: 5, proj: null
+      hp: 58, dmg: 12, range: 24, spd: 27, cd: 0.92, size: 46, gold: 5, proj: null
     },
     skel: {
-      id: 'skel', img: 'enemy_skel', name: 'Pemanah Tulang', role: 'Penembak Jauh',
+      id: 'skel', img: 'enemy_skel', sheet: 'sheet_enemy_skel', cols: 4, rows: 2, name: 'Pemanah Tulang', role: 'Penembak Jauh',
       lore: 'Pemanah bayangan yang menembakkan panah ungu dari balik barisan monster.',
       nativeDir: 'left',
-      hp: 44, dmg: 16, range: 126, spd: 42, cd: 1.1, size: 56, gold: 8, proj: 'dark'
+      hp: 44, dmg: 16, range: 126, spd: 21, cd: 1.1, size: 56, gold: 8, proj: 'dark'
     },
     orc: {
-      id: 'orc', img: 'enemy_orc', name: 'Orc Baja', role: 'Pendobrak Berat',
+      id: 'orc', img: 'enemy_orc', sheet: 'sheet_enemy_orc', cols: 4, rows: 2, name: 'Orc Baja', role: 'Pendobrak Berat',
       lore: 'Petarung berzirah merah berduri dengan kapak kembar pemecah perisai.',
       nativeDir: 'left',
-      hp: 195, dmg: 28, range: 28, spd: 36, cd: 1.1, size: 66, gold: 15, proj: null
+      hp: 195, dmg: 28, range: 28, spd: 17, cd: 1.1, size: 66, gold: 15, proj: null
     },
     boss: {
-      id: 'boss', img: 'enemy_boss', name: 'Raja Iblis', role: 'Bos Akhir',
+      id: 'boss', img: 'enemy_boss', sheet: 'sheet_enemy_boss', cols: 4, rows: 2, name: 'Raja Iblis', role: 'Bos Akhir',
       lore: 'Penguasa Takhta Iblis bertanduk dengan pedang magma. Setiap tebasan ketiganya meledakkan area depan!',
       nativeDir: 'left',
-      hp: 780, dmg: 52, range: 36, spd: 30, cd: 1.05, size: 88, gold: 60, proj: null, splash: 48, boss: true,
+      hp: 780, dmg: 52, range: 36, spd: 13, cd: 1.05, size: 88, gold: 60, proj: null, splash: 48, boss: true,
       telegraph: {
         every: 3,
         windup: 0.8,
@@ -819,27 +828,27 @@
   const STAGES = [
     {
       name: 'Jembatan Zamrud', biome: 'Padang Pagi',
-      eHp: 1400, mul: 1.32, reward: 85, gems: 15, starGems: [5, 5, 8], recPow: 1.0,
+      eHp: 1890, mul: 1.32, reward: 85, gems: 15, starGems: [5, 5, 8], recPow: 1.0,
       tint: 'rgba(110, 220, 120, 0.08)', accent: '#43b85a', sky: '#7fd0f5'
     },
     {
       name: 'Lembah Goblin', biome: 'Senja Jingga',
-      eHp: 2800, mul: 2.35, reward: 185, gems: 20, starGems: [6, 6, 10], recPow: 1.5,
+      eHp: 3780, mul: 2.35, reward: 185, gems: 20, starGems: [6, 6, 10], recPow: 1.5,
       tint: 'rgba(245, 165, 50, 0.14)', accent: '#e88b26', sky: '#e8a85e'
     },
     {
       name: 'Benteng Tengkorak', biome: 'Kabut Ungu',
-      eHp: 5600, mul: 4.1, reward: 390, gems: 25, starGems: [8, 8, 12], recPow: 2.3,
+      eHp: 7560, mul: 4.1, reward: 390, gems: 25, starGems: [8, 8, 12], recPow: 2.3,
       tint: 'rgba(120, 75, 195, 0.18)', accent: '#8c52e8', sky: '#7a5fa8'
     },
     {
       name: 'Gerbang Orc', biome: 'Ngarai Bara',
-      eHp: 11200, mul: 7.0, reward: 840, gems: 35, starGems: [10, 10, 15], recPow: 3.5,
+      eHp: 15120, mul: 7.0, reward: 840, gems: 35, starGems: [10, 10, 15], recPow: 3.5,
       tint: 'rgba(215, 70, 50, 0.17)', accent: '#dc443a', sky: '#c45b4a'
     },
     {
       name: 'Takhta Iblis', biome: 'Gerhana Merah',
-      eHp: 22000, mul: 11.5, reward: 1700, gems: 50, starGems: [12, 12, 20], recPow: 5.2,
+      eHp: 29700, mul: 11.5, reward: 1700, gems: 50, starGems: [12, 12, 20], recPow: 5.2,
       tint: 'rgba(140, 24, 38, 0.24)', accent: '#a31f24', sky: '#5c2330'
     }
   ];
@@ -883,11 +892,11 @@
     const idx = Math.max(0, Math.min(STAGES.length - 1, stageIdx || 0));
     const m = STAGES[idx].mul;
     return [
-      { id: 1, enemies: ['goblin', 'goblin', 'goblin', 'skel'], gap: 1.25, mul: m },
-      { id: 2, enemies: ['goblin', 'skel', 'goblin', 'orc', 'skel', 'goblin'], gap: 1.05, mul: m },
-      { id: 3, enemies: ['orc', 'goblin', 'skel', 'orc', 'skel', 'goblin', 'orc'], gap: 0.9, mul: m },
-      { id: 4, enemies: ['orc', 'skel', 'orc', 'orc', 'skel', 'orc', 'skel', 'goblin'], gap: 0.8, mul: m },
-      { id: 5, enemies: ['boss', 'orc', 'orc', 'skel', 'orc', 'skel', 'goblin', 'goblin'], gap: 0.72, mul: m, isBoss: true }
+      { id: 1, enemies: ['goblin', 'goblin', 'goblin', 'skel'], gap: 1.56, mul: m },
+      { id: 2, enemies: ['goblin', 'skel', 'goblin', 'orc', 'skel', 'goblin'], gap: 1.31, mul: m },
+      { id: 3, enemies: ['orc', 'goblin', 'skel', 'orc', 'skel', 'goblin', 'orc'], gap: 1.13, mul: m },
+      { id: 4, enemies: ['orc', 'skel', 'orc', 'orc', 'skel', 'orc', 'skel', 'goblin'], gap: 1.00, mul: m },
+      { id: 5, enemies: ['boss', 'orc', 'orc', 'skel', 'orc', 'skel', 'goblin', 'goblin'], gap: 0.90, mul: m, isBoss: true }
     ];
   }
 
@@ -2108,8 +2117,8 @@
 
 /* === src/fx.js === */
 /* =========================================================================
-   SUMMON CLASH — Juice, Particles, Banners & HitStop FX Manager
-   Pure Canvas 2D + JS (Zero DOM dependencies)
+   SUMMON CLASH — Handcrafted Storybook Comic VFX Manager
+   Pure Canvas 2D + JS (Zero DOM dependencies, crisp #241810 ink outlines)
    Global: SummonFX
    ========================================================================= */
 (function (root) {
@@ -2117,7 +2126,7 @@
 
   const g = typeof globalThis !== 'undefined' ? globalThis : root;
 
-  const MAX_FX = 160;
+  const MAX_FX = 180;
   const MAX_FLOATS = 32;
   const MAX_CONFETTI = 110;
   const CONFETTI_COLORS = ['#F5B222', '#FF6B57', '#3B9BE8', '#43B85A', '#C27DFF', '#FFE078', '#FFF7E8'];
@@ -2146,20 +2155,25 @@
     ctx.lineWidth = lw || 3.6;
     ctx.strokeStyle = _INK();
     ctx.strokeText(text, x, y);
-    ctx.fillStyle = color || '#fff';
+    ctx.fillStyle = color || '#FFFFFF';
     ctx.fillText(text, x, y);
   }
 
   function _drawCoin(ctx, x, y, r) {
     const ink = _INK();
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = '#F5B222'; ctx.fill();
-    ctx.lineWidth = 1.8; ctx.strokeStyle = ink; ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#F5B222';
+    ctx.fill();
+    ctx.lineWidth = 1.9;
+    ctx.strokeStyle = ink;
+    ctx.stroke();
 
-    ctx.beginPath(); ctx.arc(x, y, r * 0.62, 0, Math.PI * 2);
-    ctx.fillStyle = '#FFE078'; ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.62, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFE078';
+    ctx.fill();
 
-    // Small star/shine glint
     ctx.fillStyle = '#A86800';
     ctx.fillRect(x - r * 0.14, y - r * 0.36, r * 0.28, r * 0.72);
   }
@@ -2167,21 +2181,157 @@
   function _drawGem(ctx, x, y, r) {
     const ink = _INK();
     ctx.beginPath();
-    ctx.moveTo(x, y - r * 1.1);
+    ctx.moveTo(x, y - r * 1.12);
     ctx.lineTo(x + r * 0.85, y - r * 0.15);
-    ctx.lineTo(x, y + r * 1.05);
+    ctx.lineTo(x, y + r * 1.06);
     ctx.lineTo(x - r * 0.85, y - r * 0.15);
     ctx.closePath();
-    ctx.fillStyle = '#38C8FF'; ctx.fill();
-    ctx.lineWidth = 1.8; ctx.strokeStyle = ink; ctx.stroke();
+    ctx.fillStyle = '#38C8FF';
+    ctx.fill();
+    ctx.lineWidth = 1.9;
+    ctx.strokeStyle = ink;
+    ctx.stroke();
 
     ctx.beginPath();
-    ctx.moveTo(x, y - r * 0.65);
+    ctx.moveTo(x, y - r * 0.68);
     ctx.lineTo(x + r * 0.38, y - r * 0.15);
     ctx.lineTo(x, y + r * 0.45);
     ctx.lineTo(x - r * 0.38, y - r * 0.15);
     ctx.closePath();
-    ctx.fillStyle = '#C9F2FF'; ctx.fill();
+    ctx.fillStyle = '#C9F2FF';
+    ctx.fill();
+  }
+
+  // Hand-inked 4-point comic spark diamond
+  function _drawSpark(ctx, x, y, r, rot, fill, ink) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 1.35);
+    ctx.lineTo(r * 0.38, -r * 0.38);
+    ctx.lineTo(r * 1.35, 0);
+    ctx.lineTo(r * 0.38, r * 0.38);
+    ctx.lineTo(0, r * 1.35);
+    ctx.lineTo(-r * 0.38, r * 0.38);
+    ctx.lineTo(-r * 1.35, 0);
+    ctx.lineTo(-r * 0.38, -r * 0.38);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (r > 2.4) {
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = ink;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Spiky comic starburst flash with crisp #241810 ink outline
+  function _drawStarburst(ctx, x, y, outerR, innerR, spikes, rot, fill, coreFill, ink) {
+    const n = spikes || 9;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot || 0);
+    ctx.beginPath();
+    for (let i = 0; i < n * 2; i++) {
+      const rr = (i % 2 === 0) ? outerR : innerR;
+      const a = (i * Math.PI) / n;
+      const px = Math.cos(a) * rr;
+      const py = Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.lineJoin = 'round';
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = ink;
+    ctx.stroke();
+
+    // Inner bright core star
+    ctx.beginPath();
+    for (let i = 0; i < n * 2; i++) {
+      const rr = ((i % 2 === 0) ? outerR : innerR) * 0.52;
+      const a = (i * Math.PI) / n;
+      const px = Math.cos(a) * rr;
+      const py = Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = coreFill;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Billowing multi-circle storybook smoke/soul cloud with clean outer ink rim
+  function _drawCloudPuff(ctx, puffs, x, y, k, fill, ink) {
+    ctx.save();
+    ctx.translate(x, y);
+    // Pass 1: thick ink silhouette
+    ctx.fillStyle = ink;
+    for (const pf of puffs) {
+      const r = pf.r * (0.72 + 0.55 * k);
+      const px = pf.ox * (0.55 + 0.9 * k);
+      const py = pf.oy * (0.55 + 0.9 * k) - k * 14;
+      ctx.beginPath();
+      ctx.arc(px, py, Math.max(0.5, r + 2.2), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Pass 2: crisp warm cloud interior (merges circles cleanly!)
+    ctx.fillStyle = fill;
+    for (const pf of puffs) {
+      const r = pf.r * (0.72 + 0.55 * k);
+      const px = pf.ox * (0.55 + 0.9 * k);
+      const py = pf.oy * (0.55 + 0.9 * k) - k * 14;
+      ctx.beginPath();
+      ctx.arc(px, py, Math.max(0.5, r), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Pass 3: top-left highlight arcs
+    ctx.fillStyle = '#FFFFFF';
+    ctx.globalAlpha *= 0.55;
+    for (let i = 0; i < Math.min(3, puffs.length); i++) {
+      const pf = puffs[i];
+      const r = pf.r * (0.72 + 0.55 * k) * 0.42;
+      const px = pf.ox * (0.55 + 0.9 * k) - r * 0.45;
+      const py = pf.oy * (0.55 + 0.9 * k) - k * 14 - r * 0.45;
+      ctx.beginPath();
+      ctx.arc(px, py, Math.max(0.4, r), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Faceted jagged comic bolt polygon
+  function _buildBoltPolygon(segs, baseHalfW) {
+    const left = [];
+    const right = [];
+    const last = segs.length - 1;
+    for (let i = 0; i < segs.length; i++) {
+      const p = segs[i];
+      const t = i / Math.max(1, last);
+      const hw = Math.max(1.2, baseHalfW * (1 - t * 0.72));
+      left.push({ x: p.x - hw, y: p.y });
+      right.push({ x: p.x + hw, y: p.y });
+    }
+    return left.concat(right.reverse());
+  }
+
+  function _drawBoltShape(ctx, poly) {
+    if (!poly || poly.length < 3) return;
+    ctx.beginPath();
+    ctx.moveTo(poly[0].x, poly[0].y);
+    for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+    ctx.closePath();
+  }
+
+  // Shared helper to push safely within MAX_FX
+  function _push(arr, item) {
+    if (arr.length >= MAX_FX) arr.shift();
+    arr.push(item);
   }
 
   const FX = {
@@ -2255,87 +2405,402 @@
       });
     },
 
+    // Spiky comic starburst flash (gold/white for crit, warm ivory for normal)
+    starburst(x, y, isCrit, dir) {
+      const crit = !!isCrit;
+      _push(this.fx, {
+        type: 'starburst',
+        x, y,
+        dir: dir === -1 ? -1 : 1,
+        crit,
+        rot: Math.random() * Math.PI,
+        outerR: crit ? 23 : 14,
+        innerR: crit ? 10 : 6.5,
+        spikes: crit ? 10 : 7,
+        t: crit ? 0.24 : 0.17,
+        max: crit ? 0.24 : 0.17
+      });
+    },
+
+    // Handcrafted billowing death smoke/soul puff + rising golden sparkle
+    deathPuff(x, y, tintColor) {
+      const puffs = [];
+      const count = 6;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+        const dist = 5 + Math.random() * 9;
+        puffs.push({
+          ox: Math.cos(a) * dist,
+          oy: Math.sin(a) * dist * 0.65 - 6,
+          r: 7 + Math.random() * 5.5
+        });
+      }
+      puffs.push({ ox: 0, oy: -10, r: 10.5 });
+      _push(this.fx, {
+        type: 'deathpuff',
+        x, y,
+        puffs,
+        fill: tintColor || '#F6E9C9',
+        t: 0.52,
+        max: 0.52
+      });
+      // Rising golden coin sparkle
+      _push(this.fx, {
+        type: 'p',
+        shape: 'spark',
+        x, y: y - 14,
+        vx: (Math.random() - 0.5) * 26,
+        vy: -78,
+        g: 45,
+        t: 0.55,
+        max: 0.55,
+        col: '#FFE078',
+        r: 4.4,
+        rot: 0,
+        vr: 5.2
+      });
+    },
+
+    // Faceted cyan crystal splinters for ice/frost impacts
+    iceBurst(x, y, count) {
+      const n = Math.max(3, Math.min(14, count || 7));
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 45 + Math.random() * 95;
+        const dur = 0.34 + Math.random() * 0.18;
+        _push(this.fx, {
+          type: 'p',
+          shape: 'shard',
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - 28,
+          g: 210,
+          t: dur,
+          max: dur,
+          col: i % 2 === 0 ? '#7CE8FF' : '#D9F8FF',
+          r: 4.2 + Math.random() * 2.8,
+          rot: a,
+          vr: (Math.random() - 0.5) * 10
+        });
+      }
+    },
+
+    // Layered flame embers for fireball/dragon impacts
+    fireBurst(x, y, count) {
+      const n = Math.max(3, Math.min(14, count || 7));
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 38 + Math.random() * 88;
+        const dur = 0.32 + Math.random() * 0.22;
+        _push(this.fx, {
+          type: 'p',
+          shape: 'spark',
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - 52,
+          g: 130,
+          t: dur,
+          max: dur,
+          col: i % 3 === 0 ? '#FFE066' : (i % 3 === 1 ? '#FF6A1A' : '#DC443A'),
+          r: 3.4 + Math.random() * 2.6,
+          rot: Math.random() * Math.PI,
+          vr: (Math.random() - 0.5) * 8
+        });
+      }
+    },
+
     burst(x, y, color, count, speed) {
       const n = Math.max(1, Math.min(36, count || 8));
       const sp = speed || 95;
       const col = color || '#FFE078';
+      const lowCol = String(col).toLowerCase();
+
+      // Context-aware comic impact flair while staying 100% backward-compatible
+      if (lowCol === '#ffdd66' || lowCol === '#ffe078' || lowCol === '#ffe066') {
+        if (n >= 7) this.starburst(x, y, true, 1);
+      } else if (lowCol === '#ffffff' || lowCol === '#fff4cc' || lowCol === '#ffd8a6') {
+        if (n >= 4) this.starburst(x, y, false, 1);
+      } else if (lowCol === '#7ce8ff' || lowCol === '#38c8ff' || lowCol === '#8fe8ff') {
+        this.iceBurst(x, y, Math.min(8, Math.max(4, Math.round(n * 0.7))));
+        return;
+      } else if (lowCol === '#ff6a1a' || lowCol === '#ff7733' || lowCol === '#ff5a1a') {
+        this.fireBurst(x, y, Math.min(8, Math.max(4, Math.round(n * 0.7))));
+        return;
+      } else if (lowCol === '#c7a98b' || lowCol === '#d8c5aa' || lowCol === '#e8dcc4') {
+        // Enemy/ally defeat dust cloud feel
+        if (n >= 6) {
+          this.deathPuff(x, y, '#F6E9C9');
+          return;
+        }
+      }
+
       for (let i = 0; i < n; i++) {
-        if (this.fx.length >= MAX_FX) this.fx.shift();
         const a = Math.random() * Math.PI * 2;
-        const s = 22 + Math.random() * sp;
-        const dur = 0.34 + Math.random() * 0.24;
-        this.fx.push({
+        const s = 26 + Math.random() * sp;
+        const dur = 0.30 + Math.random() * 0.22;
+        _push(this.fx, {
           type: 'p',
+          shape: (i % 3 === 0) ? 'spark' : 'puff',
           x, y,
           vx: Math.cos(a) * s,
-          vy: Math.sin(a) * s - 30,
-          g: 230,
+          vy: Math.sin(a) * s - 32,
+          g: 235,
           t: dur,
           max: dur,
           col,
-          r: 2.4 + Math.random() * 2.6
+          r: 2.6 + Math.random() * 2.4,
+          rot: a,
+          vr: (Math.random() - 0.5) * 9
         });
       }
     },
 
     ring(x, y, color, rMax, lw) {
-      if (this.fx.length >= MAX_FX) this.fx.shift();
-      this.fx.push({
+      _push(this.fx, {
         type: 'ring',
         x, y,
-        r: 6,
+        r: 7,
         maxR: rMax || 42,
-        lw: lw || 3.4,
+        lw: lw || 3.8,
         t: 0.32,
         max: 0.32,
         col: color || '#FFE078'
       });
     },
 
+    // Sharp tapered crescent blade slash + 3 steel sparks
     slash(x, y, dir, color) {
-      if (this.fx.length >= MAX_FX) this.fx.shift();
-      this.fx.push({
+      const d = dir === -1 ? -1 : 1;
+      _push(this.fx, {
         type: 'slash',
         x, y,
-        dir: dir === -1 ? -1 : 1,
-        r: 24,
-        t: 0.2,
-        max: 0.2,
-        col: color || '#FFF4CC'
+        dir: d,
+        r: 25,
+        t: 0.21,
+        max: 0.21,
+        col: color || '#FFF8E1'
       });
+      // 3 crisp steel sparks shooting toward target
+      for (let i = 0; i < 3; i++) {
+        const ang = (i - 1) * 0.42 + (Math.random() - 0.5) * 0.16;
+        const sp = 75 + Math.random() * 55;
+        _push(this.fx, {
+          type: 'p',
+          shape: 'spark',
+          x: x + d * 12,
+          y: y + (i - 1) * 5,
+          vx: Math.cos(ang) * sp * d,
+          vy: Math.sin(ang) * sp - 18,
+          g: 160,
+          t: 0.18 + Math.random() * 0.08,
+          max: 0.24,
+          col: i === 1 ? '#FFFFFF' : '#FFE078',
+          r: 3.0 + (i === 1 ? 1.1 : 0),
+          rot: ang,
+          vr: 10 * d
+        });
+      }
     },
 
     pillar(x, y, color, label) {
-      if (this.fx.length >= MAX_FX) this.fx.shift();
-      this.fx.push({
+      _push(this.fx, {
         type: 'pillar',
         x, y,
         col: color || '#F5B222',
         label: label || '',
-        t: 0.85,
-        max: 0.85
+        t: 0.88,
+        max: 0.88
       });
+      // Orbiting diamond sparkles on summon pillar
+      for (let i = 0; i < 6; i++) {
+        _push(this.fx, {
+          type: 'p',
+          shape: 'spark',
+          x: x + (Math.random() - 0.5) * 34,
+          y: y - 10 - Math.random() * 48,
+          vx: (Math.random() - 0.5) * 40,
+          vy: -65 - Math.random() * 55,
+          g: 40,
+          t: 0.55 + Math.random() * 0.22,
+          max: 0.72,
+          col: '#FFFDF0',
+          r: 3.4 + Math.random() * 1.8,
+          rot: Math.random() * Math.PI,
+          vr: 6
+        });
+      }
     },
 
+    // Jagged comic thunderbolt pillar + ground scorch crack ring
     lightning(x, y) {
-      if (this.fx.length >= MAX_FX) this.fx.shift();
       const segs = [];
-      const topY = 30;
-      const steps = 6;
+      const topY = 24;
+      const steps = 7;
       for (let i = 0; i <= steps; i++) {
         const k = i / steps;
-        const jx = (i === 0 || i === steps) ? 0 : (Math.random() - 0.5) * 30;
-        segs.push({ x: x + jx, y: topY + (y - topY) * k });
+        const amp = (i === 0 || i === steps) ? 0 : (1 - k * 0.45) * 28;
+        const jx = (i % 2 === 0 ? -1 : 1) * (0.45 + Math.random() * 0.55) * amp;
+        segs.push({ x: x + (i === 0 || i === steps ? 0 : jx), y: topY + (y - topY) * k });
       }
-      this.fx.push({
+      const cracks = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + (Math.random() - 0.5) * 0.28;
+        const len = 18 + Math.random() * 16;
+        cracks.push({
+          mx: Math.cos(a + 0.14) * len * 0.5,
+          my: Math.sin(a + 0.14) * len * 0.24,
+          ex: Math.cos(a) * len,
+          ey: Math.sin(a) * len * 0.45
+        });
+      }
+      _push(this.fx, {
         type: 'bolt',
         x, y,
         segs,
-        t: 0.28,
-        max: 0.28
+        cracks,
+        t: 0.36,
+        max: 0.36
       });
-      this.ring(x, y, '#FFE078', 36, 3);
-      this.burst(x, y, '#FFE078', 8, 120);
+      this.starburst(x, y - 4, true, 1);
+      this.ring(x, y, '#FFE078', 42, 4);
+      this.burst(x, y, '#FFE078', 6, 120);
+    },
+
+    // Handcrafted storybook projectile renderer (usable from battle.js or standalone)
+    drawProjectile(ctx, p, x, y, ang) {
+      if (!ctx || !p) return;
+      const ink = _INK();
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang || 0);
+
+      if (p.kind === 'fire') {
+        // Layered comic teardrop flame + trailing ember sparks
+        ctx.beginPath();
+        ctx.moveTo(11, 0);
+        ctx.quadraticCurveTo(4, -9.5, -5, -6.2);
+        ctx.quadraticCurveTo(-13, -3, -15, 0);
+        ctx.quadraticCurveTo(-13, 3, -5, 6.2);
+        ctx.quadraticCurveTo(4, 9.5, 11, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#FF6A1A';
+        ctx.fill();
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+
+        // Mid flame layer
+        ctx.beginPath();
+        ctx.moveTo(8, 0);
+        ctx.quadraticCurveTo(3, -5.6, -4, -3.5);
+        ctx.lineTo(-9, 0);
+        ctx.lineTo(-4, 3.5);
+        ctx.quadraticCurveTo(3, 5.6, 8, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#FFA828';
+        ctx.fill();
+
+        // Bright sun-gold core
+        ctx.beginPath();
+        ctx.arc(2.5, 0, 3.6, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFF08A';
+        ctx.fill();
+
+        // Tiny trailing ember sparks
+        ctx.fillStyle = '#FFE066';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(-18, -3.5, 1.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(-15, 4.2, 1.4, 0, Math.PI * 2); ctx.fill();
+      } else if (p.kind === 'ice') {
+        // Faceted diamond icicle with crisp #241810 outline
+        ctx.beginPath();
+        ctx.moveTo(12, 0);
+        ctx.lineTo(1, -5.5);
+        ctx.lineTo(-10, -2.2);
+        ctx.lineTo(-12, 0);
+        ctx.lineTo(-10, 2.2);
+        ctx.lineTo(1, 5.5);
+        ctx.closePath();
+        ctx.fillStyle = '#47C9FF';
+        ctx.fill();
+        ctx.lineWidth = 2.0;
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+
+        // Top sunlit icy facet
+        ctx.beginPath();
+        ctx.moveTo(11, 0);
+        ctx.lineTo(1, -4.6);
+        ctx.lineTo(-9, -1.5);
+        ctx.lineTo(0, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#E0FAFF';
+        ctx.fill();
+
+        // Tiny crisp frost glint
+        _drawSpark(ctx, -14, -1.5, 2.3, 0.3, '#C9F6FF', ink);
+      } else {
+        // Real wooden arrow (emerald/white fletching for allies, purple energy fletching for 'dark' enemy arrows)
+        const isDark = p.kind === 'dark';
+
+        // Crisp wind-streak lines trailing arrow
+        ctx.strokeStyle = isDark ? 'rgba(194,125,255,0.75)' : 'rgba(255,255,255,0.78)';
+        ctx.lineWidth = 1.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-21, -3.5); ctx.lineTo(-12, -3.5);
+        ctx.moveTo(-19, 3.5);  ctx.lineTo(-11, 3.5);
+        ctx.stroke();
+
+        // Wooden shaft with ink outline
+        ctx.lineWidth = 4.6;
+        ctx.strokeStyle = ink;
+        ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(6, 0); ctx.stroke();
+
+        ctx.lineWidth = 2.1;
+        ctx.strokeStyle = isDark ? '#59425F' : '#C8925A';
+        ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(6, 0); ctx.stroke();
+
+        // Fletching feathers (emerald/white for allies, purple energy for skeleton enemy)
+        const fCol1 = isDark ? '#B96BFF' : '#43B85A';
+        const fCol2 = isDark ? '#E9CCFF' : '#FFFDF5';
+        ctx.lineWidth = 1.3;
+        ctx.strokeStyle = ink;
+        ctx.fillStyle = fCol1;
+        ctx.beginPath();
+        ctx.moveTo(-11.5, 0); ctx.lineTo(-16.5, -4.5); ctx.lineTo(-9.5, -4.2); ctx.lineTo(-6.5, 0);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = fCol2;
+        ctx.beginPath();
+        ctx.moveTo(-11.5, 0); ctx.lineTo(-16.5, 4.5); ctx.lineTo(-9.5, 4.2); ctx.lineTo(-6.5, 0);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Silver triangular arrowhead with ink border
+        ctx.beginPath();
+        ctx.moveTo(12.5, 0);
+        ctx.lineTo(3.5, -4.5);
+        ctx.lineTo(5.2, 0);
+        ctx.lineTo(3.5, 4.5);
+        ctx.closePath();
+        ctx.fillStyle = isDark ? '#DFB3FF' : '#DCE4EC';
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+
+        // Upper bevel highlight on arrowhead
+        ctx.beginPath();
+        ctx.moveTo(10.5, 0);
+        ctx.lineTo(4.6, -2.9);
+        ctx.lineTo(5.4, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+      }
+      ctx.restore();
     },
 
     confettiBurst(cx, cy, count) {
@@ -2383,7 +2848,6 @@
     banner(title, sub, color, dur) {
       if (!title) return;
       const d = Math.max(0.6, dur || 1.6);
-      // Keep max 2 queued banners so screen never stacks clutter
       if (this.banners.length >= 2) this.banners.shift();
       this.banners.push({
         title: String(title),
@@ -2397,7 +2861,6 @@
     update(dt) {
       const d = Math.min(0.05, Math.max(0, dt || 0));
 
-      // Shake decays continuously even during hitStop for snappy feel
       if (this.shakeAmount > 0) {
         this.shakeAmount = Math.max(0, this.shakeAmount - d * 28);
       }
@@ -2407,9 +2870,7 @@
         if (this._toast.t <= 0) this._toast = null;
       }
 
-      for (const b of this.banners) {
-        b.t -= d;
-      }
+      for (const b of this.banners) b.t -= d;
       this.banners = this.banners.filter(b => b.t > 0);
 
       for (const c of this.confetti) {
@@ -2422,10 +2883,9 @@
       }
       this.confetti = this.confetti.filter(c => c.t > 0);
 
-      // HitStop pauses world-space particles/coins/combat feel briefly
       if (this.hitStop > 0) {
         this.hitStop = Math.max(0, this.hitStop - d);
-        return true; // frozen
+        return true;
       }
 
       for (const f of this.fx) {
@@ -2434,6 +2894,7 @@
           f.x += f.vx * d;
           f.y += f.vy * d;
           f.vy += f.g * d;
+          if (f.vr) f.rot = (f.rot || 0) + f.vr * d;
         }
       }
       this.fx = this.fx.filter(f => f.t > 0);
@@ -2459,63 +2920,167 @@
 
     drawWorld(ctx) {
       if (!ctx) return;
+      const ink = _INK();
 
       for (const f of this.fx) {
         if (f.type === 'p') {
-          const a = Math.max(0, Math.min(1, (f.t / f.max) * 1.4));
+          const a = Math.max(0, Math.min(1, (f.t / f.max) * 1.5));
+          const rad = Math.max(0.8, f.r * (0.45 + 0.55 * a));
           ctx.globalAlpha = a;
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r * (0.5 + 0.5 * a), 0, Math.PI * 2);
-          ctx.fillStyle = f.col;
-          ctx.fill();
+          if (f.shape === 'spark') {
+            _drawSpark(ctx, f.x, f.y, rad, f.rot || 0, f.col, ink);
+          } else if (f.shape === 'shard') {
+            ctx.save();
+            ctx.translate(f.x, f.y);
+            ctx.rotate(f.rot || 0);
+            ctx.beginPath();
+            ctx.moveTo(rad * 1.5, 0);
+            ctx.lineTo(0, -rad * 0.65);
+            ctx.lineTo(-rad * 1.2, 0);
+            ctx.lineTo(0, rad * 0.65);
+            ctx.closePath();
+            ctx.fillStyle = f.col;
+            ctx.fill();
+            ctx.lineWidth = 1.4;
+            ctx.strokeStyle = ink;
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, rad, 0, Math.PI * 2);
+            ctx.fillStyle = f.col;
+            ctx.fill();
+            ctx.lineWidth = 1.2;
+            ctx.strokeStyle = ink;
+            ctx.stroke();
+          }
+        } else if (f.type === 'deathpuff') {
+          const k = 1 - f.t / f.max;
+          ctx.globalAlpha = Math.max(0, Math.min(1, (1 - k) * 1.65));
+          _drawCloudPuff(ctx, f.puffs, f.x, f.y, k, f.fill, ink);
+        } else if (f.type === 'starburst') {
+          const k = 1 - f.t / f.max;
+          const sc = k < 0.25 ? 0.5 + (k / 0.25) * 0.72 : 1.22 - (k - 0.25) * 0.48;
+          ctx.globalAlpha = Math.max(0, (1 - k) * 1.35);
+          _drawStarburst(
+            ctx, f.x, f.y,
+            f.outerR * sc, f.innerR * sc,
+            f.spikes, f.rot + k * 0.35,
+            f.crit ? '#F5B222' : '#FFE8C2',
+            '#FFFFFF',
+            ink
+          );
+          // Directional comic hit lines
+          if (f.crit) {
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = 2.6;
+            ctx.lineCap = 'round';
+            for (let i = 0; i < 4; i++) {
+              const a = (i * Math.PI) / 2 + 0.38;
+              const r0 = f.outerR * sc * 0.92;
+              const r1 = r0 + 8 * (1 - k * 0.5);
+              ctx.beginPath();
+              ctx.moveTo(f.x + Math.cos(a) * r0, f.y + Math.sin(a) * r0);
+              ctx.lineTo(f.x + Math.cos(a) * r1, f.y + Math.sin(a) * r1);
+              ctx.stroke();
+            }
+          }
         } else if (f.type === 'ring') {
           const k = 1 - f.t / f.max;
+          const rr = f.r + (f.maxR - f.r) * k;
+          const w = Math.max(1.2, f.lw * (1 - k * 0.45));
           ctx.globalAlpha = Math.max(0, 1 - k);
+          // Crisp dark ink outer contour
           ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r + (f.maxR - f.r) * k, 0, Math.PI * 2);
-          ctx.lineWidth = Math.max(1, f.lw * (1 - k * 0.45));
+          ctx.arc(f.x, f.y, rr, 0, Math.PI * 2);
+          ctx.lineWidth = w + 3.2;
+          ctx.strokeStyle = ink;
+          ctx.stroke();
+          // Vibrant color band
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, rr, 0, Math.PI * 2);
+          ctx.lineWidth = w;
           ctx.strokeStyle = f.col;
           ctx.stroke();
+          // Bright top-left glint arc
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, rr, -2.5, -1.1);
+          ctx.lineWidth = Math.max(0.8, w * 0.42);
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.stroke();
         } else if (f.type === 'slash') {
+          // Sharp tapered crescent blade slash with ivory core & #241810 ink border
           const k = 1 - f.t / f.max;
+          const rOut = f.r + k * 7;
+          const rIn = Math.max(4, rOut - (13.5 * (1 - k * 0.55)));
+          const a0 = -1.22 + k * 0.36;
+          const a1 = 0.96 + k * 0.22;
+          const cx = -5;
           ctx.save();
           ctx.translate(f.x, f.y);
           ctx.scale(f.dir, 1);
-          ctx.globalAlpha = Math.max(0, 1 - k);
-          ctx.lineCap = 'round';
-          // Outer ink edge for crisp storybook feel
-          ctx.strokeStyle = _INK();
-          ctx.lineWidth = 8.5 * (1 - k * 0.45);
+          ctx.globalAlpha = Math.max(0, 1 - k * 0.92);
+
           ctx.beginPath();
-          ctx.arc(-6, 0, f.r + k * 4, -1.15 + k * 0.45, 0.95 + k * 0.25);
+          ctx.arc(cx, 0, rOut, a0, a1, false);
+          ctx.arc(cx - 4, 0, rIn, a1, a0, true);
+          ctx.closePath();
+
+          ctx.fillStyle = f.col || '#FFF8E1';
+          ctx.fill();
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 2.6;
+          ctx.strokeStyle = ink;
           ctx.stroke();
-          // Bright inner crescent
-          ctx.strokeStyle = f.col;
-          ctx.lineWidth = 4.6 * (1 - k * 0.45);
+
+          // Bright pure ivory leading edge streak
           ctx.beginPath();
-          ctx.arc(-6, 0, f.r + k * 4, -1.15 + k * 0.45, 0.95 + k * 0.25);
+          ctx.arc(cx, 0, rOut - 2.0, a0 + 0.14, a1 - 0.12, false);
+          ctx.lineWidth = Math.max(1, 2.8 * (1 - k * 0.6));
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineCap = 'round';
           ctx.stroke();
           ctx.restore();
         } else if (f.type === 'pillar') {
           const a = Math.max(0, f.t / f.max);
-          const halfW = 28 * (0.4 + 0.6 * a);
-          const topY = 40;
-          const beamH = Math.max(20, f.y - topY);
-          // Outer glow beam
-          ctx.globalAlpha = a * 0.46;
-          ctx.fillStyle = f.col;
-          ctx.fillRect(f.x - halfW, topY, halfW * 2, beamH);
-          // Bright inner core
-          ctx.globalAlpha = a * 0.62;
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(f.x - halfW * 0.35, topY, halfW * 0.7, beamH);
-          // Ground ring base
-          ctx.globalAlpha = a * 0.85;
-          ctx.strokeStyle = f.col;
-          ctx.lineWidth = 3;
+          const halfW = 28 * (0.45 + 0.55 * a);
+          const topY = 32;
+          ctx.save();
+          // Tapered inked sun-beam cone
+          ctx.globalAlpha = a * 0.52;
           ctx.beginPath();
-          ctx.ellipse(f.x, f.y, 30 * (1.2 - a * 0.3), 10 * (1.2 - a * 0.3), 0, 0, Math.PI * 2);
+          ctx.moveTo(f.x - halfW * 0.62, topY);
+          ctx.lineTo(f.x + halfW * 0.62, topY);
+          ctx.lineTo(f.x + halfW * 1.15, f.y);
+          ctx.lineTo(f.x - halfW * 1.15, f.y);
+          ctx.closePath();
+          ctx.fillStyle = f.col;
+          ctx.fill();
+
+          // Crisp vertical ivory core ray
+          ctx.globalAlpha = a * 0.72;
+          ctx.beginPath();
+          ctx.moveTo(f.x - halfW * 0.22, topY);
+          ctx.lineTo(f.x + halfW * 0.22, topY);
+          ctx.lineTo(f.x + halfW * 0.42, f.y);
+          ctx.lineTo(f.x - halfW * 0.42, f.y);
+          ctx.closePath();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fill();
+
+          // Ground inked magic seal ellipse
+          const rx = 32 * (1.2 - a * 0.28);
+          const ry = 10.5 * (1.2 - a * 0.28);
+          ctx.globalAlpha = a * 0.9;
+          ctx.beginPath();
+          ctx.ellipse(f.x, f.y, rx, ry, 0, 0, Math.PI * 2);
+          ctx.lineWidth = 4.6;
+          ctx.strokeStyle = ink;
           ctx.stroke();
+          ctx.lineWidth = 2.4;
+          ctx.strokeStyle = f.col;
+          ctx.stroke();
+          ctx.restore();
 
           if (f.label) {
             ctx.globalAlpha = Math.min(1, a * 1.8);
@@ -2523,21 +3088,49 @@
           }
         } else if (f.type === 'bolt') {
           const a = Math.max(0, f.t / f.max);
-          ctx.globalAlpha = a;
-          const segs = f.segs || [{ x: f.x, y: 30 }, { x: f.x, y: f.y }];
-          // Outer gold glow
+          const segs = f.segs || [{ x: f.x, y: 24 }, { x: f.x, y: f.y }];
+          const poly = _buildBoltPolygon(segs, 9.5 * (0.55 + 0.45 * a));
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, a * 1.35);
+
+          // Ground scorch mark + jagged comic crack lines
+          ctx.beginPath();
+          ctx.ellipse(f.x, f.y + 1, 22, 8, 0, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(36,24,16,0.68)';
+          ctx.fill();
+          ctx.lineWidth = 2.0;
+          ctx.strokeStyle = ink;
+          ctx.stroke();
+
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 2.1;
+          ctx.lineCap = 'round';
+          for (const cr of (f.cracks || [])) {
+            ctx.beginPath();
+            ctx.moveTo(f.x, f.y + 1);
+            ctx.lineTo(f.x + cr.mx, f.y + 1 + cr.my);
+            ctx.lineTo(f.x + cr.ex, f.y + 1 + cr.ey);
+            ctx.stroke();
+          }
+
+          // Outer jagged ink contour
+          _drawBoltShape(ctx, poly);
+          ctx.fillStyle = '#FFE055';
+          ctx.fill();
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 3.2;
+          ctx.strokeStyle = ink;
+          ctx.stroke();
+
+          // Electric white core zig-zag
           ctx.beginPath();
           ctx.moveTo(segs[0].x, segs[0].y);
           for (let i = 1; i < segs.length; i++) ctx.lineTo(segs[i].x, segs[i].y);
-          ctx.strokeStyle = '#FFE078';
-          ctx.lineWidth = 6.5 * a + 1.5;
-          ctx.lineJoin = 'round';
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = Math.max(1.4, 3.6 * a);
           ctx.lineCap = 'round';
           ctx.stroke();
-          // Inner white core
-          ctx.strokeStyle = '#FFFFFF';
-          ctx.lineWidth = 2.4 * a + 0.6;
-          ctx.stroke();
+          ctx.restore();
         }
         ctx.globalAlpha = 1;
       }
@@ -2578,7 +3171,7 @@
         ctx.globalAlpha = a;
         ctx.fillStyle = c.col;
         ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
-        ctx.lineWidth = 0.9;
+        ctx.lineWidth = 1.0;
         ctx.strokeStyle = ink;
         ctx.strokeRect(-c.w / 2, -c.h / 2, c.w, c.h);
         ctx.restore();
@@ -2602,22 +3195,18 @@
 
         ctx.save();
         ctx.globalAlpha = alpha;
-        // Drop shadow lip
         _rrect(ctx, bx, by + 5, bw, bh, 14);
         ctx.fillStyle = 'rgba(36,24,16,0.55)';
         ctx.fill();
-        // Main inked ribbon plate
         _rrect(ctx, bx, by, bw, bh, 14);
         ctx.fillStyle = b.color;
         ctx.fill();
         ctx.lineWidth = 3;
         ctx.strokeStyle = ink;
         ctx.stroke();
-        // Top highlight strip
         _rrect(ctx, bx + 10, by + 4, bw - 20, 6, 3);
         ctx.fillStyle = 'rgba(255,255,255,0.34)';
         ctx.fill();
-        // Corner gold rivets
         ctx.fillStyle = '#FFE078';
         for (const rx of [bx + 12, bx + bw - 12]) {
           ctx.beginPath(); ctx.arc(rx, by + bh / 2, 3.2, 0, Math.PI * 2); ctx.fill();
@@ -3744,11 +4333,31 @@
       return;
     }
 
-    const sw = img.width;
-    const sh = img.height;
-    const sc = targetH / sh;
-    const dw = sw * sc;
-    const dh = sh * sc;
+    const isSheet = !!(o.sheetCols && o.sheetRows && o.sheetCols > 0 && o.sheetRows > 0);
+    let sx0 = 0;
+    let sy0 = 0;
+    let sw = img.width;
+    let sh = img.height;
+    if (isSheet) {
+      const fw = img.width / o.sheetCols;
+      const fh = img.height / o.sheetRows;
+      const totalFrames = o.sheetCols * o.sheetRows;
+      const frameIdx = Math.max(0, Math.floor(o.frameIdx || 0)) % totalFrames;
+      const col = frameIdx % o.sheetCols;
+      const row = Math.floor(frameIdx / o.sheetCols);
+      sx0 = col * fw;
+      sy0 = row * fh;
+      sw = fw;
+      sh = fh;
+    }
+
+    const drawScaleH = isSheet ? (o.sheetScale || 1.12) : 1;
+    const dh = targetH * drawScaleH;
+    const dw = dh * (sw / sh);
+
+    const hurtF = (o.hurtFlash && o.hurtFlash > 0) ? Math.min(1, Number(o.hurtFlash)) : 0;
+    const recoilDir = o.facing === 'right' ? -1 : (o.facing === 'left' ? 1 : (useFlip ? 1 : -1));
+    const recoilX = hurtF > 0 ? recoilDir * hurtF * 4.5 : 0;
 
     ctx.save();
     if (alpha !== undefined && alpha !== 1) ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
@@ -3758,7 +4367,7 @@
       ctx.save();
       ctx.fillStyle = o.shadowColor || 'rgba(36,24,16,0.34)';
       ctx.beginPath();
-      ctx.ellipse(x, y + (o.shadowOffsetY || 0), dw * 0.36 * (o.shadowScale || 1), Math.max(4, dh * 0.11), 0, 0, Math.PI * 2);
+      ctx.ellipse(x + recoilX * 0.4, y + (o.shadowOffsetY || 0), dw * 0.36 * (o.shadowScale || 1), Math.max(4, dh * 0.11), 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -3771,7 +4380,7 @@
       const ry = dh * (star >= 3 ? 0.2 : 0.16) * pulse;
 
       ctx.save();
-      ctx.translate(x, y);
+      ctx.translate(x + recoilX * 0.5, y);
       // Soft radial glow behind body
       const rg = ctx.createRadialGradient(0, -dh * 0.46, dh * 0.08, 0, -dh * 0.46, dh * (star >= 3 ? 0.72 : 0.56));
       rg.addColorStop(0, star >= 3 ? 'rgba(255,214,70,0.52)' : 'rgba(255,228,112,0.36)');
@@ -3800,18 +4409,21 @@
 
     // Draw the sprite
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(x + recoilX, y);
     if (o.tilt) ctx.rotate(o.tilt);
     ctx.scale((o.sx || 1) * (useFlip ? -1 : 1), o.sy || 1);
-    ctx.drawImage(img, 0, 0, sw, sh, -dw / 2, -dh, dw, dh);
+    ctx.drawImage(img, sx0, sy0, sw, sh, -dw / 2, -dh, dw, dh);
 
-    // Hit flash highlight (pure Canvas 2D, no DOM canvas allocation)
-    if (o.hitFlash) {
-      const fi = typeof o.hitFlash === 'number' ? Math.min(1, o.hitFlash) : 0.72;
+    // Hit/hurt flash highlight (pure Canvas 2D, no DOM canvas allocation, no box artifacts)
+    const flashAmt = Math.max(
+      o.hitFlash ? (typeof o.hitFlash === 'number' ? Math.min(1, o.hitFlash) : 0.72) : 0,
+      hurtF
+    );
+    if (flashAmt > 0) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha *= fi * 0.75;
-      ctx.drawImage(img, 0, 0, sw, sh, -dw / 2, -dh, dw, dh);
+      ctx.globalAlpha *= flashAmt * (hurtF > 0 ? 0.85 : 0.75);
+      ctx.drawImage(img, sx0, sy0, sw, sh, -dw / 2, -dh, dw, dh);
       ctx.restore();
     }
     ctx.restore();
@@ -4256,6 +4868,12 @@
     if (typeof F.confettiBurst === 'function') F.confettiBurst(cx, cy, count);
   }
 
+  function fxDeathPuff(x, y, isEnemy) {
+    const F = FX();
+    if (typeof F.deathPuff === 'function') F.deathPuff(x, y, isEnemy);
+    else fxBurst(x, y, isEnemy ? '#c29cff' : '#87c9ff', 9, 85);
+  }
+
   function recordStat(key, delta) {
     const S = saveObj();
     if (!S.stats) S.stats = { wins: 0, totalSummons: 0, bestCombo: 0, mythicPulled: 0, seenUnits: {}, seenEnemies: {} };
@@ -4378,6 +4996,7 @@
       x, y,
       hp, max: hp, cd: 0.22, walk: Math.random() * 6,
       atkT: 0, hitT: 0, slowT: 0, burnT: 0,
+      animPhase: Math.random() * 4, attackAnimT: 0, hurtT: 0,
       spawnT: 0.30, stepPrev: 0, dying: 0,
       evolveGlow: st >= 2 ? 1 : 0
     };
@@ -4724,6 +5343,7 @@
       side: -1, def, mul, x, y,
       hp, max: hp, cd: 0.4, walk: Math.random() * 6,
       atkT: 0, hitT: 0, slowT: 0, burnT: 0,
+      animPhase: Math.random() * 4, attackAnimT: 0, hurtT: 0,
       spawnT: 0.25, stepPrev: 0, dying: 0,
       // Boss telegraph & phase burst state
       atkCount: 0, bossWindup: 0, bossRingR: 0,
@@ -4989,7 +5609,9 @@
         if (o.side !== u.side && o.hp > 0 && o.dying === 0 && Math.hypot(o.x - tgt.x, o.y - tgt.y) <= u.def.splash) {
           o.hp -= dmg;
           o.hitT = 0.12;
-          if (u.def.knock) o.x = Math.min(ENEMY_SPAWN_X + 16, Math.max(PLAYER_SPAWN_X - 16, o.x + u.side * u.def.knock));
+          o.hurtT = 0.14;
+          const kb = u.def.knock || 3;
+          o.x = Math.min(ENEMY_SPAWN_X + 16, Math.max(PLAYER_SPAWN_X - 16, o.x + u.side * kb));
           if (u.side === 1 && B.buff.burn > 0) o.burnT = Math.max(o.burnT || 0, 2.5);
           checkBossPhaseBursts(o);
         }
@@ -4997,7 +5619,9 @@
     } else {
       tgt.hp -= dmg;
       tgt.hitT = 0.12;
-      if (u.def.knock) tgt.x = Math.min(ENEMY_SPAWN_X + 16, Math.max(PLAYER_SPAWN_X - 16, tgt.x + u.side * u.def.knock));
+      tgt.hurtT = 0.14;
+      const kb = u.def.knock || 3;
+      tgt.x = Math.min(ENEMY_SPAWN_X + 16, Math.max(PLAYER_SPAWN_X - 16, tgt.x + u.side * kb));
       if (u.side === 1 && B.buff.burn > 0) tgt.burnT = Math.max(tgt.burnT || 0, 2.5);
       checkBossPhaseBursts(tgt);
     }
@@ -5153,6 +5777,8 @@
       u.spawnT = Math.max(0, u.spawnT - dt);
       u.hitT = Math.max(0, u.hitT - dt);
       u.atkT = Math.max(0, u.atkT - dt);
+      u.attackAnimT = Math.max(0, (u.attackAnimT || 0) - dt);
+      u.hurtT = Math.max(0, (u.hurtT || 0) - dt);
       u.slowT = Math.max(0, u.slowT - dt);
 
       // Burn DoT from API synergy
@@ -5178,10 +5804,12 @@
             if (o.side === 1 && o.hp > 0 && o.dying === 0 && Math.hypot(o.x - (u.x - 18), o.y - u.y) <= 84) {
               o.hp -= slamDmg;
               o.hitT = 0.2;
+              o.hurtT = 0.14;
               o.x = Math.max(PLAYER_SPAWN_X - 18, o.x - 26);
             }
           }
           u.atkT = 0.32;
+          u.attackAnimT = 0.52;
           u.cd = u.def.cd;
         }
         continue;
@@ -5208,6 +5836,7 @@
       u.cd -= dt * slowFactor * hasteFactor;
 
       if (tgt && best <= u.def.range) {
+        u.animPhase = (u.animPhase || 0) + dt * 1.2;
         if (u.cd <= 0) {
           // Boss telegraphs AoE slam on every 3rd attack!
           if (u.def.boss) {
@@ -5221,6 +5850,7 @@
           }
           u.cd = u.def.cd;
           u.atkT = 0.26;
+          u.attackAnimT = 0.52;
           const starM = u.side === 1 ? (STAR_STAT_MULT[u.star || 1] || 1.0) : 1.0;
           const baseDmg = u.side === 1
             ? u.def.dmg * unitPow(u.def) * (1 + B.buff.atk) * starM
@@ -5242,9 +5872,11 @@
           }
         }
       } else if (dB <= u.def.range) {
+        u.animPhase = (u.animPhase || 0) + dt * 1.2;
         if (u.cd <= 0) {
           u.cd = u.def.cd;
           u.atkT = 0.26;
+          u.attackAnimT = 0.52;
           const starM = u.side === 1 ? (STAR_STAT_MULT[u.star || 1] || 1.0) : 1.0;
           const dmg = u.side === 1
             ? u.def.dmg * unitPow(u.def) * (1 + B.buff.atk) * starM
@@ -5267,6 +5899,7 @@
         u.x += u.side * u.def.spd * slowFactor * dt;
         const prevSin = Math.sin(u.walk * 9.5);
         u.walk += dt * slowFactor;
+        u.animPhase = (u.animPhase || 0) + dt * slowFactor * 3.8;
         const curSin = Math.sin(u.walk * 9.5);
         if (u.def.id !== 'dragon' && prevSin > 0 && curSin <= 0) {
           fxBurst(u.x - u.side * 8, u.y, '#d9c29c', 1, 20);
@@ -5292,6 +5925,8 @@
             if (o.side !== p.side && o.hp > 0 && o.dying === 0 && Math.hypot(o.x - p.tx, o.y - p.ty) <= p.splash + 16) {
               o.hp -= p.dmg;
               o.hitT = 0.12;
+              o.hurtT = 0.14;
+              o.x = Math.min(ENEMY_SPAWN_X + 16, Math.max(PLAYER_SPAWN_X - 16, o.x + p.side * 2.5));
               if (p.slow > 0) o.slowT = Math.max(o.slowT, p.slow);
               if (p.side === 1 && B.buff.burn > 0) o.burnT = Math.max(o.burnT || 0, 2.5);
               checkBossPhaseBursts(o);
@@ -5308,6 +5943,8 @@
           if (hit) {
             hit.hp -= p.dmg;
             hit.hitT = 0.12;
+            hit.hurtT = 0.14;
+            hit.x = Math.min(ENEMY_SPAWN_X + 16, Math.max(PLAYER_SPAWN_X - 16, hit.x + p.side * 2.5));
             fxBurst(hit.x, hit.y - 16, p.kind === 'arrow' ? '#92ff73' : '#c27dff', 4, 55);
             if (p.crit) fxFloat(hit.x, hit.y - 34, Math.round(p.dmg) + '!', '#ffe078', 15, true);
             checkBossPhaseBursts(hit);
@@ -5322,7 +5959,10 @@
       if (u.hp <= 0 && !u.dead) {
         u.dead = true;
         u.dying = 0.28;
-        fxBurst(u.x, u.y - 16, u.side === 1 ? '#87c9ff' : '#c29cff', u.def.boss ? 26 : 9, u.def.boss ? 155 : 85);
+        fxDeathPuff(u.x, u.y - 16, u.side === -1);
+        if (u.def.boss) {
+          fxBurst(u.x, u.y - 16, '#c29cff', 26, 155);
+        }
         if (u.side === -1) {
           // Combo escalation
           B.combo = Math.min(COMBO_MAX, (B.combo || 0) + 1);
@@ -5373,10 +6013,10 @@
     const d = {
       t: 0,
       units: [
-        { side: 1, def: cat, x: 112, y: ly - 6,  baseX: 112, walk: 0.4, atkT: 0, cd: 1.1 },
-        { side: 1, def: fox, x: 146, y: ly + 14, baseX: 146, walk: 1.8, atkT: 0, cd: 1.6 },
-        { side: -1, def: gob, x: 266, y: ly - 4, baseX: 266, walk: 0.9, atkT: 0, cd: 1.3 },
-        { side: -1, def: gob, x: 294, y: ly + 12, baseX: 294, walk: 2.2, atkT: 0, cd: 1.7 }
+        { side: 1, def: cat, x: 112, y: ly - 6,  baseX: 112, walk: 0.4, atkT: 0, cd: 1.1, animPhase: Math.random() * 4, attackAnimT: 0, hurtT: 0 },
+        { side: 1, def: fox, x: 146, y: ly + 14, baseX: 146, walk: 1.8, atkT: 0, cd: 1.6, animPhase: Math.random() * 4, attackAnimT: 0, hurtT: 0 },
+        { side: -1, def: gob, x: 266, y: ly - 4, baseX: 266, walk: 0.9, atkT: 0, cd: 1.3, animPhase: Math.random() * 4, attackAnimT: 0, hurtT: 0 },
+        { side: -1, def: gob, x: 294, y: ly + 12, baseX: 294, walk: 2.2, atkT: 0, cd: 1.7, animPhase: Math.random() * 4, attackAnimT: 0, hurtT: 0 }
       ],
       sparks: []
     };
@@ -5411,13 +6051,17 @@
 
     for (const u of d.units) {
       u.walk += dt;
+      u.animPhase = (u.animPhase || 0) + dt * 3.0;
       u.atkT = Math.max(0, u.atkT - dt);
+      u.attackAnimT = Math.max(0, (u.attackAnimT || 0) - dt);
+      u.hurtT = Math.max(0, (u.hurtT || 0) - dt);
       u.cd -= dt;
       // Gentle looping skirmish patrol around the center bridge
       u.x = u.baseX + Math.sin(d.t * 0.9 + (u.side === 1 ? 0 : 1.5)) * 18;
       if (u.cd <= 0) {
         u.cd = 1.2 + Math.random() * 0.9;
         u.atkT = 0.24;
+        u.attackAnimT = 0.52;
       }
     }
   }
@@ -5649,17 +6293,34 @@
       for (let i = 0; i < sorted.length; i++) {
         const u = sorted[i];
         const def = u.def || {};
-        const spr = IMG[def.img];
-        const isAtk = (u.atkT || 0) > 0;
-        const bob = Math.abs(Math.sin((u.walk || 0) * 6.5)) * 4.5;
-        const lunge = isAtk ? (u.side === 1 ? 6 : -6) * Math.sin((u.atkT / 0.24) * Math.PI) : 0;
-        const tilt = isAtk ? (u.side === 1 ? 0.14 : -0.14) : Math.sin((u.walk || 0) * 6.5) * 0.04;
+        const sheetImg = def.sheet ? IMG[def.sheet] : null;
+        const useSheet = !!(sheetImg && sheetImg.width > 0 && sheetImg.height > 0);
+        const spr = useSheet ? sheetImg : IMG[def.img];
+        const atkAnim = (u.attackAnimT !== undefined ? u.attackAnimT : (u.atkT || 0));
+        const isAtk = atkAnim > 0;
+        let frameIdx = 0;
+        if (useSheet) {
+          if (isAtk) {
+            const denom = u.attackAnimT !== undefined ? 0.52 : 0.24;
+            const prog = 1 - Math.min(1, atkAnim / denom);
+            frameIdx = 4 + Math.min(3, Math.floor(prog * 4));
+          } else {
+            const ph = (u.animPhase !== undefined) ? u.animPhase : (u.walk || 0);
+            frameIdx = Math.floor(ph * 6.5) % 4;
+          }
+        }
+        const bob = useSheet ? 0 : Math.abs(Math.sin((u.walk || 0) * 6.5)) * 4.5;
+        const lunge = isAtk ? (u.side === 1 ? 4 : -4) * Math.sin(Math.min(1, atkAnim / (useSheet ? 0.52 : 0.24)) * Math.PI) : 0;
+        const tilt = useSheet ? 0 : (isAtk ? (u.side === 1 ? 0.14 : -0.14) : Math.sin((u.walk || 0) * 6.5) * 0.04);
         const h = (def.size || 52) * 0.96;
         const facing = u.side === 1 ? 'right' : 'left';
         const nativeDir = def.nativeDir || facing;
 
         G.drawSprite(ctx, spr, u.x + lunge, u.y - bob, h, false, 1, {
-          key: def.img,
+          key: useSheet ? def.sheet : def.img,
+          sheetCols: useSheet ? 4 : undefined,
+          sheetRows: useSheet ? 2 : undefined,
+          frameIdx: useSheet ? frameIdx : undefined,
           nativeDir,
           facing,
           tilt,
@@ -6645,6 +7306,11 @@
       const y = p.y + (p.ty - p.y) * k - Math.sin(k * Math.PI) * 28;
       const ang = Math.atan2(p.ty - p.y - Math.cos(k * Math.PI) * 28 * 0.55, p.tx - p.x);
 
+      if (typeof FX().drawProjectile === 'function') {
+        FX().drawProjectile(ctx, p, x, y, ang);
+        continue;
+      }
+
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(ang);
@@ -6854,12 +7520,27 @@
     for (const u of sorted) {
       const def = u.def;
       if (!def) continue;
-      const img = IMG[def.img];
+      const sheetImg = def.sheet ? IMG[def.sheet] : null;
+      const useSheet = !!(sheetImg && sheetImg.width > 0 && sheetImg.height > 0);
+      const img = useSheet ? sheetImg : IMG[def.img];
       const baseSize = (def.size || 54) * (u.sizeMult || 1);
       const isDragon = def.id === 'dragon';
       const star = u.star || 1;
       const nativeDir = def.nativeDir || (u.side === 1 ? 'right' : 'left');
       const facing = u.side === 1 ? 'right' : 'left';
+
+      // Sprite sheet frame selection (4x2: Row 0 walk 0..3, Row 1 attack 4..7)
+      let frameIdx = 0;
+      const atkAnim = (u.attackAnimT !== undefined) ? u.attackAnimT : 0;
+      if (useSheet) {
+        if (atkAnim > 0) {
+          const progress = 1 - Math.min(1, atkAnim / 0.52);
+          frameIdx = 4 + Math.min(3, Math.floor(progress * 4));
+        } else {
+          const ph = (u.animPhase !== undefined) ? u.animPhase : (u.walk || 0);
+          frameIdx = Math.floor(ph * 6.5) % 4;
+        }
+      }
 
       // Elastic spawn pop
       let sx = 1, sy = 1;
@@ -6870,23 +7551,29 @@
         sy = pop;
       }
 
-      // Bouncy walk & attack lunge (only ally_dragon hovers)
-      const walkBob = u.dying > 0 ? 0 : Math.abs(Math.sin((u.walk || 0) * 9.5)) * (isDragon ? 4 : 5.5);
-      const hover = isDragon ? 10 + Math.sin(T * 5 + u.x * 0.05) * 3.5 : 0;
-      const lunge = u.atkT > 0 ? Math.sin((u.atkT / 0.26) * Math.PI) * 9 * u.side : 0;
+      // Clean natural motion for hand-drawn sprite sheets; fallback bounce/tilt for static sprites
+      const walkBob = (useSheet || u.dying > 0) ? 0 : Math.abs(Math.sin((u.walk || 0) * 9.5)) * (isDragon ? 4 : 5.5);
+      const hover = isDragon ? (useSheet ? (8 + Math.sin(T * 4 + u.x * 0.05) * 2.5) : (10 + Math.sin(T * 5 + u.x * 0.05) * 3.5)) : 0;
+      const lunge = useSheet
+        ? (atkAnim > 0 ? Math.sin(Math.min(1, atkAnim / 0.52) * Math.PI) * 3.5 * u.side : 0)
+        : (u.atkT > 0 ? Math.sin((u.atkT / 0.26) * Math.PI) * 9 * u.side : 0);
       const tilt = u.dying > 0
         ? (1 - u.dying / 0.28) * 1.45 * -u.side
-        : (u.atkT > 0 ? 0.14 * u.side : Math.sin((u.walk || 0) * 9.5) * 0.05);
+        : (useSheet ? 0 : (u.atkT > 0 ? 0.14 * u.side : Math.sin((u.walk || 0) * 9.5) * 0.05));
       const alpha = u.dying > 0 ? Math.max(0, u.dying / 0.28) : 1;
 
       const drawX = u.x + lunge;
       const drawY = u.y - walkBob - hover;
 
       G.drawSprite(ctx, img, drawX, drawY, baseSize, false, alpha, {
-        key: def.img,
+        key: useSheet ? def.sheet : def.img,
+        sheetCols: useSheet ? 4 : undefined,
+        sheetRows: useSheet ? 2 : undefined,
+        frameIdx: useSheet ? frameIdx : undefined,
         nativeDir: nativeDir,
         facing: facing,
         star: u.side === 1 ? star : 1,
+        hurtFlash: u.hurtT || 0,
         hitFlash: u.hitT > 0 ? 0.85 : 0,
         auraColor: (u.side === 1 && isFever && star < 2) ? 'rgba(255,214,70,0.65)' : undefined,
         tilt: tilt,

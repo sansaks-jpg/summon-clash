@@ -1,46 +1,15 @@
-Summon Clash UI Icons - Open-Source Attribution
-================================================
+Summon Clash — Painted RPG & UI Icons (assets/icons/)
+====================================================
 
-Source: Lucide Icons (https://github.com/lucide-icons/lucide)
-License: ISC License (with select icons derived from Feather Icons under MIT License)
-Copyright (c) 2026 Lucide Icons and Contributors
-Copyright (c) 2013-present Cole Bemis (Feather Icons)
+All 28 icon PNGs (64x64 RGBA, 256-color FASTOCTREE quantized, total 67.9 KB)
+were sliced from custom Flow AI generated sprite sheets with border flood-fill,
+enclosed-hole transparency cleanup, and anti-aliased white-halo decontamination:
 
-Modifications: Rendered to 48x48 transparent PNGs with warm storybook
-dark-ink (#241810) outlines and custom game palette fills.
+- Sheet A (4x4, 16 combat/skill icons): Fantasy_RPG_game_icon_sheet_7c8689d0.jpg
+  icon_coin, icon_gem, icon_elixir, icon_sword, icon_shield, icon_crown,
+  icon_star, icon_star_empty, icon_bolt, icon_fire, icon_ice, icon_skull,
+  icon_heart, icon_clover, icon_castle, icon_book
 
-Icon Mapping:
-  - icon_coin.png <- lucide/icons/coins.svg (936 B)
-  - icon_gem.png <- lucide/icons/gem.svg (941 B)
-  - icon_elixir.png <- lucide/icons/droplet.svg (767 B)
-  - icon_sword.png <- lucide/icons/sword.svg (791 B)
-  - icon_shield.png <- lucide/icons/shield.svg (716 B)
-  - icon_crown.png <- lucide/icons/crown.svg (851 B)
-  - icon_star.png <- lucide/icons/star.svg (891 B)
-  - icon_star_empty.png <- lucide/icons/star.svg (955 B)
-  - icon_bolt.png <- lucide/icons/zap.svg (761 B)
-  - icon_fire.png <- lucide/icons/flame.svg (785 B)
-  - icon_ice.png <- lucide/icons/snowflake.svg (884 B)
-  - icon_skull.png <- lucide/icons/skull.svg (893 B)
-  - icon_heart.png <- lucide/icons/heart.svg (764 B)
-  - icon_gear.png <- lucide/icons/settings.svg (785 B)
-  - icon_sound_on.png <- lucide/icons/volume-2.svg (816 B)
-  - icon_sound_off.png <- lucide/icons/volume-x.svg (746 B)
-  - icon_music.png <- lucide/icons/eighth-notes.svg (1008 B)
-  - icon_play.png <- lucide/icons/play.svg (639 B)
-  - icon_pause.png <- lucide/icons/pause.svg (565 B)
-  - icon_video.png <- lucide/icons/video.svg (637 B)
-  - icon_castle.png <- lucide/icons/castle.svg (1008 B)
-  - icon_book.png <- lucide/icons/book-open.svg (826 B)
-  - icon_share.png <- lucide/icons/share-2.svg (819 B)
-  - icon_gift.png <- lucide/icons/gift.svg (770 B)
-  - icon_lock.png <- lucide/icons/lock.svg (921 B)
-  - icon_check.png <- lucide/icons/check.svg (620 B)
-  - icon_swap.png <- lucide/icons/arrow-left-right.svg (818 B)
-  - icon_clover.png <- lucide/icons/clover.svg (849 B)
-
-Full ISC License:
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
-THE SOFTWARE IS PROVIDED 'AS IS' AND THE AUTHOR DISCLAIMS ALL WARRANTIES.
+- Sheet B (4x3, 12 UI/menu icons): Fantasy_game_UI_icon_sheet_fb730808.jpg
+  icon_gear, icon_sound_on, icon_sound_off, icon_music, icon_play, icon_pause,
+  icon_video, icon_share, icon_gift, icon_lock, icon_check, icon_swap

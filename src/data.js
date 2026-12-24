@@ -28,30 +28,39 @@
     icon_sword:     'assets/icons/icon_sword.png',
     icon_shield:    'assets/icons/icon_shield.png',
     icon_crown:     'assets/icons/icon_crown.png',
-    icon_star:      'assets/icons/icon_star.png',
-    icon_starEmpty: 'assets/icons/icon_starEmpty.png',
-    icon_fire:      'assets/icons/icon_fire.png',
-    icon_ice:       'assets/icons/icon_ice.png',
-    icon_clover:    'assets/icons/icon_clover.png',
-    icon_bolt:      'assets/icons/icon_bolt.png',
-    icon_castle:    'assets/icons/icon_castle.png',
-    icon_book:      'assets/icons/icon_book.png',
-    icon_gift:      'assets/icons/icon_gift.png',
-    icon_play:      'assets/icons/icon_play.png',
-    icon_pause:     'assets/icons/icon_pause.png',
-    icon_gear:      'assets/icons/icon_gear.png',
-    icon_soundOn:   'assets/icons/icon_soundOn.png',
-    icon_soundOff:  'assets/icons/icon_soundOff.png',
-    icon_music:     'assets/icons/icon_music.png',
-    icon_video:     'assets/icons/icon_video.png',
-    icon_share:     'assets/icons/icon_share.png',
-    icon_lock:      'assets/icons/icon_lock.png',
-    icon_check:     'assets/icons/icon_check.png',
-    icon_arrowL:    'assets/icons/icon_arrowL.png',
-    icon_arrowR:    'assets/icons/icon_arrowR.png',
-    icon_swap:      'assets/icons/icon_swap.png',
-    icon_skull:     'assets/icons/icon_skull.png',
-    icon_heart:     'assets/icons/icon_heart.png'
+    icon_star:       'assets/icons/icon_star.png',
+    icon_star_empty: 'assets/icons/icon_star_empty.png',
+    icon_fire:       'assets/icons/icon_fire.png',
+    icon_ice:        'assets/icons/icon_ice.png',
+    icon_clover:     'assets/icons/icon_clover.png',
+    icon_bolt:       'assets/icons/icon_bolt.png',
+    icon_castle:     'assets/icons/icon_castle.png',
+    icon_book:       'assets/icons/icon_book.png',
+    icon_gift:       'assets/icons/icon_gift.png',
+    icon_play:       'assets/icons/icon_play.png',
+    icon_pause:      'assets/icons/icon_pause.png',
+    icon_gear:       'assets/icons/icon_gear.png',
+    icon_sound_on:   'assets/icons/icon_sound_on.png',
+    icon_sound_off:  'assets/icons/icon_sound_off.png',
+    icon_music:      'assets/icons/icon_music.png',
+    icon_video:      'assets/icons/icon_video.png',
+    icon_share:      'assets/icons/icon_share.png',
+    icon_lock:       'assets/icons/icon_lock.png',
+    icon_check:      'assets/icons/icon_check.png',
+    icon_swap:       'assets/icons/icon_swap.png',
+    icon_skull:      'assets/icons/icon_skull.png',
+    icon_heart:      'assets/icons/icon_heart.png',
+    // Animated 4x2 sprite sheets (row 0 = walk/idle, row 1 = attack)
+    sheet_ally_cat:     'assets/sheets/ally_cat_sheet.png',
+    sheet_ally_owl:     'assets/sheets/ally_owl_sheet.png',
+    sheet_ally_fox:     'assets/sheets/ally_fox_sheet.png',
+    sheet_ally_golem:   'assets/sheets/ally_golem_sheet.png',
+    sheet_ally_dragon:  'assets/sheets/ally_dragon_sheet.png',
+    sheet_ally_lion:    'assets/sheets/ally_lion_sheet.png',
+    sheet_enemy_goblin: 'assets/sheets/enemy_goblin_sheet.png',
+    sheet_enemy_skel:   'assets/sheets/enemy_skel_sheet.png',
+    sheet_enemy_orc:    'assets/sheets/enemy_orc_sheet.png',
+    sheet_enemy_boss:   'assets/sheets/enemy_boss_sheet.png'
   };
 
   // Calibrated Castle Display Heights (from sprite_audit.md)
@@ -72,45 +81,45 @@
   // 6 Distinct Ally Units — Clash Royale Elixir costs, nativeDir='right', calibrated sizes
   const ALLIES = [
     {
-      id: 'cat', img: 'ally_cat', name: 'Ksatria Kucing', role: 'Petarung Gesit',
+      id: 'cat', img: 'ally_cat', sheet: 'sheet_ally_cat', cols: 4, rows: 2, name: 'Ksatria Kucing', role: 'Petarung Gesit',
       synergy: 'BAJA', flavor: 'Perisai berani penjaga benteng.',
       nativeDir: 'right', cost: 2,
-      rarity: 0, hp: 46, dmg: 10, range: 26, spd: 52, cd: 0.85, size: 48, proj: null,
+      rarity: 0, hp: 46, dmg: 10, range: 26, spd: 26, cd: 0.85, size: 48, proj: null,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
-      id: 'owl', img: 'ally_owl', name: 'Pemanah Hantu', role: 'Penembak Cepat',
+      id: 'owl', img: 'ally_owl', sheet: 'sheet_ally_owl', cols: 4, rows: 2, name: 'Pemanah Hantu', role: 'Penembak Cepat',
       synergy: 'HOKI', flavor: 'Matanya tajam menembus kabut, memburu celah paling berharga.',
       nativeDir: 'right', cost: 3,
-      rarity: 0, hp: 32, dmg: 13, range: 132, spd: 44, cd: 1.0, size: 50, proj: 'arrow',
+      rarity: 0, hp: 32, dmg: 13, range: 132, spd: 23, cd: 1.0, size: 50, proj: 'arrow',
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
-      id: 'fox', img: 'ally_fox', name: 'Rubah Es', role: 'Penyihir Slow',
+      id: 'fox', img: 'ally_fox', sheet: 'sheet_ally_fox', cols: 4, rows: 2, name: 'Rubah Es', role: 'Penyihir Slow',
       synergy: 'ES', flavor: 'Tongkat kristalnya membekukan langkah musuh dalam sekejap.',
       nativeDir: 'right', cost: 3,
-      rarity: 1, hp: 48, dmg: 17, range: 126, spd: 44, cd: 1.2, size: 58, proj: 'ice', splash: 42, slow: 1.8,
+      rarity: 1, hp: 48, dmg: 17, range: 126, spd: 22, cd: 1.2, size: 58, proj: 'ice', splash: 42, slow: 1.8,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
-      id: 'golem', img: 'ally_golem', name: 'Golem Lumut', role: 'Tank Dorong',
+      id: 'golem', img: 'ally_golem', sheet: 'sheet_ally_golem', cols: 4, rows: 2, name: 'Golem Lumut', role: 'Tank Dorong',
       synergy: 'BAJA', flavor: 'Raksasa batu penjaga jembatan, mendorong balik gelombang musuh.',
       nativeDir: 'right', cost: 4,
-      rarity: 1, hp: 145, dmg: 18, range: 28, spd: 34, cd: 1.25, size: 70, proj: null, knock: 14,
+      rarity: 1, hp: 145, dmg: 18, range: 28, spd: 15, cd: 1.25, size: 70, proj: null, knock: 14,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
-      id: 'dragon', img: 'ally_dragon', name: 'Naga Api', role: 'Semburan Area',
+      id: 'dragon', img: 'ally_dragon', sheet: 'sheet_ally_dragon', cols: 4, rows: 2, name: 'Naga Api', role: 'Semburan Area',
       synergy: 'API', flavor: 'Semburan bara hangatnya menyapu barisan goblin tanpa ampun.',
       nativeDir: 'right', cost: 5,
-      rarity: 2, hp: 135, dmg: 38, range: 112, spd: 48, cd: 1.15, size: 66, proj: 'fire', splash: 54,
+      rarity: 2, hp: 135, dmg: 38, range: 112, spd: 24, cd: 1.15, size: 66, proj: 'fire', splash: 54,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
-      id: 'lion', img: 'ally_lion', name: 'Raja Singa', role: 'Pahlawan Mitos',
+      id: 'lion', img: 'ally_lion', sheet: 'sheet_ally_lion', cols: 4, rows: 2, name: 'Raja Singa', role: 'Pahlawan Mitos',
       synergy: 'API', flavor: 'Penguasa pedang surya yang raungannya memicu semangat pasukan.',
       nativeDir: 'right', cost: 6,
-      rarity: 3, hp: 310, dmg: 68, range: 36, spd: 46, cd: 0.92, size: 72, proj: null, splash: 62, knock: 18,
+      rarity: 3, hp: 310, dmg: 68, range: 36, spd: 20, cd: 0.92, size: 72, proj: null, splash: 62, knock: 18,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     }
   ];
@@ -122,28 +131,28 @@
   // 4 Distinct Enemy Types — nativeDir='left', calibrated sizes
   const ENEMIES = {
     goblin: {
-      id: 'goblin', img: 'enemy_goblin', name: 'Goblin', role: 'Penyerbu Cepat',
+      id: 'goblin', img: 'enemy_goblin', sheet: 'sheet_enemy_goblin', cols: 4, rows: 2, name: 'Goblin', role: 'Penyerbu Cepat',
       lore: 'Pencuri berkulit ungu yang senang menyerbu beramai-ramai membawa pentungan paku.',
       nativeDir: 'left',
-      hp: 58, dmg: 12, range: 24, spd: 50, cd: 0.92, size: 46, gold: 5, proj: null
+      hp: 58, dmg: 12, range: 24, spd: 27, cd: 0.92, size: 46, gold: 5, proj: null
     },
     skel: {
-      id: 'skel', img: 'enemy_skel', name: 'Pemanah Tulang', role: 'Penembak Jauh',
+      id: 'skel', img: 'enemy_skel', sheet: 'sheet_enemy_skel', cols: 4, rows: 2, name: 'Pemanah Tulang', role: 'Penembak Jauh',
       lore: 'Pemanah bayangan yang menembakkan panah ungu dari balik barisan monster.',
       nativeDir: 'left',
-      hp: 44, dmg: 16, range: 126, spd: 42, cd: 1.1, size: 56, gold: 8, proj: 'dark'
+      hp: 44, dmg: 16, range: 126, spd: 21, cd: 1.1, size: 56, gold: 8, proj: 'dark'
     },
     orc: {
-      id: 'orc', img: 'enemy_orc', name: 'Orc Baja', role: 'Pendobrak Berat',
+      id: 'orc', img: 'enemy_orc', sheet: 'sheet_enemy_orc', cols: 4, rows: 2, name: 'Orc Baja', role: 'Pendobrak Berat',
       lore: 'Petarung berzirah merah berduri dengan kapak kembar pemecah perisai.',
       nativeDir: 'left',
-      hp: 195, dmg: 28, range: 28, spd: 36, cd: 1.1, size: 66, gold: 15, proj: null
+      hp: 195, dmg: 28, range: 28, spd: 17, cd: 1.1, size: 66, gold: 15, proj: null
     },
     boss: {
-      id: 'boss', img: 'enemy_boss', name: 'Raja Iblis', role: 'Bos Akhir',
+      id: 'boss', img: 'enemy_boss', sheet: 'sheet_enemy_boss', cols: 4, rows: 2, name: 'Raja Iblis', role: 'Bos Akhir',
       lore: 'Penguasa Takhta Iblis bertanduk dengan pedang magma. Setiap tebasan ketiganya meledakkan area depan!',
       nativeDir: 'left',
-      hp: 780, dmg: 52, range: 36, spd: 30, cd: 1.05, size: 88, gold: 60, proj: null, splash: 48, boss: true,
+      hp: 780, dmg: 52, range: 36, spd: 13, cd: 1.05, size: 88, gold: 60, proj: null, splash: 48, boss: true,
       telegraph: {
         every: 3,
         windup: 0.8,
@@ -219,27 +228,27 @@
   const STAGES = [
     {
       name: 'Jembatan Zamrud', biome: 'Padang Pagi',
-      eHp: 1400, mul: 1.32, reward: 85, gems: 15, starGems: [5, 5, 8], recPow: 1.0,
+      eHp: 1890, mul: 1.32, reward: 85, gems: 15, starGems: [5, 5, 8], recPow: 1.0,
       tint: 'rgba(110, 220, 120, 0.08)', accent: '#43b85a', sky: '#7fd0f5'
     },
     {
       name: 'Lembah Goblin', biome: 'Senja Jingga',
-      eHp: 2800, mul: 2.35, reward: 185, gems: 20, starGems: [6, 6, 10], recPow: 1.5,
+      eHp: 3780, mul: 2.35, reward: 185, gems: 20, starGems: [6, 6, 10], recPow: 1.5,
       tint: 'rgba(245, 165, 50, 0.14)', accent: '#e88b26', sky: '#e8a85e'
     },
     {
       name: 'Benteng Tengkorak', biome: 'Kabut Ungu',
-      eHp: 5600, mul: 4.1, reward: 390, gems: 25, starGems: [8, 8, 12], recPow: 2.3,
+      eHp: 7560, mul: 4.1, reward: 390, gems: 25, starGems: [8, 8, 12], recPow: 2.3,
       tint: 'rgba(120, 75, 195, 0.18)', accent: '#8c52e8', sky: '#7a5fa8'
     },
     {
       name: 'Gerbang Orc', biome: 'Ngarai Bara',
-      eHp: 11200, mul: 7.0, reward: 840, gems: 35, starGems: [10, 10, 15], recPow: 3.5,
+      eHp: 15120, mul: 7.0, reward: 840, gems: 35, starGems: [10, 10, 15], recPow: 3.5,
       tint: 'rgba(215, 70, 50, 0.17)', accent: '#dc443a', sky: '#c45b4a'
     },
     {
       name: 'Takhta Iblis', biome: 'Gerhana Merah',
-      eHp: 22000, mul: 11.5, reward: 1700, gems: 50, starGems: [12, 12, 20], recPow: 5.2,
+      eHp: 29700, mul: 11.5, reward: 1700, gems: 50, starGems: [12, 12, 20], recPow: 5.2,
       tint: 'rgba(140, 24, 38, 0.24)', accent: '#a31f24', sky: '#5c2330'
     }
   ];
@@ -283,11 +292,11 @@
     const idx = Math.max(0, Math.min(STAGES.length - 1, stageIdx || 0));
     const m = STAGES[idx].mul;
     return [
-      { id: 1, enemies: ['goblin', 'goblin', 'goblin', 'skel'], gap: 1.25, mul: m },
-      { id: 2, enemies: ['goblin', 'skel', 'goblin', 'orc', 'skel', 'goblin'], gap: 1.05, mul: m },
-      { id: 3, enemies: ['orc', 'goblin', 'skel', 'orc', 'skel', 'goblin', 'orc'], gap: 0.9, mul: m },
-      { id: 4, enemies: ['orc', 'skel', 'orc', 'orc', 'skel', 'orc', 'skel', 'goblin'], gap: 0.8, mul: m },
-      { id: 5, enemies: ['boss', 'orc', 'orc', 'skel', 'orc', 'skel', 'goblin', 'goblin'], gap: 0.72, mul: m, isBoss: true }
+      { id: 1, enemies: ['goblin', 'goblin', 'goblin', 'skel'], gap: 1.56, mul: m },
+      { id: 2, enemies: ['goblin', 'skel', 'goblin', 'orc', 'skel', 'goblin'], gap: 1.31, mul: m },
+      { id: 3, enemies: ['orc', 'goblin', 'skel', 'orc', 'skel', 'goblin', 'orc'], gap: 1.13, mul: m },
+      { id: 4, enemies: ['orc', 'skel', 'orc', 'orc', 'skel', 'orc', 'skel', 'goblin'], gap: 1.00, mul: m },
+      { id: 5, enemies: ['boss', 'orc', 'orc', 'skel', 'orc', 'skel', 'goblin', 'goblin'], gap: 0.90, mul: m, isBoss: true }
     ];
   }
 

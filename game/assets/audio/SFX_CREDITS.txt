@@ -1,49 +1,47 @@
 SUMMON CLASH — SOUND EFFECTS (SFX) CREDITS & LICENSES
 ======================================================
 
-All 20 sound effects (assets/audio/sfx_*.mp3) are built from CC0 1.0 Universal
-(Public Domain Dedication) recordings layered with original procedural fantasy
-RPG DSP (brass chords, crystalline chimes, bowstring twang, sub-bass impacts,
-lightning crackle, and warm hall reverb) and mastered to:
-  - Format: MP3, 44.1 kHz, Mono, 64 kbps (libmp3lame)
-  - Trim: Tight onset (0.0–4.2 ms lead), clean tail fade
-  - Loudness: Peak-normalized to -1.5 dB to -0.8 dB post-encode
-  - Total bundle size: 123,540 bytes (120.6 KB)
+All 20 sound effects (assets/audio/sfx_*.mp3) are 100% REAL recorded acoustic
+and foley CC0 1.0 Universal sound effects — ZERO synthetic sine/square/chime DSP.
+Mastered cleanly via ffmpeg to:
+  - Format: MP3, 44.1 kHz, Mono, 96 kbps (libmp3lame)
+  - Fades: Smooth 2ms fade-in + natural tail fade-out
+  - De-harshing: Gentle 6.5 kHz high-shelf (-2.0 dB) on bright metal/glass/fire
+  - Headroom: Linear peak normalized to -3.5 dB to -2.0 dB (zero clipping)
+  - Total SFX bundle size: 204,970 bytes (200.2 KB)
 
-Primary CC0 Source Packs:
-1. Kenney Audio Packs (https://kenney.nl/assets) — License: CC0 1.0 Universal
-   - Kenney UI Audio (via https://github.com/Calinou/kenney-ui-audio): click3.wav
-   - Kenney RPG Audio, Impact Sounds & Casino Audio (via https://github.com/receptron/jinglescript/tree/main/samples/sfx):
-     card-fan.wav, card-place-1.wav, book-place.wav, cloth-1.wav, cloth-2.wav,
-     bell-ding.wav, glass-clink.wav, metal-clang.wav, punch-hit.wav, coin-drop.wav*
-     (*coin-drop.wav: CC0 1.0 generated sample from receptron/mulmocast-media)
-2. KorGE Free SFX Collection (https://github.com/korlibs/korge-free-sfx)
-   - "100 CC0 SFX" (https://opengameart.org/content/cc0-sound-effects) — CC0 1.0:
-     wooden_01.mp3, bell_01.mp3, bell_02.mp3, glass_01.mp3, glass_03.mp3,
-     metal_02.mp3, hit_01.mp3, explosion.mp3, gong_01.mp3, gong_02.mp3
-   - Game SFX by OwlishMedia (CC0): Powerup.mp3, transform.mp3
-3. Battle for Wesnoth — License: CC0 1.0 (verified in wesnoth/copyrights.csv)
-   - data/campaigns/Heir_To_The_Throne/sounds/warhorn.wav
-     (https://github.com/wesnoth/wesnoth)
+CC0 1.0 Universal Source Packs:
+1. The Battle for Wesnoth Core Sounds — License: CC0 1.0 (wesnoth/copyrights.csv)
+   https://github.com/wesnoth/wesnoth/tree/master/data/core/sounds
+   Files used: sword-1.ogg, axe.ogg, bow.ogg, fist.ogg, flame-big.ogg,
+   magic-missile-1.ogg, magic-faeriefire.ogg, magic-holy-1.ogg, magic-holy-2.ogg,
+   magic-holy-3.ogg, magic-holy-4.ogg, lightning.ogg, gold.ogg, heal.wav,
+   fanfare-short.wav, rumble.ogg, horn-signals/horn-1.ogg,
+   horn-signals/horn-4.ogg, horn-signals/horn-6.ogg
 
-Per-File Layering Breakdown:
-- sfx_click.mp3         : wooden_01 + ui click3 (carved wood/stone tap)
-- sfx_card.mp3          : card-fan + card-place-1 + crisp pop chime
-- sfx_coin.mp3          : coin-drop + glass-clink + dual gold metallic harmonics
-- sfx_gem.mp3           : glass-clink + ascending C-E-G#-style crystal chimes + reverb
-- sfx_altar.mp3         : book-place + pitched bell_01 + warm fifth brass swell + chime
-- sfx_summon_common.mp3 : cloth-2 whoosh + pitched bell-ding + light chime pair
-- sfx_summon_rare.mp3   : cloth-1 whoosh + bell-ding + glass-clink + rising triad chime
-- sfx_summon_epic.mp3   : sub boom + transform swirl + bell_02 + D-major arpeggio/brass
-- sfx_summon_mythic.mp3 : punch-hit + sub slam + warhorn swell + C-major brass chord + bells
-- sfx_slash.mp3         : cloth-2 swoosh + filtered air cut + metal-clang blade ring
-- sfx_arrow.mp3         : synthesized bowstring twang + pitched cloth-2 zip + Doppler noise
-- sfx_hit.mp3           : punch-hit + hit_01 transient + sub drop (soft-clipped)
-- sfx_crit.mp3          : punch-hit + metal-clang + metal_02 ring + sub slam
-- sfx_fire.mp3          : explosion + filtered roaring flame noise + sub boom + crackle
-- sfx_ice.mp3           : staggered glass_01/glass_03/glass-clink shards + icy high chimes
-- sfx_evolve.mp3        : Powerup shimmer + ascending 6-note pentatonic harp/chime + bell-ding
-- sfx_fever.mp3         : lightning crackle + punch-hit + heroic warhorn + brass fifth + sub
-- sfx_boss.mp3          : low-pitched warhorn + dark gong_01 + war-drum sub boom
-- sfx_victory.mp3       : warhorn accent + bright G-major royal brass fanfare + bell-ding
-- sfx_defeat.mp3        : punch-hit + gong_01/gong_02 + descending minor brass/sub fall
+2. Kenney Audio Packs (https://kenney.nl/assets) — License: CC0 1.0 Universal
+   - Kenney UI Audio (https://github.com/Calinou/kenney-ui-audio): click3.wav
+   - Kenney Casino/RPG Audio (via https://github.com/receptron/jinglescript/tree/main/samples/sfx):
+     card-fan.wav, card-place-1.wav, glass-clink.wav, bell-ding.wav
+
+Per-File Acoustic/Foley Breakdown:
+- sfx_click.mp3         (0.09s) : Kenney click3.wav
+- sfx_card.mp3          (0.36s) : Kenney card-fan.wav + card-place-1.wav
+- sfx_coin.mp3          (0.55s) : Wesnoth gold.ogg (de-harshed)
+- sfx_gem.mp3           (0.55s) : Kenney glass-clink.wav + bell-ding.wav (de-harshed)
+- sfx_altar.mp3         (0.90s) : Wesnoth magic-holy-1.ogg
+- sfx_summon_common.mp3 (0.62s) : Wesnoth magic-missile-1.ogg
+- sfx_summon_rare.mp3   (0.90s) : Wesnoth magic-holy-2.ogg
+- sfx_summon_epic.mp3   (1.15s) : Wesnoth magic-holy-3.ogg + horn-signals/horn-1.ogg
+- sfx_summon_mythic.mp3 (1.50s) : Wesnoth magic-holy-4.ogg + fanfare-short.wav
+- sfx_slash.mp3         (0.40s) : Wesnoth sword-1.ogg (de-harshed)
+- sfx_arrow.mp3         (0.42s) : Wesnoth bow.ogg
+- sfx_hit.mp3           (0.22s) : Wesnoth fist.ogg
+- sfx_crit.mp3          (0.42s) : Wesnoth axe.ogg + sword-1.ogg (de-harshed)
+- sfx_fire.mp3          (0.72s) : Wesnoth flame-big.ogg (de-harshed)
+- sfx_ice.mp3           (0.65s) : Wesnoth magic-faeriefire.ogg + Kenney glass-clink.wav (de-harshed)
+- sfx_evolve.mp3        (0.82s) : Wesnoth heal.wav + Kenney bell-ding.wav
+- sfx_fever.mp3         (1.25s) : Wesnoth horn-signals/horn-1.ogg + lightning.ogg (de-harshed)
+- sfx_boss.mp3          (1.55s) : Wesnoth horn-signals/horn-4.ogg + rumble.ogg
+- sfx_victory.mp3       (1.65s) : Wesnoth fanfare-short.wav
+- sfx_defeat.mp3        (1.50s) : Wesnoth horn-signals/horn-6.ogg + rumble.ogg

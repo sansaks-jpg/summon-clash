@@ -192,6 +192,12 @@
     if (typeof F.confettiBurst === 'function') F.confettiBurst(cx, cy, count);
   }
 
+  function fxDeathPuff(x, y, isEnemy) {
+    const F = FX();
+    if (typeof F.deathPuff === 'function') F.deathPuff(x, y, isEnemy);
+    else fxBurst(x, y, isEnemy ? '#c29cff' : '#87c9ff', 9, 85);
+  }
+
   function recordStat(key, delta) {
     const S = saveObj();
     if (!S.stats) S.stats = { wins: 0, totalSummons: 0, bestCombo: 0, mythicPulled: 0, seenUnits: {}, seenEnemies: {} };
@@ -314,6 +320,7 @@
       x, y,
       hp, max: hp, cd: 0.22, walk: Math.random() * 6,
       atkT: 0, hitT: 0, slowT: 0, burnT: 0,
+      animPhase: Math.random() * 4, attackAnimT: 0, hurtT: 0,
       spawnT: 0.30, stepPrev: 0, dying: 0,
       evolveGlow: st >= 2 ? 1 : 0
     };
@@ -660,6 +667,7 @@
       side: -1, def, mul, x, y,
       hp, max: hp, cd: 0.4, walk: Math.random() * 6,
       atkT: 0, hitT: 0, slowT: 0, burnT: 0,
+      animPhase: Math.random() * 4, attackAnimT: 0, hurtT: 0,
       spawnT: 0.25, stepPrev: 0, dying: 0,
       // Boss telegraph & phase burst state
       atkCount: 0, bossWindup: 0, bossRingR: 0,
@@ -925,7 +933,9 @@
         if (o.side !== u.side && o.hp > 0 && o.dying === 0 && Math.hypot(o.x - tgt.x, o.y - tgt.y) <= u.def.splash) {
           o.hp -= dmg;
           o.hitT = 0.12;
-          if (u.def.knock) o.x = Math.min(ENEMY_SPAWN_X + 16, Math.max(PLAYER_SPAWN_X - 16, o.x + u.side * u.def.knock));
+          o.hurtT = 0.14;
+          const kb = u.def.knock || 3;
+          o.x = Math.min(ENEMY_SPAWN_X + 16, Math.max(PLAYER_SPAWN_X - 16, o.x + u.side * kb));
           if (u.side === 1 && B.buff.burn > 0) o.burnT = Math.max(o.burnT || 0, 2.5);
           checkBossPhaseBursts(o);
         }
@@ -933,7 +943,9 @@
     } else {
       tgt.hp -= dmg;
       tgt.hitT = 0.12;
-      if (u.def.knock) tgt.x = Math.min(ENEMY_SPAWN_X + 16, Math.max(PLAYER_SPAWN_X - 16, tgt.x + u.side * u.def.knock));
+      tgt.hurtT = 0.14;
+      const kb = u.def.knock || 3;
+      tgt.x = Math.min(ENEMY_SPAWN_X + 16, Math.max(PLAYER_SPAWN_X - 16, tgt.x + u.side * kb));
       if (u.side === 1 && B.buff.burn > 0) tgt.burnT = Math.max(tgt.burnT || 0, 2.5);
       checkBossPhaseBursts(tgt);
     }
@@ -1089,6 +1101,8 @@
       u.spawnT = Math.max(0, u.spawnT - dt);
       u.hitT = Math.max(0, u.hitT - dt);
       u.atkT = Math.max(0, u.atkT - dt);
+      u.attackAnimT = Math.max(0, (u.attackAnimT || 0) - dt);
+      u.hurtT = Math.max(0, (u.hurtT || 0) - dt);
       u.slowT = Math.max(0, u.slowT - dt);
 
       // Burn DoT from API synergy
@@ -1114,10 +1128,12 @@
             if (o.side === 1 && o.hp > 0 && o.dying === 0 && Math.hypot(o.x - (u.x - 18), o.y - u.y) <= 84) {
               o.hp -= slamDmg;
               o.hitT = 0.2;
+              o.hurtT = 0.14;
               o.x = Math.max(PLAYER_SPAWN_X - 18, o.x - 26);
             }
           }
           u.atkT = 0.32;
+          u.attackAnimT = 0.52;
           u.cd = u.def.cd;
         }
         continue;
@@ -1144,6 +1160,7 @@
       u.cd -= dt * slowFactor * hasteFactor;
 
       if (tgt && best <= u.def.range) {
+        u.animPhase = (u.animPhase || 0) + dt * 1.2;
         if (u.cd <= 0) {
           // Boss telegraphs AoE slam on every 3rd attack!
           if (u.def.boss) {
@@ -1157,6 +1174,7 @@
           }
           u.cd = u.def.cd;
           u.atkT = 0.26;
+          u.attackAnimT = 0.52;
           const starM = u.side === 1 ? (STAR_STAT_MULT[u.star || 1] || 1.0) : 1.0;
           const baseDmg = u.side === 1
             ? u.def.dmg * unitPow(u.def) * (1 + B.buff.atk) * starM
@@ -1178,9 +1196,11 @@
           }
         }
       } else if (dB <= u.def.range) {
+        u.animPhase = (u.animPhase || 0) + dt * 1.2;
         if (u.cd <= 0) {
           u.cd = u.def.cd;
           u.atkT = 0.26;
+          u.attackAnimT = 0.52;
           const starM = u.side === 1 ? (STAR_STAT_MULT[u.star || 1] || 1.0) : 1.0;
           const dmg = u.side === 1
             ? u.def.dmg * unitPow(u.def) * (1 + B.buff.atk) * starM
@@ -1203,6 +1223,7 @@
         u.x += u.side * u.def.spd * slowFactor * dt;
         const prevSin = Math.sin(u.walk * 9.5);
         u.walk += dt * slowFactor;
+        u.animPhase = (u.animPhase || 0) + dt * slowFactor * 3.8;
         const curSin = Math.sin(u.walk * 9.5);
         if (u.def.id !== 'dragon' && prevSin > 0 && curSin <= 0) {
           fxBurst(u.x - u.side * 8, u.y, '#d9c29c', 1, 20);
@@ -1228,6 +1249,8 @@
             if (o.side !== p.side && o.hp > 0 && o.dying === 0 && Math.hypot(o.x - p.tx, o.y - p.ty) <= p.splash + 16) {
               o.hp -= p.dmg;
               o.hitT = 0.12;
+              o.hurtT = 0.14;
+              o.x = Math.min(ENEMY_SPAWN_X + 16, Math.max(PLAYER_SPAWN_X - 16, o.x + p.side * 2.5));
               if (p.slow > 0) o.slowT = Math.max(o.slowT, p.slow);
               if (p.side === 1 && B.buff.burn > 0) o.burnT = Math.max(o.burnT || 0, 2.5);
               checkBossPhaseBursts(o);
@@ -1244,6 +1267,8 @@
           if (hit) {
             hit.hp -= p.dmg;
             hit.hitT = 0.12;
+            hit.hurtT = 0.14;
+            hit.x = Math.min(ENEMY_SPAWN_X + 16, Math.max(PLAYER_SPAWN_X - 16, hit.x + p.side * 2.5));
             fxBurst(hit.x, hit.y - 16, p.kind === 'arrow' ? '#92ff73' : '#c27dff', 4, 55);
             if (p.crit) fxFloat(hit.x, hit.y - 34, Math.round(p.dmg) + '!', '#ffe078', 15, true);
             checkBossPhaseBursts(hit);
@@ -1258,7 +1283,10 @@
       if (u.hp <= 0 && !u.dead) {
         u.dead = true;
         u.dying = 0.28;
-        fxBurst(u.x, u.y - 16, u.side === 1 ? '#87c9ff' : '#c29cff', u.def.boss ? 26 : 9, u.def.boss ? 155 : 85);
+        fxDeathPuff(u.x, u.y - 16, u.side === -1);
+        if (u.def.boss) {
+          fxBurst(u.x, u.y - 16, '#c29cff', 26, 155);
+        }
         if (u.side === -1) {
           // Combo escalation
           B.combo = Math.min(COMBO_MAX, (B.combo || 0) + 1);
@@ -1309,10 +1337,10 @@
     const d = {
       t: 0,
       units: [
-        { side: 1, def: cat, x: 112, y: ly - 6,  baseX: 112, walk: 0.4, atkT: 0, cd: 1.1 },
-        { side: 1, def: fox, x: 146, y: ly + 14, baseX: 146, walk: 1.8, atkT: 0, cd: 1.6 },
-        { side: -1, def: gob, x: 266, y: ly - 4, baseX: 266, walk: 0.9, atkT: 0, cd: 1.3 },
-        { side: -1, def: gob, x: 294, y: ly + 12, baseX: 294, walk: 2.2, atkT: 0, cd: 1.7 }
+        { side: 1, def: cat, x: 112, y: ly - 6,  baseX: 112, walk: 0.4, atkT: 0, cd: 1.1, animPhase: Math.random() * 4, attackAnimT: 0, hurtT: 0 },
+        { side: 1, def: fox, x: 146, y: ly + 14, baseX: 146, walk: 1.8, atkT: 0, cd: 1.6, animPhase: Math.random() * 4, attackAnimT: 0, hurtT: 0 },
+        { side: -1, def: gob, x: 266, y: ly - 4, baseX: 266, walk: 0.9, atkT: 0, cd: 1.3, animPhase: Math.random() * 4, attackAnimT: 0, hurtT: 0 },
+        { side: -1, def: gob, x: 294, y: ly + 12, baseX: 294, walk: 2.2, atkT: 0, cd: 1.7, animPhase: Math.random() * 4, attackAnimT: 0, hurtT: 0 }
       ],
       sparks: []
     };
@@ -1347,13 +1375,17 @@
 
     for (const u of d.units) {
       u.walk += dt;
+      u.animPhase = (u.animPhase || 0) + dt * 3.0;
       u.atkT = Math.max(0, u.atkT - dt);
+      u.attackAnimT = Math.max(0, (u.attackAnimT || 0) - dt);
+      u.hurtT = Math.max(0, (u.hurtT || 0) - dt);
       u.cd -= dt;
       // Gentle looping skirmish patrol around the center bridge
       u.x = u.baseX + Math.sin(d.t * 0.9 + (u.side === 1 ? 0 : 1.5)) * 18;
       if (u.cd <= 0) {
         u.cd = 1.2 + Math.random() * 0.9;
         u.atkT = 0.24;
+        u.attackAnimT = 0.52;
       }
     }
   }
