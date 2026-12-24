@@ -128,14 +128,15 @@
     ctx.fillStyle = botV;
     ctx.fillRect(0, 405, W, H - 405);
 
-    // Castles cleanly framed at P_CASTLE_X=58 and E_CASTLE_X=347
+    // Castles cleanly framed at P_CASTLE_X=58 and E_CASTLE_X=347 with calibrated sizes
     const pCastX = _P_CASTLE_X();
     const eCastX = _E_CASTLE_X();
-    G.drawSprite(ctx, IMG.castle_player, pCastX, laneY + 12, 108, false, 1, {
+    const cs = Data().CASTLE_SIZES || {};
+    G.drawSprite(ctx, IMG.castle_player, pCastX, laneY + 12, cs.player || 112, false, 1, {
       key: 'castle_player',
       shadowScale: 1.15
     });
-    G.drawSprite(ctx, IMG.castle_enemy, eCastX, laneY + 12, 108, false, 1, {
+    G.drawSprite(ctx, IMG.castle_enemy, eCastX, laneY + 12, cs.enemy || 108, false, 1, {
       key: 'castle_enemy',
       shadowScale: 1.15
     });
@@ -153,9 +154,13 @@
         const lunge = isAtk ? (u.side === 1 ? 6 : -6) * Math.sin((u.atkT / 0.24) * Math.PI) : 0;
         const tilt = isAtk ? (u.side === 1 ? 0.14 : -0.14) : Math.sin((u.walk || 0) * 6.5) * 0.04;
         const h = (def.size || 52) * 0.96;
+        const facing = u.side === 1 ? 'right' : 'left';
+        const nativeDir = def.nativeDir || facing;
 
-        G.drawSprite(ctx, spr, u.x + lunge, u.y - bob, h, u.side === -1, 1, {
+        G.drawSprite(ctx, spr, u.x + lunge, u.y - bob, h, false, 1, {
           key: def.img,
+          nativeDir,
+          facing,
           tilt,
           shadowOffsetY: bob
         });
@@ -323,9 +328,9 @@
     const arrowGap = 6;
     const arrowPadX = 8;
     const cardX = arrowPadX + arrowW + arrowGap; // 44
-    const cardY = 422;
+    const cardY = 398;
     const cardW = W - cardX * 2; // 317
-    const cardH = 110;
+    const cardH = 102;
 
     // Warm parchment card
     G.drawParchmentCard(ctx, cardX, cardY, cardW, cardH, 14, {
@@ -420,6 +425,70 @@
     });
   }
 
+  // ===================== 4b) Active Battle Deck Strip =====================
+  function _drawDeckStrip(ctx) {
+    const G = GFX();
+    const S = _S();
+    const rt = _RT();
+    const IMG = rt.IMG || {};
+    const W = _W();
+    const byId = Data().ALLIES_BY_ID || {};
+    const allies = Data().ALLIES || [];
+    const deck = Array.isArray(S.deck) && S.deck.length ? S.deck.slice(0, 6) : ['cat', 'owl', 'fox', 'golem', 'dragon', 'lion'];
+
+    const stripW = 317;
+    const stripH = 44;
+    const stripX = (W - stripW) / 2;
+    const stripY = 508;
+
+    // Carved oak tray with brass rivets off so it feels sleek and compact
+    G.drawWoodPanel(ctx, stripX, stripY, stripW, stripH, 12, { rivets: false, shadowY: 2.5, lw: 2.4 });
+
+    // Unit mini cards (up to 6)
+    const slotW = 34;
+    const slotH = 34;
+    const slotGap = 5;
+    const slotsStartX = stripX + 7;
+    const slotY = stripY + 5;
+    const rarityCols = ['#B5A48A', '#3B9BE8', '#9654E8', '#F5B222'];
+
+    for (let i = 0; i < deck.length; i++) {
+      const id = deck[i];
+      const def = byId[id] || allies.find((a) => a.id === id);
+      if (!def) continue;
+      const sx = slotsStartX + i * (slotW + slotGap);
+      const rCol = rarityCols[def.rarity || 0] || '#B5A48A';
+      G.box(ctx, sx, slotY, slotW, slotH, 7, '#F6E9C9', 1.8, rCol);
+      G.drawSprite(ctx, IMG[def.img], sx + slotW / 2, slotY + slotH - 3, 27, false, 1, {
+        key: def.img,
+        nativeDir: def.nativeDir || 'right',
+        facing: 'right',
+        shadow: false
+      });
+      // Tiny Elixir cost dot in bottom-right corner
+      G.circ(ctx, sx + slotW - 5, slotY + slotH - 5, 7, '#7D3FC9', 1.3, _INK());
+      G.txt(ctx, String(def.cost || def.elixir || 2), sx + slotW - 5, slotY + slotH - 4.5, 8.5, '#FFFDF5', 'center', false, 900);
+    }
+
+    // Right-side Avg Elixir + DEK badge
+    const avg = typeof State().avgElixir === 'function' ? State().avgElixir(deck) : 0;
+    const badgeW = 68;
+    const badgeX = stripX + stripW - badgeW - 6;
+    const badgeY = stripY + 6;
+    G.box(ctx, badgeX, badgeY, badgeW, 32, 8, '#3B2314', 1.6, '#C89B4B');
+    G.drawIcon(ctx, 'elixir', badgeX + 14, badgeY + 16, 15, '#D47AFF');
+    G.txt(ctx, avg.toFixed(1), badgeX + 26, badgeY + 12, 12.5, '#FFE8FF', 'left', true, 900);
+    G.txt(ctx, 'UBAH DEK', badgeX + badgeW / 2, badgeY + 25, 7.2, '#FFE078', 'center', false, 800);
+
+    // Whole strip is clickable -> opens Deck Builder ('roster')
+    G.registerBtn(stripX, stripY, stripW, stripH, () => {
+      _sfxClick();
+      rt.screen = 'roster';
+      rt.settingsOpen = false;
+      rt.dailyOpen = false;
+    }, 'menu_deck_strip');
+  }
+
   // ===================== 5) Big Pulsing Sun-Gold 'MAINKAN!' Button =====================
   function _drawPlayAndPills(ctx, stageIdx) {
     const G = GFX();
@@ -433,9 +502,9 @@
 
     // Main hero CTA in thumb zone
     const btnW = 296;
-    const btnH = 54;
+    const btnH = 52;
     const btnX = (W - btnW) / 2;
-    const btnY = 545;
+    const btnY = 562;
 
     if (locked) {
       G.drawTactileBtn(ctx, btnX, btnY, btnW, btnH, {
@@ -469,7 +538,7 @@
         subSize: 10.5,
         subColor: '#3A2108',
         r: 16,
-        lip: 5.5,
+        lip: 5,
         id: 'menu_play_btn',
         cb: () => {
           const A = Audio();
@@ -485,9 +554,9 @@
     }
 
     // Two compact tactile pills right above the bottom nav: HARIAN & BAGIKAN
-    const pillY = 615;
+    const pillY = 626;
     const pillW = 142;
-    const pillH = 38;
+    const pillH = 34;
     const gap = 12;
     const leftX = (W - (pillW * 2 + gap)) / 2;
     const rightX = leftX + pillW + gap;
@@ -889,6 +958,7 @@
     _drawTopBar(ctx, safeTop);
     _drawTitleCrest(ctx, safeTop);
     _drawChapterSelector(ctx, idx);
+    _drawDeckStrip(ctx);
     _drawPlayAndPills(ctx, idx);
 
     // Bottom navigation bar owned by SummonHubScreen

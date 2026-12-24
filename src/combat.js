@@ -22,6 +22,9 @@
   const STAR_SIZE_MULT = [1.0, 1.0, 1.22, 1.38];
 
   const PITY_MAX = 6;
+  const ELIXIR_MAX = 10;
+  const ELIXIR_START = 6.0;
+  const CARD_ANIM_DUR = 0.22;
   const FEVER_DURATION = 6.0;
   const COMBO_WINDOW = 2.6;
   const COMBO_MAX = 20;
@@ -68,6 +71,14 @@
     const S = saveObj();
     const lv = (S.upgrades && S.upgrades.mana) || (S.up && S.up.mana) || 0;
     return 0.72 + lv * 0.15;
+  }
+
+  function elixirRateBase() {
+    const St = State();
+    if (typeof St.elixirRateBase === 'function') return St.elixirRateBase();
+    const S = saveObj();
+    const lv = (S.upgrades && S.upgrades.mana) || (S.up && S.up.mana) || 0;
+    return 0.85 + lv * 0.14;
   }
 
   function luckBonus() {
@@ -377,9 +388,9 @@
             merged.spawnT = 0.42;
             merged.evolveGlow = 1;
             fxRing(avgX, avgY, '#ffe078', 74, 5);
-            fxPillar(avgX, avgY, '#ffe078', `★${nextStar}`);
+            fxPillar(avgX, avgY, '#ffe078', `LV ${nextStar}!`);
             fxBurst(avgX, avgY - 22, '#fff2b0', 22, 130);
-            fxFloat(avgX, avgY - 56, `EVOLUSI ★${nextStar}!`, '#ffe078', 18, true);
+            fxFloat(avgX, avgY - 56, `EVOLUSI ${nextStar}!`, '#ffe078', 18, true);
             fxShake(nextStar === 3 ? 10 : 7);
             fxFreeze(nextStar === 3 ? 0.09 : 0.06);
             vib('heavy');
@@ -392,76 +403,107 @@
     return evolvedAny;
   }
 
-  function doSummon() {
-    const B = rt().B;
-    if (!B || B.state !== 'battle' || B.mana < 4) return false;
+  function getAllyDefById(id) {
+    const D = Data();
+    if (D.ALLIES_BY_ID && D.ALLIES_BY_ID[id]) return D.ALLIES_BY_ID[id];
+    const list = D.ALLIES || [];
+    return list.find(u => u.id === id) || null;
+  }
 
-    B.mana -= 4;
+  function getNextCard() {
+    const B = rt().B;
+    if (!B || !Array.isArray(B.deckQueue) || !B.deckQueue.length) return null;
+    return getAllyDefById(B.deckQueue[0]);
+  }
+
+  function getEvoCandidates() {
+    const B = rt().B;
+    if (!B) return [];
+    const counts = {};
+    for (const u of B.units) {
+      if (u.side === 1 && u.hp > 0 && u.dying === 0 && !u.dead && (u.star || 1) < 3) {
+        const key = `${u.def.id}:${u.star || 1}`;
+        if (!counts[key]) counts[key] = { id: u.def.id, def: u.def, star: u.star || 1, count: 0 };
+        counts[key].count++;
+      }
+    }
+    return Object.keys(counts)
+      .map(k => counts[k])
+      .filter(c => c.count >= 2)
+      .sort((a, b) => b.count - a.count || b.star - a.star);
+  }
+
+  function playCard(slotIdx, targetY) {
+    const B = rt().B;
+    if (!B || B.state !== 'battle') return false;
+    if (!Array.isArray(B.hand) || slotIdx < 0 || slotIdx >= B.hand.length) return false;
+
+    const cardId = B.hand[slotIdx];
+    const def = getAllyDefById(cardId);
+    if (!def) return false;
+
+    const cost = Math.max(1, Number(def.cost) || 3);
+    if ((B.elixir || 0) < cost) return false;
+
+    // Deduct Elixir & mirror legacy mana fields
+    B.elixir = Math.max(0, (B.elixir || 0) - cost);
+    B.mana = B.elixir;
+    B.manaMax = B.elixirMax || ELIXIR_MAX;
     B.summonBump = 0.18;
     B.summonCount = (B.summonCount || 0) + 1;
-    B.ult = Math.min(100, B.ult + 4);
+    B.ult = Math.min(100, (B.ult || 0) + Math.round(cost * 3.5));
 
-    // Check Lucky Star Pity Gauge (0..6)
-    const isPityReady = B.pity >= PITY_MAX;
-    let def = null;
+    const ly = laneY();
+    const spawnY = (typeof targetY === 'number')
+      ? Math.max(ly - 30, Math.min(ly + 30, targetY))
+      : ly + (Math.random() - 0.5) * 58;
 
-    if (B.isFtue && B.ftueStep === 0) {
-      // FTUE Step 0 -> First tap spawns Twin Summon (Cat + Owl)
-      const allies = Data().ALLIES || [];
-      const cat = allies.find(u => u.id === 'cat') || rollAllyUnit();
-      const owl = allies.find(u => u.id === 'owl') || rollAllyUnit();
-      spawnAlly(cat, 1, PLAYER_SPAWN_X + 6, laneY() - 12);
-      spawnAlly(owl, 1, PLAYER_SPAWN_X - 4, laneY() + 14);
-      fxFloat(PLAYER_SPAWN_X + 12, laneY() - 48, 'KEMBAR x2!', '#ffe078', 16, true);
-      B.ftueStep = 1;
-      B.pity = Math.min(PITY_MAX, B.pity + 1);
-      checkAutoEvolution();
-      return true;
-    }
+    spawnAlly(def, 1, PLAYER_SPAWN_X + (Math.random() - 0.5) * 8, spawnY);
 
-    if (B.isFtue && B.ftueStep === 1) {
-      // 2nd summon advances toward Lucky Spark
-      def = rollAllyUnit({ pityBoost: isPityReady });
-      spawnAlly(def, 1);
-      B.ftueStep = 2;
-    } else if (B.isFtue && B.ftueStep === 2) {
-      // By 3rd summon guarantee Lucky Spark Epic/Mythic Dragon or Lion!
-      def = rollAllyUnit({ forceLuckySpark: true });
-      spawnAlly(def, 1);
-      fxPillar(PLAYER_SPAWN_X, laneY(), '#f5b222', 'HOKI!');
-      fxFloat(PLAYER_SPAWN_X + 16, laneY() - 62, 'LUCKY SPARK!', '#ffe078', 17, true);
-      fxFreeze(0.08);
-      fxShake(9);
-      B.ftueStep = 3; // Next cue: pulse ALTAR upgrade once mana >= 8
-    } else {
-      if (isPityReady) {
-        def = rollAllyUnit({ pityBoost: true });
-        spawnAlly(def, 1);
-        B.pity = 0;
-        fxRing(PLAYER_SPAWN_X, laneY(), '#ffe078', 68, 4.5);
-        fxBurst(PLAYER_SPAWN_X, laneY() - 20, '#ffe078', 20, 120);
-        fxFloat(PLAYER_SPAWN_X + 12, laneY() - 56, 'HOKI PENUH!', '#ffe078', 18, true);
-        fxFreeze(0.05);
-        fxShake(6);
-      } else {
-        def = rollAllyUnit();
-        spawnAlly(def, 1);
+    // Advance FTUE step smoothly without locking cards
+    if (B.isFtue) {
+      if (B.ftueStep < 3) B.ftueStep++;
+      if (B.summonCount === 1) {
+        fxFloat(PLAYER_SPAWN_X + 12, ly - 52, 'KERJA BAGUS!', '#ffe078', 15, true);
       }
     }
 
-    if (!isPityReady) {
-      const pityGain = B.buff.hokiPity ? 2 : 1;
-      B.pity = Math.min(PITY_MAX, (B.pity || 0) + pityGain);
+    // Twin card proc from draft buff
+    if (B.buff.twin > 0 && Math.random() < B.buff.twin) {
+      const bonusY = spawnY + (spawnY > ly ? -18 : 18);
+      spawnAlly(def, 1, PLAYER_SPAWN_X + 14, Math.max(ly - 30, Math.min(ly + 30, bonusY)));
+      fxFloat(PLAYER_SPAWN_X + 16, ly - 54, 'KEMBAR x2!', '#ffe078', 15, true);
     }
 
-    // Twin summon chance from draft buffs
-    if (B.buff.twin > 0 && Math.random() < B.buff.twin) {
-      spawnAlly(rollAllyUnit(), 1);
-      fxFloat(PLAYER_SPAWN_X + 14, laneY() - 48, 'KEMBAR x2!', '#ffe078', 15, true);
-    }
+    // Clash Royale Cycle: push played card to back of deckQueue, slide NEXT into slotIdx
+    if (!Array.isArray(B.deckQueue)) B.deckQueue = [];
+    B.deckQueue.push(cardId);
+    const nextId = B.deckQueue.shift() || cardId;
+    B.hand[slotIdx] = nextId;
+
+    if (!Array.isArray(B.cardAnim)) B.cardAnim = [null, null, null, null];
+    B.cardAnim[slotIdx] = {
+      t: CARD_ANIM_DUR,
+      max: CARD_ANIM_DUR,
+      oldId: cardId,
+      newId: nextId
+    };
 
     checkAutoEvolution();
     return true;
+  }
+
+  function doSummon() {
+    // Backward-compat alias: plays the first affordable card in hand
+    const B = rt().B;
+    if (!B || B.state !== 'battle' || !Array.isArray(B.hand)) return false;
+    for (let i = 0; i < B.hand.length; i++) {
+      const def = getAllyDefById(B.hand[i]);
+      if (def && (B.elixir || 0) >= (Number(def.cost) || 3)) {
+        return playCard(i);
+      }
+    }
+    return false;
   }
 
   function upgradeAltar() {
@@ -576,13 +618,27 @@
     B.waveIdx++;
     B.waveQueue = w.enemies.map(k => ({ key: k, mul: w.mul, gap: w.gap }));
     B.nextSpawn = 0.6;
-    if (w.isBoss) {
+
+    // Auto-activate 2x Elixir on Wave 4-5 or Boss wave
+    if (!B.doubleElixir && (B.waveIdx >= 4 || w.isBoss)) {
+      B.doubleElixir = true;
+      fxBanner('2x ELIKSIR!', 'Isi Eliksir 2x Lebih Cepat!', '#E870FF', 2.2);
+      sfx('altar');
+      fxShake(5);
+    } else if (w.isBoss) {
       fxBanner('BOSS DATANG!', 'Waspadai Tebasan Merah!', '#ff5947', 2.4);
       fxShake(8);
       sfx('boss');
       vib('heavy');
     } else {
       fxBanner(`GELOMBANG ${B.waveIdx} / ${B.waves.length}`, '', '#ffe078', 1.5);
+    }
+
+    if (w.isBoss && B.doubleElixir) {
+      fxBanner('BOSS DATANG!', '2x ELIKSIR AKTIF!', '#ff5947', 2.4);
+      fxShake(8);
+      sfx('boss');
+      vib('heavy');
     }
   }
 
@@ -622,6 +678,7 @@
     const St = rt();
     const S = saveObj();
     const D = Data();
+    const StateMod = State();
     const stages = D.STAGES || [];
     if (typeof stageIdx === 'number' && stageIdx >= 0 && stageIdx < stages.length) {
       S.stage = stageIdx;
@@ -650,11 +707,39 @@
     const isFtue = (idx === 0 && !S.ftueDone);
     const maxHp = castleMaxHp();
 
+    // Build Clash Royale 4-card Hand + Next Deck Queue from S.deck
+    const defaultDeck = ['cat', 'owl', 'fox', 'golem', 'dragon', 'lion'];
+    let deckIds = (typeof StateMod.sanitizeDeck === 'function')
+      ? StateMod.sanitizeDeck(S.deck)
+      : (Array.isArray(S.deck) && S.deck.length >= 4 ? S.deck.slice(0, 6) : defaultDeck.slice());
+
+    let hand, deckQueue;
+    if (isFtue) {
+      // Seed exact thrilling opening hand for first 15s FTUE
+      hand = ['cat', 'owl', 'golem', 'dragon'];
+      deckQueue = ['fox', 'lion'];
+      // If user somehow customized deck before FTUE, ensure all queued ids are unique
+      for (const id of deckIds) {
+        if (hand.indexOf(id) === -1 && deckQueue.indexOf(id) === -1) deckQueue.push(id);
+      }
+    } else {
+      const shuffled = deckIds.slice().sort(() => Math.random() - 0.5);
+      hand = shuffled.slice(0, 4);
+      deckQueue = shuffled.slice(4);
+      if (deckQueue.length === 0) deckQueue = shuffled.slice(0, 2);
+    }
+
     St.B = {
       t: 0,
       stageIdx: idx,
-      mana: isFtue ? 12.0 : 5.0,
-      manaMax: 30,
+      elixir: ELIXIR_START,
+      elixirMax: ELIXIR_MAX,
+      doubleElixir: false,
+      mana: ELIXIR_START,
+      manaMax: ELIXIR_MAX,
+      hand,
+      deckQueue,
+      cardAnim: [null, null, null, null],
       altarLv: 1,
       pHp: maxHp, pMax: maxHp,
       eHp: st.eHp, eMax: st.eHp,
@@ -865,9 +950,24 @@
       }
     }
 
-    // Mana regeneration (with Fever overdrive boost)
-    const mRate = manaRateBase() * (1 + B.buff.mana) * feverManaMult;
-    if (B.mana < B.manaMax) B.mana = Math.min(B.manaMax, B.mana + mRate * dt);
+    // Elixir regeneration (0..10, with 2x Elixir & Fever overdrive boost)
+    const doubleMult = B.doubleElixir ? 2.0 : 1.0;
+    const eRate = elixirRateBase() * (1 + B.buff.mana) * doubleMult * feverManaMult;
+    const eMax = B.elixirMax || ELIXIR_MAX;
+    if ((B.elixir || 0) < eMax) B.elixir = Math.min(eMax, (B.elixir || 0) + eRate * dt);
+    B.mana = B.elixir;
+    B.manaMax = eMax;
+
+    // Tick card cycle slide/pop animations
+    if (Array.isArray(B.cardAnim)) {
+      for (let i = 0; i < B.cardAnim.length; i++) {
+        const a = B.cardAnim[i];
+        if (a && a.t > 0) {
+          a.t -= dt;
+          if (a.t <= 0) B.cardAnim[i] = null;
+        }
+      }
+    }
 
     B.pFlash = Math.max(0, B.pFlash - dt);
     B.eFlash = Math.max(0, B.eFlash - dt);
@@ -1280,6 +1380,8 @@
   g.SummonCombat = {
     PLAYER_SPAWN_X,
     ENEMY_SPAWN_X,
+    ELIXIR_MAX,
+    ELIXIR_START,
     PITY_MAX,
     FEVER_DURATION,
     getSpawnPositions,
@@ -1289,6 +1391,9 @@
     rollAllyUnit,
     spawnAlly,
     checkAutoEvolution,
+    getNextCard,
+    getEvoCandidates,
+    playCard,
     doSummon,
     upgradeAltar,
     fireUltimate,

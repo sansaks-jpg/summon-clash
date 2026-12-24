@@ -646,8 +646,39 @@
     ctx.closePath();
   }
 
+  const ICON_PNG_MAP = {
+    soundOn: 'icon_sound_on',
+    soundOff: 'icon_sound_off',
+    starEmpty: 'icon_star_empty',
+    mana: 'icon_elixir',
+    arrowL: 'icon_arrow_l',
+    arrowR: 'icon_arrow_r'
+  };
+
+  function resolveIconPngKey(name) {
+    if (!name) return '';
+    if (ICON_PNG_MAP[name]) return ICON_PNG_MAP[name];
+    return 'icon_' + name;
+  }
+
   function drawIcon(ctx, name, x, y, s, color) {
     const size = s || 18;
+    const st = root.SummonState;
+    const imgs = (st && st.RT && st.RT.IMG) ? st.RT.IMG : null;
+    if (imgs) {
+      const pngKey = resolveIconPngKey(name);
+      const png = imgs[pngKey] || imgs['icon_' + name];
+      if (png && png.width && png.height) {
+        const scImg = Math.min(size / png.width, size / png.height);
+        const dw = png.width * scImg;
+        const dh = png.height * scImg;
+        ctx.save();
+        ctx.drawImage(png, x - dw / 2, y - dh / 2, dw, dh);
+        ctx.restore();
+        return;
+      }
+    }
+
     const sc = size / 20;
     const ink = getInk();
     ctx.save();
@@ -928,6 +959,98 @@
         ctx.beginPath(); ctx.moveTo(0.8, 4.8); ctx.lineTo(0.8, -7.5); ctx.quadraticCurveTo(2.5, -4, 7.2, -3.5); ctx.stroke();
         break;
 
+      case 'elixir': {
+        const dropCol = color || '#D26BFF';
+        const gEl = ctx.createLinearGradient(0, -9.2, 0, 9.2);
+        gEl.addColorStop(0, shadeHex(dropCol, 34));
+        gEl.addColorStop(0.55, dropCol);
+        gEl.addColorStop(1, shadeHex(dropCol, -28));
+        ctx.beginPath();
+        ctx.moveTo(0, -9.2);
+        ctx.bezierCurveTo(3.2, -4.8, 7.6, -0.6, 7.4, 3.2);
+        ctx.quadraticCurveTo(7.2, 8.8, 0, 9.1);
+        ctx.quadraticCurveTo(-7.2, 8.8, -7.4, 3.2);
+        ctx.bezierCurveTo(-7.6, -0.6, -3.2, -4.8, 0, -9.2);
+        ctx.closePath();
+        ctx.fillStyle = gEl;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+        // Faceted inner shine
+        poly(ctx, [-2.2, -1.8, -3.8, 2.2, -1.2, 4.4, -0.5, 1.2], 'rgba(255,245,255,0.68)', 0);
+        circ(ctx, 2.6, 3.5, 1.4, 'rgba(255,255,255,0.42)', 0);
+        break;
+      }
+
+      case 'swap': {
+        const swCol = color || '#FFE078';
+        // Top arrow pointing right
+        ctx.strokeStyle = ink; ctx.lineWidth = 4.6;
+        ctx.beginPath(); ctx.moveTo(-7.5, -3.8); ctx.lineTo(4.2, -3.8); ctx.stroke();
+        ctx.strokeStyle = swCol; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(-7.5, -3.8); ctx.lineTo(4.2, -3.8); ctx.stroke();
+        poly(ctx, [2.8, -7.8, 8.6, -3.8, 2.8, 0.2], swCol, 1.6, ink);
+        // Bottom arrow pointing left
+        ctx.strokeStyle = ink; ctx.lineWidth = 4.6;
+        ctx.beginPath(); ctx.moveTo(7.5, 3.8); ctx.lineTo(-4.2, 3.8); ctx.stroke();
+        ctx.strokeStyle = swCol; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(7.5, 3.8); ctx.lineTo(-4.2, 3.8); ctx.stroke();
+        poly(ctx, [-2.8, -0.2, -8.6, 3.8, -2.8, 7.8], swCol, 1.6, ink);
+        break;
+      }
+
+      case 'skull': {
+        const skCol = color || '#F2E7D2';
+        ctx.beginPath();
+        ctx.arc(0, -1.8, 7.4, Math.PI * 0.82, Math.PI * 0.18, false);
+        ctx.lineTo(4.8, 5.2);
+        ctx.lineTo(4.2, 8.2);
+        ctx.lineTo(-4.2, 8.2);
+        ctx.lineTo(-4.8, 5.2);
+        ctx.closePath();
+        ctx.fillStyle = skCol;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+        // Eye sockets
+        circ(ctx, -3.1, -1.2, 2.1, ink, 0);
+        circ(ctx, 3.1, -1.2, 2.1, ink, 0);
+        // Nose triangle
+        poly(ctx, [0, 1.2, 1.3, 3.6, -1.3, 3.6], ink, 0);
+        // Tooth dividers
+        ctx.strokeStyle = ink; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-1.6, 5.8); ctx.lineTo(-1.6, 8.1);
+        ctx.moveTo(1.6, 5.8); ctx.lineTo(1.6, 8.1);
+        ctx.stroke();
+        break;
+      }
+
+      case 'heart': {
+        const htCol = color || '#E8484E';
+        ctx.beginPath();
+        ctx.moveTo(0, 8.4);
+        ctx.bezierCurveTo(-9.6, 2.4, -9.8, -6.2, -4.4, -7.8);
+        ctx.bezierCurveTo(-1.8, -8.5, 0, -6.2, 0, -4.5);
+        ctx.bezierCurveTo(0, -6.2, 1.8, -8.5, 4.4, -7.8);
+        ctx.bezierCurveTo(9.8, -6.2, 9.6, 2.4, 0, 8.4);
+        ctx.closePath();
+        ctx.fillStyle = htCol;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+        // Highlight lobe
+        ctx.save();
+        ctx.translate(-3.4, -3.5); ctx.rotate(-0.55);
+        ctx.beginPath(); ctx.ellipse(0, 0, 2.3, 1.2, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,235,235,0.68)'; ctx.fill();
+        ctx.restore();
+        break;
+      }
+
       default:
         circ(ctx, 0, 0, 6.5, color || '#F5B222', 2, ink);
         break;
@@ -936,13 +1059,14 @@
     ctx.restore();
   }
 
-  // ===================== Sprite Renderer (Shadow + Aura + Flash + Orc Crop) =====================
+  // ===================== Sprite Renderer (Shadow + Aura + Flash + Auto-Flip) =====================
 
   function drawSprite(ctx, img, x, y, h, flip, alpha, opts) {
     const o = opts || {};
     const targetH = h || 48;
     const star = o.star || 1;
     const T = getTime();
+    const useFlip = (o.nativeDir && o.facing) ? (o.nativeDir !== o.facing) : !!flip;
 
     if (!img || !img.width || !img.height) {
       ctx.save();
@@ -952,9 +1076,7 @@
       return;
     }
 
-    // Trim 3px off right edge of enemy_orc to hide stray orange sliver
-    const trimR = (o.key === 'enemy_orc') ? 3 : 0;
-    const sw = Math.max(1, img.width - trimR);
+    const sw = img.width;
     const sh = img.height;
     const sc = targetH / sh;
     const dw = sw * sc;
@@ -1012,7 +1134,7 @@
     ctx.save();
     ctx.translate(x, y);
     if (o.tilt) ctx.rotate(o.tilt);
-    ctx.scale((o.sx || 1) * (flip ? -1 : 1), o.sy || 1);
+    ctx.scale((o.sx || 1) * (useFlip ? -1 : 1), o.sy || 1);
     ctx.drawImage(img, 0, 0, sw, sh, -dw / 2, -dh, dw, dh);
 
     // Hit flash highlight (pure Canvas 2D, no DOM canvas allocation)
@@ -1027,6 +1149,212 @@
     ctx.restore();
 
     ctx.restore();
+  }
+
+  // ===================== Clash Royale Hand & Deck Card =====================
+
+  const RARITY_THEMES = {
+    common:    { frameTop: '#EADCC2', frameBase: '#C8B088', frameBot: '#8D734C', bgTop: '#FBF3E0', bgBot: '#E8D5B0', glow: '#FFE078' },
+    rare:      { frameTop: '#FCD47A', frameBase: '#E5A128', frameBot: '#995E08', bgTop: '#FFF6DC', bgBot: '#F2DDA8', glow: '#FFD452' },
+    epic:      { frameTop: '#D3A2FF', frameBase: '#9850E0', frameBot: '#56218E', bgTop: '#F7EEFF', bgBot: '#E3CCF7', glow: '#D98CFF' },
+    legendary: { frameTop: '#FFF2A6', frameBase: '#F5B222', frameBot: '#A86204', bgTop: '#FFF9DF', bgBot: '#F5DC8E', glow: '#FFE45E' },
+    mythic:    { frameTop: '#FFF2A6', frameBase: '#F5B222', frameBot: '#A86204', bgTop: '#FFF9DF', bgBot: '#F5DC8E', glow: '#FFE45E' }
+  };
+  const RARITY_BY_IDX = ['common', 'rare', 'epic', 'legendary'];
+
+  function drawClashCard(ctx, x, y, w, h, opts) {
+    const o = opts || {};
+    const ink = getInk();
+    const T = getTime();
+    const st = root.SummonState;
+    const imgs = (st && st.RT && st.RT.IMG) ? st.RT.IMG : null;
+    const cost = (o.cost !== undefined && o.cost !== null) ? Number(o.cost) : 0;
+    const elixir = (typeof o.elixir === 'number') ? o.elixir : (o.ready === false ? 0 : cost);
+    const isReady = (o.ready !== undefined) ? !!o.ready : (elixir >= cost);
+    const chargeFrac = cost > 0 ? Math.max(0, Math.min(1, elixir / cost)) : 1;
+    const rawRarity = (typeof o.rarity === 'number') ? RARITY_BY_IDX[o.rarity] : o.rarity;
+    const rarityKey = (rawRarity && RARITY_THEMES[rawRarity]) ? rawRarity : 'common';
+    const th = RARITY_THEMES[rarityKey];
+    const compact = !!o.compact;
+    const r = Math.max(6, Math.min(12, Math.min(w, h) * 0.14));
+
+    // Ready lift & cycle slide-in pop scale (opts.animT in 0..1)
+    const liftY = (isReady && !compact) ? (o.selected ? -5 : -2.5) : 0;
+    let popScale = 1;
+    let slideY = 0;
+    if (typeof o.animT === 'number' && o.animT < 1) {
+      const t = Math.max(0, Math.min(1, o.animT));
+      // Smooth overshoot pop-in
+      const easeOut = 1 - Math.pow(1 - t, 3);
+      const overshoot = Math.sin(t * Math.PI) * 0.14;
+      popScale = 0.72 + 0.28 * easeOut + overshoot;
+      slideY = (1 - easeOut) * 18;
+    }
+
+    const cx = x + w / 2;
+    const cy = y + h / 2 + liftY + slideY;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (popScale !== 1) ctx.scale(popScale, popScale);
+    const lx = -w / 2;
+    const ly = -h / 2;
+
+    // Ground drop shadow
+    ctx.save();
+    ctx.fillStyle = isReady ? 'rgba(36,24,16,0.44)' : 'rgba(36,24,16,0.28)';
+    ctx.beginPath();
+    rpath(ctx, lx + 1, ly + (isReady ? 5 : 3), w, h, r);
+    ctx.fill();
+    ctx.restore();
+
+    // Ready gold rim glow (pulsing softly)
+    if ((isReady || o.selected) && !compact) {
+      const pulse = 0.65 + Math.sin(T * 5.2) * 0.35;
+      ctx.save();
+      ctx.strokeStyle = o.selected ? '#FFF099' : (o.isFever || o.doubleElixir ? '#FFD452' : th.glow);
+      ctx.globalAlpha = o.selected ? 0.92 : (0.45 + pulse * 0.38);
+      ctx.lineWidth = o.selected ? 5.5 : 4.2;
+      ctx.beginPath();
+      rpath(ctx, lx - 1.5, ly - 1.5, w + 3, h + 3, r + 1.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Outer rarity/wood bevel frame
+    const fg = ctx.createLinearGradient(0, ly, 0, ly + h);
+    fg.addColorStop(0, th.frameTop);
+    fg.addColorStop(0.5, th.frameBase);
+    fg.addColorStop(1, th.frameBot);
+    box(ctx, lx, ly, w, h, r, fg, 2.5, ink);
+
+    // Inner parchment art plate
+    const pad = compact ? 3.5 : 4.5;
+    const ix = lx + pad;
+    const iy = ly + pad;
+    const iw = w - pad * 2;
+    const ih = h - pad * 2;
+    const ir = Math.max(4, r - 3);
+    const bg = ctx.createLinearGradient(0, iy, 0, iy + ih);
+    bg.addColorStop(0, th.bgTop);
+    bg.addColorStop(1, th.bgBot);
+    box(ctx, ix, iy, iw, ih, ir, bg, 1.5, 'rgba(36,24,16,0.55)');
+
+    // Clip inside inner plate for portrait & charge sweep
+    ctx.save();
+    ctx.beginPath();
+    rpath(ctx, ix, iy, iw, ih, ir);
+    ctx.clip();
+
+    // Unit sprite centered cleanly
+    const img = o.img || (imgs && o.key ? imgs[o.key] : null);
+    const spriteAreaH = compact ? ih * 0.78 : ih * 0.70;
+    const spriteCenterY = compact ? (iy + ih * 0.86) : (iy + ih * 0.72);
+    const spriteAlpha = isReady ? 1 : 0.62;
+    drawSprite(ctx, img, 0, spriteCenterY, spriteAreaH, false, spriteAlpha, {
+      key: o.key,
+      nativeDir: o.nativeDir || 'right',
+      facing: o.facing || 'right',
+      star: o.star || 1,
+      shadow: !compact,
+      shadowScale: 0.78
+    });
+
+    // Optional short name strip above badge (non-compact)
+    if (o.name && !compact && h >= 88) {
+      const stripH = 15;
+      const stripY = iy + ih - 24;
+      ctx.fillStyle = 'rgba(36,24,16,0.58)';
+      ctx.fillRect(ix, stripY, iw, stripH);
+      outlined(ctx, o.name, 0, stripY + stripH / 2 + 0.5, Math.min(9.5, w * 0.14), '#FFF8E6', 2.2, ink, 'center');
+    }
+
+    // Dark vertical charge-fill sweep when Elixir < cost
+    if (!isReady && !compact) {
+      const chargedH = ih * chargeFrac;
+      const unchargedH = ih - chargedH;
+      // Dark overlay over the uncharged top portion
+      ctx.fillStyle = 'rgba(24,16,12,0.52)';
+      ctx.fillRect(ix, iy, iw, unchargedH);
+      // Soft glowing meniscus line at the fill frontier
+      if (chargeFrac > 0.03 && chargeFrac < 0.99) {
+        const lineY = iy + unchargedH;
+        ctx.fillStyle = (o.isFever || o.doubleElixir) ? 'rgba(255,216,84,0.85)' : 'rgba(218,120,255,0.85)';
+        ctx.fillRect(ix, lineY - 1.5, iw, 2.6);
+      }
+    }
+
+    // Subtle top glossy rim highlight
+    ctx.fillStyle = isReady ? 'rgba(255,255,245,0.34)' : 'rgba(255,255,245,0.14)';
+    ctx.fillRect(ix, iy, iw, Math.max(4, ih * 0.12));
+    ctx.restore();
+
+    // Level tag (top-left pill)
+    if (o.level !== undefined && o.level !== null && !compact) {
+      const lvText = 'Lv.' + o.level;
+      const lw = Math.max(26, txtW(ctx, lvText, 8.5, 800) + 8);
+      box(ctx, lx + 3, ly + 3, lw, 14, 5, '#3B2514', 1.4, ink);
+      txt(ctx, lvText, lx + 3 + lw / 2, ly + 10.5, 8.2, '#FFE078', 'center', false, 800);
+    }
+
+    // Star pips (top-right) if star >= 2
+    if (o.star && o.star >= 2 && !compact) {
+      const scCount = Math.min(3, o.star);
+      for (let i = 0; i < scCount; i++) {
+        drawIcon(ctx, 'star', lx + w - 9 - i * 9, ly + 10, 10, '#FFD447');
+      }
+    }
+
+    // Bottom-center glowing Elixir crystal badge with cost number
+    if (cost > 0 || o.showCost) {
+      const badgeSize = compact ? 18 : 26;
+      const bx = 0;
+      const by = ly + h - (compact ? 4 : 6);
+      const isGold = !!(o.isFever || o.doubleElixir);
+      const elixirCol = isGold ? '#FFC826' : (isReady ? '#D26BFF' : '#8A679E');
+
+      if (isReady && !compact) {
+        ctx.save();
+        const rg = ctx.createRadialGradient(bx, by, 2, bx, by, badgeSize * 0.92);
+        rg.addColorStop(0, isGold ? 'rgba(255,212,82,0.65)' : 'rgba(218,108,255,0.68)');
+        rg.addColorStop(1, 'rgba(218,108,255,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(bx, by, badgeSize * 0.92, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      drawIcon(ctx, 'elixir', bx, by, badgeSize, elixirCol);
+      outlined(
+        ctx,
+        String(cost),
+        bx,
+        by + 1.5,
+        compact ? 9.5 : 13,
+        isReady ? '#FFFFFF' : '#E0D6E6',
+        compact ? 2.6 : 3.4,
+        ink,
+        'center'
+      );
+    }
+
+    // Optional pulsing FTUE "TAP!" cue (seated cleanly inside top-center below Elixir bar & Lv pill)
+    if (o.ftueTap && !compact) {
+      const bob = Math.sin(T * 8.5) * 1.8;
+      const py = ly + 25 + bob;
+      box(ctx, -21, py - 8, 42, 16, 8, '#FFD452', 1.8, ink);
+      outlined(ctx, 'TAP!', 0, py + 0.5, 9.5, '#FFFDF5', 2.6, ink, 'center');
+      // Small downward pointer triangle
+      poly(ctx, [-4, py + 7.5, 4, py + 7.5, 0, py + 12.5], '#FFD452', 1.5, ink);
+    }
+
+    ctx.restore();
+
+    // Register clickable hit region if callback provided
+    if (typeof o.cb === 'function') {
+      registerBtn(x, y + liftY, w, h, o.cb, o.id || '');
+    }
   }
 
   // ===================== Button Hit-Region Registry =====================
@@ -1057,6 +1385,7 @@
     drawProgressBar: drawProgressBar,
     drawIcon: drawIcon,
     drawSprite: drawSprite,
+    drawClashCard: drawClashCard,
     registerBtn: registerBtn
   };
 

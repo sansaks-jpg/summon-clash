@@ -219,6 +219,20 @@
         cv.addEventListener('pointerup', (e) => h.onUp(mapPt(e)));
         cv.addEventListener('pointercancel', () => h.onUp());
       }
+      const triggerGestureUnlock = () => {
+        if (typeof h.onGestureUnlock === 'function') {
+          try { h.onGestureUnlock(); } catch (e) {}
+        } else if (g.SummonAudio && typeof g.SummonAudio.unlock === 'function') {
+          try { g.SummonAudio.unlock(); } catch (e) {}
+        }
+      };
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('click', triggerGestureUnlock, { once: true, passive: true });
+        document.addEventListener('touchend', triggerGestureUnlock, { once: true, passive: true });
+      } else {
+        cv.addEventListener('click', triggerGestureUnlock, { once: true, passive: true });
+        cv.addEventListener('touchend', triggerGestureUnlock, { once: true, passive: true });
+      }
     },
 
     readStorage(key) {

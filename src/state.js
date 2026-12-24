@@ -44,15 +44,41 @@
     gray:     ['#8C7E70', '#5E5348', '#B5A89A']
   };
 
-  // ===================== Persistent Save (v2 + auto-migrate v1) =====================
-  const SKEY = 'summonClash_save_v2';
+  // ===================== Persistent Save (v3 + auto-migrate v2 & v1) =====================
+  const SKEY = 'summonClash_save_v3';
+  const SKEY_V2 = 'summonClash_save_v2';
   const SKEY_V1 = 'summonClash_save_v1';
 
+  const ELIXIR_MAX = 10;
+  const DEFAULT_DECK = ['cat', 'owl', 'fox', 'golem', 'dragon', 'lion'];
   const DEFAULT_UPGRADES = { mana: 0, luck: 0, atk: 0, hp: 0 };
   const DEFAULT_UNITS = { cat: 1, owl: 1, fox: 1, golem: 1, dragon: 1, lion: 1 };
   const DEFAULT_STARS = { cat: 1, owl: 1, fox: 1, golem: 1, dragon: 1, lion: 1 };
   const DEFAULT_SETTINGS = { sfx: true, bgm: true, haptics: true };
   const DEFAULT_DAILY = { day: 0, lastClaim: '' };
+
+  function sanitizeDeck(rawDeck) {
+    const valid = DEFAULT_DECK;
+    if (!Array.isArray(rawDeck)) return DEFAULT_DECK.slice();
+    const seen = {};
+    const out = [];
+    for (let i = 0; i < rawDeck.length; i++) {
+      const id = String(rawDeck[i] || '');
+      if (valid.indexOf(id) !== -1 && !seen[id]) {
+        seen[id] = true;
+        out.push(id);
+      }
+    }
+    if (out.length < 4) {
+      for (let i = 0; i < valid.length && out.length < 4; i++) {
+        if (!seen[valid[i]]) {
+          seen[valid[i]] = true;
+          out.push(valid[i]);
+        }
+      }
+    }
+    return out.slice(0, 6);
+  }
 
   function freshSave() {
     return {
@@ -61,6 +87,7 @@
       stage: 0,
       bestStage: 0,
       stageStars: [0, 0, 0, 0, 0],
+      deck: DEFAULT_DECK.slice(),
       upgrades: Object.assign({}, DEFAULT_UPGRADES),
       units: Object.assign({}, DEFAULT_UNITS),
       unitStars: Object.assign({}, DEFAULT_STARS),
@@ -90,6 +117,9 @@
     out.stage = Math.max(0, Math.min(4, Math.floor(Number(raw.stage) || 0)));
     out.bestStage = Math.max(0, Math.min(4, Math.floor(Number(raw.bestStage != null ? raw.bestStage : (raw.maxStage || 0)))));
     out.ftueDone = Boolean(raw.ftueDone);
+
+    // Customizable 4-6 card Battle Deck
+    out.deck = sanitizeDeck(raw.deck);
 
     // stageStars array of length 5
     const stars = Array.isArray(raw.stageStars) ? raw.stageStars.slice(0, 5) : [0, 0, 0, 0, 0];
@@ -140,14 +170,19 @@
   }
 
   function load() {
-    const v2 = readStorage(SKEY);
+    const v3 = readStorage(SKEY);
+    if (v3 && typeof v3 === 'object') {
+      return sanitizeSave(v3);
+    }
+    const v2 = readStorage(SKEY_V2);
     if (v2 && typeof v2 === 'object') {
-      return sanitizeSave(v2);
+      const migrated = sanitizeSave(v2);
+      writeStorage(SKEY, migrated);
+      return migrated;
     }
     const v1 = readStorage(SKEY_V1);
     if (v1 && typeof v1 === 'object') {
       const migrated = sanitizeSave(v1);
-      // Returning v1 players already know basic combat
       if ((v1.runs || 0) > 0 || (v1.wins || 0) > 0) migrated.ftueDone = true;
       writeStorage(SKEY, migrated);
       return migrated;
@@ -171,6 +206,57 @@
   // ===================== Economy & Stat Formulas =====================
   function manaRateBase() {
     return 0.72 + (S.upgrades.mana || 0) * 0.15;
+  }
+
+  function elixirRateBase() {
+    return 0.85 + (S.upgrades.mana || 0) * 0.14;
+  }
+
+  function avgElixir(deckOverride) {
+    const D = g.SummonData || {};
+    const byId = D.ALLIES_BY_ID || {};
+    const allies = Array.isArray(D.ALLIES) ? D.ALLIES : [];
+    const deck = Array.isArray(deckOverride) ? deckOverride : sanitizeDeck(S.deck);
+    if (!deck.length) return 0;
+    let sum = 0;
+    let count = 0;
+    for (let i = 0; i < deck.length; i++) {
+      const id = deck[i];
+      const def = byId[id] || allies.find((u) => u.id === id);
+      if (def) {
+        sum += Number(def.cost) || 3;
+        count++;
+      }
+    }
+    return count > 0 ? Math.round((sum / count) * 10) / 10 : 0;
+  }
+
+  function toggleDeckUnit(id) {
+    if (DEFAULT_DECK.indexOf(id) === -1) return false;
+    S.deck = sanitizeDeck(S.deck);
+    const idx = S.deck.indexOf(id);
+    if (idx !== -1) {
+      if (S.deck.length <= 4) return false; // Min 4 cards required
+      S.deck.splice(idx, 1);
+    } else {
+      if (S.deck.length >= 6) return false; // Max 6 cards allowed
+      S.deck.push(id);
+    }
+    save();
+    return true;
+  }
+
+  function moveDeckUnit(id, delta) {
+    S.deck = sanitizeDeck(S.deck);
+    const idx = S.deck.indexOf(id);
+    if (idx === -1) return false;
+    const target = idx + (Number(delta) || 0);
+    if (target < 0 || target >= S.deck.length) return false;
+    const tmp = S.deck[idx];
+    S.deck[idx] = S.deck[target];
+    S.deck[target] = tmp;
+    save();
+    return true;
   }
 
   function luckBonus() {
@@ -238,10 +324,13 @@
     LANE_Y,
     P_CASTLE_X,
     E_CASTLE_X,
+    ELIXIR_MAX,
+    DEFAULT_DECK,
     INK,
     FONT,
     PAL,
     SKEY,
+    SKEY_V2,
     SKEY_V1,
     get S() { return S; },
     set S(v) { S = sanitizeSave(v); },
@@ -249,6 +338,11 @@
     load,
     save,
     resetSave,
+    sanitizeDeck,
+    avgElixir,
+    toggleDeckUnit,
+    moveDeckUnit,
+    elixirRateBase,
     manaRateBase,
     luckBonus,
     globalPow,

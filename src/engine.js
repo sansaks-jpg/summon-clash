@@ -128,9 +128,18 @@
     });
   }
 
+  function _unlockAudioAndBgm() {
+    const A = Audio();
+    if (typeof A.unlock === 'function') A.unlock();
+    const s = State().S;
+    if ((!s || !s.settings || s.settings.bgm !== false) && typeof A.startBgm === 'function') {
+      A.startBgm();
+    }
+  }
+
   // ===================== Input Dispatch =====================
   function handleDown(pt) {
-    if (Audio().unlock) Audio().unlock();
+    _unlockAudioAndBgm();
     const r = rt();
     if (!pt || !r) return;
     if (r.adSim) {
@@ -296,7 +305,12 @@
     r.ctx = view.ctx;
     State().S = State().load();
 
-    Plat().bindTouch(view, W(), H(), { onDown: handleDown, onMove: handleMove, onUp: handleUp });
+    Plat().bindTouch(view, W(), H(), {
+      onDown: handleDown,
+      onMove: handleMove,
+      onUp: handleUp,
+      onGestureUnlock: _unlockAudioAndBgm
+    });
     bindLifecycle();
 
     const assets = Data().ASSETS || {};
@@ -315,16 +329,23 @@
 
     Promise.all(
       keys.map((k) =>
-        Plat().loadImage(k, assets[k]).then((img) => {
-          r.IMG[k] = img;
-          loaded++;
-          _loadingPct = keys.length ? loaded / keys.length : 1;
-          drawLoad();
-        })
+        Plat().loadImage(k, assets[k])
+          .then((img) => {
+            r.IMG[k] = img || null;
+          })
+          .catch(() => {
+            r.IMG[k] = null;
+          })
+          .then(() => {
+            loaded++;
+            _loadingPct = keys.length ? loaded / keys.length : 1;
+            drawLoad();
+          })
       )
     ).then(() => {
       if (Combat().initMenuDiorama) Combat().initMenuDiorama();
       r.screen = 'menu';
+      if (Audio().startBgm) Audio().startBgm();
       _lastTs = 0;
       const raf = g.requestAnimationFrame || ((fn) => setTimeout(() => fn(Date.now()), 16));
       raf(tick);
@@ -332,8 +353,33 @@
   }
 
   // ===================== Debug Hook for Automated Verification =====================
-  g._debug = {
+  const debugApi = {
     getState() { return { S: State().S, RT: rt() }; },
+    getBattle() { return rt() ? rt().B : null; },
+    getHand() {
+      const b = rt() ? rt().B : null;
+      return b && Array.isArray(b.hand) ? b.hand.slice() : [];
+    },
+    getDeck() {
+      const s = State().S;
+      return s && Array.isArray(s.deck) ? s.deck.slice() : [];
+    },
+    playCard(slotIdx, targetY) {
+      return Combat().playCard ? Combat().playCard(slotIdx, targetY) : false;
+    },
+    setElixir(n) {
+      const b = rt() ? rt().B : null;
+      if (!b) return null;
+      const maxE = State().ELIXIR_MAX || 10;
+      b.elixir = Math.max(0, Math.min(maxE, Number(n) || 0));
+      return b.elixir;
+    },
+    getAudioStatus() {
+      return Audio().getStatus ? Audio().getStatus() : {};
+    },
+    toggleDeckUnit(id) {
+      return State().toggleDeckUnit ? State().toggleDeckUnit(id) : null;
+    },
     setScreen(sc) {
       const r = rt();
       const fx = FX();
@@ -364,6 +410,8 @@
       }
     }
   };
+  g._debug = debugApi;
+  g.__SUMMON_DEBUG__ = debugApi;
 
   g.SummonEngine = { startGame, requestAd };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

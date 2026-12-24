@@ -1,7 +1,7 @@
 /* =========================================================================
    SUMMON CLASH — Battle Screen (Pure Canvas 2D, Zero DOM)
-   Handcrafted Storybook-Fantasy Battleground, HUD, Carved Oak Command Dock,
-   and Crisp Draft / Pause / Victory / Defeat Modals.
+   Clash Royale 4-Card Hand + NEXT Preview + 0-10 Segmented Elixir Dock,
+   Calibrated Facing/Scale Arena, Clean Top HUD, & Crisp Modals.
    Exports: globalThis.SummonBattleScreen
    ========================================================================= */
 (function (root) {
@@ -18,6 +18,8 @@
   const Combat = () => g.SummonCombat || {};
   const Plat   = () => g.SummonPlatform || {};
   const Engine = () => g.SummonEngine || {};
+
+  const RARITY_KEYS = ['common', 'rare', 'epic', 'legendary'];
 
   function safeTop() {
     const RT = State().RT;
@@ -36,6 +38,16 @@
   function playSfx(name, opt) {
     const A = Audio();
     if (typeof A.play === 'function') A.play(name, opt);
+  }
+
+  function getAllyDef(id) {
+    const D = Data();
+    if (D.ALLIES_BY_ID && D.ALLIES_BY_ID[id]) return D.ALLIES_BY_ID[id];
+    const list = D.ALLIES || [];
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === id) return list[i];
+    }
+    return null;
   }
 
   function requestAd(label, onReward) {
@@ -113,7 +125,7 @@
     ctx.restore();
   }
 
-  // ===================== Golden Star Crown (2★ / 3★ Evolved Allies) =====================
+  // ===================== Golden Star Crown (Lv2 / Lv3 Evolved Allies) =====================
   function drawStarCrown(ctx, x, y, star, T) {
     const G = GFX();
     const ink = State().INK || '#241810';
@@ -122,7 +134,6 @@
 
     ctx.save();
     if (star >= 3) {
-      // Soft golden halo pill + 3 crisp stars
       G.box(ctx, x - 20, cy - 8, 40, 14, 7, 'rgba(62,36,12,0.82)', 1.5, '#FFE078');
       G.drawIcon(ctx, 'star', x - 11, cy - 1, 10.5, '#FFD447');
       G.drawIcon(ctx, 'star', x, cy - 2.5, 13, '#FFF099');
@@ -230,7 +241,7 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Warning exclamation pill above boss
+    // Warning callout above boss
     const wy = u.y - (u.def.size || 88) - 22 + Math.sin(T * 20) * 3;
     G.outlined(ctx, '! AWAS !', u.x, wy, 13, '#FF6B57', 3.4, State().INK || '#241810');
     ctx.restore();
@@ -240,6 +251,7 @@
   function drawBattleground(ctx, B, st) {
     const St = State();
     const G = GFX();
+    const D = Data();
     const W = St.W || 405;
     const H = St.H || 740;
     const LY = St.LANE_Y || 358;
@@ -248,6 +260,7 @@
     const RT = St.RT || {};
     const IMG = RT.IMG || {};
     const T = RT.T || 0;
+    const isFever = (B.feverT || 0) > 0;
 
     // 1) Background art + subtle biome tint
     if (IMG.bg) {
@@ -267,7 +280,7 @@
     }
 
     // Subtle FEVER OVERDRIVE warm golden atmospheric glow
-    if (B.feverT > 0) {
+    if (isFever) {
       const a = Math.min(1, B.feverT * 0.5) * (0.14 + Math.sin(T * 10) * 0.05);
       ctx.save();
       ctx.fillStyle = `rgba(245, 178, 34, ${a.toFixed(3)})`;
@@ -286,50 +299,58 @@
       ctx.restore();
     }
 
-    // 2) Castles (cleanly inside viewport at P_CASTLE_X=58 & E_CASTLE_X=347)
-    const castleH = 108;
+    // 2) Castles with calibrated heights from SummonData.CASTLE_SIZES (player: 112, enemy: 108)
+    const castleSizes = D.CASTLE_SIZES || { player: 112, enemy: 108 };
+    const pCastleH = castleSizes.player || 112;
+    const eCastleH = castleSizes.enemy || 108;
     const castleY = LY + 8;
     const pRatio = Math.max(0, Math.min(1, B.pHp / Math.max(1, B.pMax)));
     const eRatio = Math.max(0, Math.min(1, B.eHp / Math.max(1, B.eMax)));
 
     // Player castle
-    G.drawSprite(ctx, IMG.castle_player, PX, castleY, castleH, false, 1, {
+    G.drawSprite(ctx, IMG.castle_player, PX, castleY, pCastleH, false, 1, {
+      key: 'castle_player',
       hitFlash: B.pFlash > 0 ? Math.min(1, B.pFlash * 7) : 0,
       shadowScale: 1.05
     });
     if (pRatio < 0.5) {
-      drawCastleCracks(ctx, PX, castleY, castleH, 1 - pRatio, T);
+      drawCastleCracks(ctx, PX, castleY, pCastleH, 1 - pRatio, T);
     }
 
     // Enemy castle
-    G.drawSprite(ctx, IMG.castle_enemy, EX, castleY, castleH, false, 1, {
+    G.drawSprite(ctx, IMG.castle_enemy, EX, castleY, eCastleH, false, 1, {
+      key: 'castle_enemy',
       hitFlash: B.eFlash > 0 ? Math.min(1, B.eFlash * 7) : 0,
       shadowScale: 1.05
     });
     if (eRatio < 0.85) {
-      drawCastleCracks(ctx, EX, castleY, castleH, 1 - eRatio, T);
+      drawCastleCracks(ctx, EX, castleY, eCastleH, 1 - eRatio, T);
     }
 
-    // Clean HP bars above both castles
+    // Clean HP bars with castle icons above both castles
     const barW = 86;
     const barH = 12;
-    const barY = castleY - castleH - 22;
+    const pBarY = castleY - pCastleH - 22;
+    const eBarY = castleY - eCastleH - 22;
+    const barY = Math.min(pBarY, eBarY);
     const isBossWave = B.waveIdx >= (B.waves ? B.waves.length : 5) ||
       (B.bossRef && B.bossRef.hp > 0 && !B.bossRef.dead);
 
     // Player Castle HP bar
-    G.drawProgressBar(ctx, PX - barW / 2 + 6, barY, barW, barH, pRatio,
+    G.drawProgressBar(ctx, PX - barW / 2 + 8, barY, barW, barH, pRatio,
       pRatio < 0.35 ? '#DC443A' : '#43B85A', '#2B1B11', { lw: 2 });
-    G.outlined(ctx, fmt(B.pHp), PX + 6, barY - 9, 10.5, pRatio < 0.35 ? '#FF9A91' : '#D9FFE0', 2.8);
+    G.drawIcon(ctx, 'castle', PX - barW / 2 + 4, barY + barH / 2, 15, '#87C9FF');
+    G.outlined(ctx, fmt(B.pHp), PX + 8, barY - 9, 10.5, pRatio < 0.35 ? '#FF9A91' : '#D9FFE0', 2.8);
 
     // Enemy Castle HP bar (with 66%/33% gold notch markers on Boss wave)
-    G.drawProgressBar(ctx, EX - barW / 2 - 6, barY, barW, barH, eRatio, '#DC443A', '#2B1B11', {
+    G.drawProgressBar(ctx, EX - barW / 2 - 8, barY, barW, barH, eRatio, '#DC443A', '#2B1B11', {
       lw: 2,
       ticks: isBossWave ? [0.33, 0.66] : null,
       tickColor: '#FFE078',
       tickW: 2
     });
-    G.outlined(ctx, fmt(B.eHp), EX - 6, barY - 9, 10.5, '#FFD6CF', 2.8);
+    G.drawIcon(ctx, 'castle', EX + barW / 2 - 4, barY + barH / 2, 15, '#FF8F85');
+    G.outlined(ctx, fmt(B.eHp), EX - 8, barY - 9, 10.5, '#FFD6CF', 2.8);
 
     // 3) Boss Telegraph Rings (drawn underneath units for ground readability)
     const sorted = (B.units || []).slice().sort((a, b) => a.y - b.y);
@@ -339,7 +360,7 @@
       }
     }
 
-    // 4) Depth-sorted Allies & Enemies
+    // 4) Depth-sorted Allies & Enemies (CRITICAL: nativeDir + facing ensures ZERO backwards sprites!)
     for (const u of sorted) {
       const def = u.def;
       if (!def) continue;
@@ -347,6 +368,8 @@
       const baseSize = (def.size || 54) * (u.sizeMult || 1);
       const isDragon = def.id === 'dragon';
       const star = u.star || 1;
+      const nativeDir = def.nativeDir || (u.side === 1 ? 'right' : 'left');
+      const facing = u.side === 1 ? 'right' : 'left';
 
       // Elastic spawn pop
       let sx = 1, sy = 1;
@@ -357,7 +380,7 @@
         sy = pop;
       }
 
-      // Bouncy walk & attack lunge
+      // Bouncy walk & attack lunge (only ally_dragon hovers)
       const walkBob = u.dying > 0 ? 0 : Math.abs(Math.sin((u.walk || 0) * 9.5)) * (isDragon ? 4 : 5.5);
       const hover = isDragon ? 10 + Math.sin(T * 5 + u.x * 0.05) * 3.5 : 0;
       const lunge = u.atkT > 0 ? Math.sin((u.atkT / 0.26) * Math.PI) * 9 * u.side : 0;
@@ -369,25 +392,28 @@
       const drawX = u.x + lunge;
       const drawY = u.y - walkBob - hover;
 
-      G.drawSprite(ctx, img, drawX, drawY, baseSize, u.side === -1, alpha, {
+      G.drawSprite(ctx, img, drawX, drawY, baseSize, false, alpha, {
         key: def.img,
+        nativeDir: nativeDir,
+        facing: facing,
         star: u.side === 1 ? star : 1,
         hitFlash: u.hitT > 0 ? 0.85 : 0,
-        auraColor: (u.side === 1 && B.feverT > 0 && star < 2) ? 'rgba(255,214,70,0.65)' : undefined,
-        tilt,
-        sx,
-        sy
+        auraColor: (u.side === 1 && isFever && star < 2) ? 'rgba(255,214,70,0.65)' : undefined,
+        tilt: tilt,
+        sx: sx,
+        sy: sy,
+        shadowOffsetY: walkBob + hover
       });
 
       // Frost tint indicator when slowed
       if (u.side === -1 && u.slowT > 0 && u.dying === 0) {
         ctx.save();
-        ctx.globalAlpha = 0.55;
-        G.circ(ctx, drawX, drawY - baseSize * 0.72, 4.5, '#7CE8FF', 1.2, '#1D5FA8');
+        ctx.globalAlpha = 0.72;
+        G.drawIcon(ctx, 'ice', drawX, drawY - baseSize * 0.76, 11, '#7CE8FF');
         ctx.restore();
       }
 
-      // Golden Star Crowns above evolved allies (2★ / 3★)
+      // Golden Star Crowns above evolved allies (Lv2 / Lv3)
       if (u.side === 1 && star >= 2 && u.dying === 0) {
         drawStarCrown(ctx, drawX, drawY - baseSize - 10, star, T);
       }
@@ -416,7 +442,7 @@
     }
   }
 
-  // ===================== Top HUD & Smart Ad Pills =====================
+  // ===================== Top HUD & Smart Ad Pills (y=10+sT..96+sT) =====================
   function drawTopHUD(ctx, B, modalOpen) {
     const St = State();
     const S = St.S || {};
@@ -425,30 +451,52 @@
     const W = St.W || 405;
     const ink = St.INK || '#241810';
     const topY = 10 + safeTop();
+    const set = S.settings || { sfx: true, bgm: true };
+    const anyAudio = (set.sfx !== false) || (set.bgm !== false);
 
-    // 1) Gold Pill (Total + Round indicator)
+    // 1) Gold Pill (Total + Round delta)
     const totalGold = (S.gold || 0) + (B.goldRun || 0);
     const bump = B.goldBump > 0 ? 1 + Math.sin((B.goldBump / 0.16) * Math.PI) * 0.1 : 1;
     ctx.save();
-    ctx.translate(64, topY + 16);
+    ctx.translate(58, topY + 16);
     ctx.scale(bump, bump);
-    ctx.translate(-64, -(topY + 16));
-    G.drawWoodPanel(ctx, 10, topY, 108, 32, 16, { dark: true, rivets: false, planks: false, lw: 2.4, shadowY: 2 });
-    G.drawIcon(ctx, 'coin', 26, topY + 16, 17);
-    G.txt(ctx, fmt(totalGold), 40, topY + 15.5, 13.5, '#FFE078', 'left', true, 900);
+    ctx.translate(-58, -(topY + 16));
+    G.drawWoodPanel(ctx, 10, topY, 96, 32, 16, { dark: true, rivets: false, planks: false, lw: 2.4, shadowY: 2 });
+    G.drawIcon(ctx, 'coin', 24, topY + 16, 17);
+    G.txt(ctx, fmt(totalGold), 38, topY + 15.5, 13, '#FFE078', 'left', true, 900);
     if (B.goldRun > 0) {
-      G.txt(ctx, '+' + fmt(B.goldRun), 111, topY + 16, 9.5, '#86E89B', 'right', true, 800);
+      G.txt(ctx, '+' + fmt(B.goldRun), 100, topY + 16, 9, '#86E89B', 'right', true, 800);
     }
     ctx.restore();
 
-    // 2) Wave Ribbon ('Gelombang X/5' or crimson 'BOS!')
+    // 2) Stage/Wave Ribbon ('Gelombang X/5' or crimson 'BOS!')
     const totalWaves = (B.waves && B.waves.length) || 5;
     const curWave = B.waves && B.waves[Math.max(0, B.waveIdx - 1)];
     const isBoss = !!(curWave && curWave.isBoss);
     const waveLabel = isBoss ? 'BOS!' : `Gelombang ${Math.max(1, B.waveIdx)}/${totalWaves}`;
-    G.drawRibbon(ctx, W / 2 + 2, topY + 2, 126, 28, waveLabel, isBoss ? '#DC443A' : '#6B4426', '#FFFDF5');
+    G.drawRibbon(ctx, W / 2 - 2, topY + 2, 126, 28, waveLabel, isBoss ? '#DC443A' : '#6B4426', '#FFFDF5');
 
-    // 3) Pause Button
+    // 3) Quick Sound Toggle
+    G.drawTactileBtn(ctx, W - 82, topY, 32, 32, {
+      style: anyAudio ? 'wood' : 'gray',
+      icon: anyAudio ? 'soundOn' : 'soundOff',
+      iconSize: 16,
+      r: 10,
+      lip: 3,
+      cb: modalOpen ? null : () => {
+        const A = Audio();
+        if (typeof A.unlock === 'function') A.unlock();
+        if (!S.settings) S.settings = { sfx: true, bgm: true, haptics: true };
+        const next = !anyAudio;
+        S.settings.sfx = next;
+        S.settings.bgm = next;
+        if (typeof St.save === 'function') St.save();
+        if (typeof A.syncSettings === 'function') A.syncSettings();
+        if (next) playSfx('click');
+      }
+    });
+
+    // 4) Pause Button
     G.drawTactileBtn(ctx, W - 44, topY, 34, 32, {
       style: 'wood',
       icon: 'pause',
@@ -461,39 +509,40 @@
       }
     });
 
-    // 4) Sub-HUD Row: Active Synergy Badges (left) + Combo Pill (right)
-    const subY = topY + 42;
+    // 5) Sub-HUD Row: Active Synergy Badges (left) + Combo Pill (right)
+    const subY = topY + 38;
     const activeSyns = typeof Combat().getActiveSynergies === 'function' ? Combat().getActiveSynergies() : [];
     const synTable = D.SYNERGIES || {};
     let sx = 10;
     for (const key of activeSyns) {
       const sInfo = synTable[key] || { name: key, col: '#F5B222', icon: 'star' };
-      const pw = 58;
-      G.box(ctx, sx, subY, pw, 22, 11, sInfo.col || '#F5B222', 2, ink);
-      G.drawIcon(ctx, sInfo.icon || 'star', sx + 12, subY + 11, 13, '#FFFDF5');
-      G.outlined(ctx, key, sx + 37, subY + 11.5, 10, '#FFFDF5', 2.4, ink);
-      sx += pw + 5;
+      const pw = 56;
+      G.box(ctx, sx, subY, pw, 21, 10.5, sInfo.col || '#F5B222', 2, ink);
+      G.drawIcon(ctx, sInfo.icon || 'star', sx + 12, subY + 10.5, 12.5, '#FFFDF5');
+      G.outlined(ctx, key, sx + 36, subY + 11, 9.5, '#FFFDF5', 2.4, ink);
+      sx += pw + 4;
     }
 
     // Combo Callout Pill (when combo >= 2)
     if (B.combo >= 2) {
       const pulse = 1 + Math.sin((St.RT.T || 0) * 14) * 0.05;
-      const cw = 98;
+      const cw = 96;
       const cx = W - 10 - cw;
       ctx.save();
-      ctx.translate(cx + cw / 2, subY + 11);
+      ctx.translate(cx + cw / 2, subY + 10.5);
       ctx.scale(pulse, pulse);
-      ctx.translate(-(cx + cw / 2), -(subY + 11));
-      G.box(ctx, cx, subY, cw, 22, 11, B.combo >= 10 ? '#DC443A' : '#F5B222', 2.2, ink);
-      G.outlined(ctx, `x${B.combo} COMBO!`, cx + cw / 2, subY + 11.5, 11, '#FFFDF5', 2.8, ink);
+      ctx.translate(-(cx + cw / 2), -(subY + 10.5));
+      G.box(ctx, cx, subY, cw, 21, 10.5, B.combo >= 10 ? '#DC443A' : '#F5B222', 2.2, ink);
+      G.outlined(ctx, `x${B.combo} COMBO!`, cx + cw / 2, subY + 11, 10.5, '#FFFDF5', 2.8, ink);
       ctx.restore();
     }
 
-    // 5) Boss Phase HP Bar (on Boss wave while boss is alive)
-    if (B.bossRef && B.bossRef.hp > 0 && !B.bossRef.dead) {
+    // 6) Boss Phase HP Bar (on Boss wave while boss is alive)
+    const hasBossBar = !!(B.bossRef && B.bossRef.hp > 0 && !B.bossRef.dead);
+    if (hasBossBar) {
       const bw = 200;
       const bx = (W - bw) / 2;
-      const by = subY + 26;
+      const by = subY + 25;
       const bRatio = Math.max(0, Math.min(1, B.bossRef.hp / Math.max(1, B.bossRef.max)));
       G.drawProgressBar(ctx, bx, by, bw, 13, bRatio, '#DC443A', '#2B1512', {
         lw: 2.2,
@@ -505,20 +554,20 @@
       });
     }
 
-    // 6) Smart Ad Pills: ONLY when !adsSuppressed() and NEVER behind/overlapping modals
+    // 7) Smart Ad Pills: ONLY when !adsSuppressed() and NEVER behind/overlapping modals
     const suppressed = typeof Combat().adsSuppressed === 'function' ? Combat().adsSuppressed() : false;
     if (!modalOpen && !suppressed) {
-      const adY = subY + (B.bossRef && B.bossRef.hp > 0 && !B.bossRef.dead ? 46 : 30);
+      const adY = subY + (hasBossBar ? 44 : 26);
 
       // Left: x1.5 Speed Pill
-      G.drawTactileBtn(ctx, 10, adY, 82, 26, {
+      G.drawTactileBtn(ctx, 10, adY, 76, 24, {
         style: B.speedOn ? 'green' : 'blue',
         label: B.speedOn ? 'x1.5 ON' : 'x1.5',
         icon: B.speedOn ? 'play' : 'video',
-        iconSize: 13,
-        size: 11,
-        r: 13,
-        lip: 3,
+        iconSize: 12,
+        size: 10.5,
+        r: 12,
+        lip: 2.5,
         cb: () => {
           playSfx('click');
           if (B.speedOn) {
@@ -532,22 +581,24 @@
         }
       });
 
-      // Right: +12 Mana Pill (one-time per battle)
+      // Right: +4 Eliksir Pill (one-time per battle)
       if (!B.manaAdUsed) {
-        G.drawTactileBtn(ctx, W - 102, adY, 92, 26, {
-          style: 'cyan',
-          label: '+12 Mana',
+        G.drawTactileBtn(ctx, W - 98, adY, 88, 24, {
+          style: 'purple',
+          label: '+4 Eliksir',
           icon: 'video',
-          iconSize: 13,
-          size: 10.5,
-          r: 13,
-          lip: 3,
+          iconSize: 12,
+          size: 10,
+          r: 12,
+          lip: 2.5,
           cb: () => {
             playSfx('click');
-            requestAd('+12 Mana Instan', () => {
+            requestAd('+4 Eliksir Instan', () => {
               B.manaAdUsed = true;
-              B.mana = Math.min(B.manaMax || 30, (B.mana || 0) + 12);
-              if (FX().floatTxt) FX().floatTxt(W / 2, (St.LANE_Y || 358) - 20, '+12 MANA!', '#87C9FF', 18, true);
+              const maxEl = B.elixirMax || Combat().ELIXIR_MAX || 10;
+              B.elixir = Math.min(maxEl, (B.elixir || 0) + 4);
+              B.mana = B.elixir;
+              if (FX().floatTxt) FX().floatTxt(W / 2, (St.LANE_Y || 358) - 24, '+4 ELIKSIR!', '#E2A6FF', 18, true);
               playSfx('altar');
             });
           }
@@ -556,252 +607,297 @@
     }
   }
 
-  // ===================== Carved Oak Command Dock =====================
+  // ===================== Ultimate PETIR Circular Orb =====================
+  function drawUltimateOrb(ctx, cx, cy, r, ultPct, modalOpen, T) {
+    const G = GFX();
+    const ink = State().INK || '#241810';
+    const ready = ultPct >= 100;
+    const pulse = ready ? (1 + Math.sin(T * 10) * 0.06) : 1;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(pulse, pulse);
+
+    // Glowing golden aura when ready
+    if (ready) {
+      const rg = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r + 11);
+      rg.addColorStop(0, 'rgba(255,220,70,0.72)');
+      rg.addColorStop(1, 'rgba(255,190,40,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Drop shadow
+    ctx.fillStyle = 'rgba(20,12,6,0.5)';
+    ctx.beginPath();
+    ctx.arc(0, 3, r + 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Base orb body
+    const bg = ctx.createLinearGradient(0, -r, 0, r);
+    if (ready) {
+      bg.addColorStop(0, '#FFE478');
+      bg.addColorStop(0.55, '#F5A623');
+      bg.addColorStop(1, '#B86606');
+    } else {
+      bg.addColorStop(0, '#536088');
+      bg.addColorStop(0.6, '#394262');
+      bg.addColorStop(1, '#242A40');
+    }
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = ready ? '#FFF5CC' : ink;
+    ctx.stroke();
+
+    // Charge ring arc (when < 100%)
+    if (!ready && ultPct > 0) {
+      const startA = -Math.PI / 2;
+      const endA = startA + (Math.PI * 2) * (ultPct / 100);
+      ctx.strokeStyle = '#7CE8FF';
+      ctx.lineWidth = 3.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 3, startA, endA);
+      ctx.stroke();
+    }
+
+    // Crisp lightning bolt icon
+    G.drawIcon(ctx, 'bolt', 0, -4, ready ? 22 : 17, ready ? '#FFFDF5' : '#B7C8F5');
+    // Label / %
+    G.outlined(ctx, ready ? 'PETIR!' : `${ultPct}%`, 0, r - 8, ready ? 9.5 : 8.5,
+      ready ? '#FFFDF5' : '#DCE4FA', 2.4, ink);
+
+    ctx.restore();
+
+    // Register clickable hit region
+    if (!modalOpen && ready && typeof G.registerBtn === 'function') {
+      G.registerBtn(cx - r - 4, cy - r - 4, (r + 4) * 2, (r + 4) * 2, () => {
+        if (typeof Combat().fireUltimate === 'function') Combat().fireUltimate();
+      }, 'ult_orb_btn');
+    }
+  }
+
+  // ===================== Clash Royale 4-Card Hand + Elixir Dock (y=542..734-sB) =====================
   function drawCommandDock(ctx, B, modalOpen) {
     const St = State();
+    const S = St.S || {};
     const G = GFX();
     const D = Data();
     const W = St.W || 405;
     const H = St.H || 740;
     const T = (St.RT && St.RT.T) || 0;
     const ink = St.INK || '#241810';
-    const dockH = 172;
+    const dockH = 192;
     const dockY = H - safeBottom() - dockH - 6;
 
-    // Carved Oak Panel (NO flat brown box!)
-    G.drawWoodPanel(ctx, 8, dockY, W - 16, dockH, 16, {
+    const elixirMax = Math.max(1, B.elixirMax || Combat().ELIXIR_MAX || 10);
+    const elixirCur = Math.max(0, Math.min(elixirMax, B.elixir || 0));
+    const elixirFloor = Math.floor(elixirCur);
+    const elixirFrac = elixirCur - elixirFloor;
+    const isFever = (B.feverT || 0) > 0;
+    const isDouble = !!B.doubleElixir || isFever;
+
+    // 1) Optional floating pills cleanly ABOVE the dock (never crowding cards)
+    if (!modalOpen) {
+      // Left: Evolution 2/3 live candidate hint
+      const evoCands = typeof Combat().getEvoCandidates === 'function' ? Combat().getEvoCandidates() : [];
+      if (evoCands.length > 0) {
+        const topEvo = evoCands[0];
+        const evoName = (topEvo.def && topEvo.def.name) || topEvo.id;
+        const nextLv = (topEvo.star || 1) + 1;
+        const ew = Math.min(188, Math.max(122, G.txtW(ctx, `${evoName} 2/3 -> Lv.${nextLv}`, 9.5, 900) + 28));
+        G.box(ctx, 12, dockY - 25, ew, 20, 10, '#3B2313', 2, '#FFE078');
+        G.drawIcon(ctx, 'star', 24, dockY - 15, 11.5, '#FFD447');
+        G.outlined(ctx, `${evoName} 2/3`, 34, dockY - 14.5, 9.5, '#FFE88A', 2.2, ink, 'left');
+      }
+
+      // Right: Glowing '2x ELIKSIR!' / 'FEVER!' gold pill
+      if (isDouble) {
+        const pulse = 1 + Math.sin(T * 10) * 0.05;
+        const label = isFever ? `FEVER ${B.feverT.toFixed(1)}d` : '2x ELIKSIR!';
+        const pw = 104;
+        const px = W - 12 - pw;
+        ctx.save();
+        ctx.translate(px + pw / 2, dockY - 15);
+        ctx.scale(pulse, pulse);
+        ctx.translate(-(px + pw / 2), -(dockY - 15));
+        G.box(ctx, px, dockY - 25, pw, 20, 10, '#F5B222', 2.2, '#FFF5CC');
+        G.drawIcon(ctx, isFever ? 'bolt' : 'elixir', px + 14, dockY - 15, 12.5, isFever ? '#FFFDF5' : '#FFF099');
+        G.outlined(ctx, label, px + pw / 2 + 7, dockY - 14.5, 9.8, '#FFFDF5', 2.4, ink);
+        ctx.restore();
+      }
+    }
+
+    // 2) Carved Oak Panel with Brass Corner Rivets
+    G.drawWoodPanel(ctx, 6, dockY, W - 12, dockH, 16, {
       rivets: true,
       planks: true,
       lw: 3.2,
       shadowY: 4
     });
 
-    // ---- TOP ROW: Visual Rarity Odds + Lucky Star Pity Gauge ----
-    const row1Y = dockY + 11;
-    const pity = B.pity || 0;
-    const pityMax = B.pityMax || Combat().PITY_MAX || 6;
-    const pityFull = pity >= pityMax;
-    const odds = typeof Combat().currentOdds === 'function' ? Combat().currentOdds(pityFull) : [68, 25, 6, 1];
-    const rarList = D.RARITY || [
-      { name: 'U', col: '#3B9BE8' },
-      { name: 'L', col: '#43B85A' },
-      { name: 'E', col: '#9654E8' },
-      { name: 'M', col: '#F5B222' }
-    ];
+    // Brass corner accent studs
+    const brassCol = '#E6B24C';
+    G.circ(ctx, 16, dockY + 10, 3.2, brassCol, 1.2, ink);
+    G.circ(ctx, W - 16, dockY + 10, 3.2, brassCol, 1.2, ink);
+    G.circ(ctx, 16, dockY + dockH - 10, 3.2, brassCol, 1.2, ink);
+    G.circ(ctx, W - 16, dockY + dockH - 10, 3.2, brassCol, 1.2, ink);
 
-    // Left: 4 crisp rarity odds pills
-    const oddsX = 18;
-    const oddsW = 240;
-    G.box(ctx, oddsX, row1Y, oddsW, 24, 8, '#3B2313', 2, ink);
-    const chipW = (oddsW - 8) / 4;
-    const letters = ['U', 'L', 'E', 'M'];
+    // 3) Top of Dock: Segmented 0–10 Elixir Bar with glowing crystal icon & big number
+    const barRowY = dockY + 10;
+    const iconCX = 32;
+    const iconCY = barRowY + 14;
+
+    // Soft glow behind elixir emblem
+    ctx.save();
+    const erg = ctx.createRadialGradient(iconCX, iconCY, 3, iconCX, iconCY, 22);
+    erg.addColorStop(0, isDouble ? 'rgba(255,212,70,0.62)' : 'rgba(210,107,255,0.58)');
+    erg.addColorStop(1, 'rgba(210,107,255,0)');
+    ctx.fillStyle = erg;
+    ctx.beginPath();
+    ctx.arc(iconCX, iconCY, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    G.drawIcon(ctx, 'elixir', iconCX, iconCY, 28, isDouble ? '#FFC826' : '#D26BFF');
+    G.outlined(ctx, String(elixirFloor), iconCX, iconCY + 2, 14, '#FFFFFF', 3.4, ink);
+
+    // 10 segmented pips
+    const trackX = 52;
+    const trackY = barRowY + 5;
+    const trackW = W - 68;
+    const trackH = 18;
+    const segGap = 3;
+    const segW = (trackW - segGap * (elixirMax - 1)) / elixirMax;
+
+    // Outer recessed oak trough
+    G.box(ctx, trackX - 3, trackY - 3, trackW + 6, trackH + 6, 8, '#2B180C', 2.2, ink);
+
+    for (let i = 0; i < elixirMax; i++) {
+      const sx = trackX + i * (segW + segGap);
+      // Empty dark slot
+      G.box(ctx, sx, trackY, segW, trackH, 4, '#3F281A', 1.2, '#241810');
+
+      const fill = i < elixirFloor ? 1 : (i === elixirFloor ? elixirFrac : 0);
+      if (fill > 0.01) {
+        const fw = segW * fill;
+        ctx.save();
+        ctx.beginPath();
+        G.rpath(ctx, sx, trackY, segW, trackH, 4);
+        ctx.clip();
+
+        const sg = ctx.createLinearGradient(sx, trackY, sx, trackY + trackH);
+        if (isDouble) {
+          sg.addColorStop(0, '#FFF099');
+          sg.addColorStop(0.5, '#F5B222');
+          sg.addColorStop(1, '#C47608');
+        } else {
+          sg.addColorStop(0, '#E89BFF');
+          sg.addColorStop(0.5, '#C044F0');
+          sg.addColorStop(1, '#8420B5');
+        }
+        ctx.fillStyle = sg;
+        ctx.fillRect(sx, trackY, fw, trackH);
+
+        // Top gloss highlight
+        ctx.fillStyle = 'rgba(255,255,255,0.34)';
+        ctx.fillRect(sx, trackY + 1, fw, 4.5);
+
+        // Active frontier shine on charging pip
+        if (fill < 0.99) {
+          ctx.fillStyle = 'rgba(255,255,255,0.78)';
+          ctx.fillRect(sx + fw - 2, trackY, 2.2, trackH);
+        }
+        ctx.restore();
+      }
+    }
+
+    // 4) Main Dock Row: 4 Playable Clash Royale Cards (68x108)
+    const hand = Array.isArray(B.hand) ? B.hand : [];
+    const cardAnims = Array.isArray(B.cardAnim) ? B.cardAnim : [];
+    const cardW = 68;
+    const cardH = 108;
+    const cardGap = 8;
+    const handStartX = 14;
+    const cardY = dockY + 56;
+    const showFtue = !modalOpen && !!B.isFtue && (B.summonCount || 0) < 2;
+    let ftueAssigned = false;
+
     for (let i = 0; i < 4; i++) {
-      const cx = oddsX + 4 + i * chipW;
-      G.circ(ctx, cx + 9, row1Y + 12, 4.5, (rarList[i] && rarList[i].col) || '#fff', 1.2, ink);
-      G.txt(ctx, `${letters[i]} ${odds[i]}%`, cx + 17, row1Y + 12.5, 10.5,
-        i === 3 ? '#FFE078' : '#FFF4DC', 'left', true, 900);
-    }
+      const cardId = hand[i];
+      const def = getAllyDef(cardId);
+      const cx = handStartX + i * (cardW + cardGap);
 
-    // Right: Lucky Star Pity Gauge ('HOKI ★ 3/6', glows gold at 6/6)
-    const pX = 266;
-    const pW = W - 18 - pX;
-    if (pityFull) {
-      const gp = 0.55 + Math.sin(T * 10) * 0.35;
-      ctx.save();
-      ctx.globalAlpha = gp;
-      G.box(ctx, pX - 3, row1Y - 3, pW + 6, 30, 11, '#FFE078', 0);
-      ctx.restore();
-    }
-    G.box(ctx, pX, row1Y, pW, 24, 8, pityFull ? '#F5B222' : '#3B2313', 2, pityFull ? '#FFF6CC' : ink);
-    G.drawIcon(ctx, 'star', pX + 14, row1Y + 12, 13, pityFull ? '#FFFDF5' : '#FFD447');
-    G.outlined(ctx, pityFull ? 'HOKI PENUH!' : `HOKI ${pity}/${pityMax}`,
-      pX + pW / 2 + 7, row1Y + 12.5, pityFull ? 10 : 10.5, pityFull ? '#FFFDF5' : '#FFE078', 2.4, ink);
+      if (!def) {
+        G.box(ctx, cx, cardY, cardW, cardH, 10, '#3B2313', 2, ink);
+        continue;
+      }
 
-    // ---- MIDDLE ROW: Inked Crystal Mana Bar with Tick Marks + Fever Glow ----
-    const manaY = dockY + 44;
-    const manaMax = Math.max(1, B.manaMax || 30);
-    const manaRatio = Math.max(0, Math.min(1, (B.mana || 0) / manaMax));
-    const manaX = 18;
-    const manaW = W - 36;
-    const manaTicks = [4 / 30, 8 / 30, 12 / 30, 16 / 30, 20 / 30, 24 / 30, 28 / 30];
+      const cost = Math.max(1, Number(def.cost) || 3);
+      const ready = elixirCur >= cost;
+      const animObj = cardAnims[i];
+      const animT = (animObj && animObj.max > 0)
+        ? Math.max(0, Math.min(1, 1 - (animObj.t || 0) / animObj.max))
+        : 1;
+      const rarityKey = RARITY_KEYS[def.rarity || 0] || 'common';
+      const unitLv = (S.unitLv && S.unitLv[def.id]) || 1;
+      const isFtueCard = showFtue && ready && !ftueAssigned;
+      if (isFtueCard) ftueAssigned = true;
 
-    if (B.feverT > 0) {
-      // Golden FEVER OVERDRIVE aura behind mana bar
-      ctx.save();
-      ctx.globalAlpha = 0.5 + Math.sin(T * 12) * 0.3;
-      G.box(ctx, manaX - 4, manaY - 4, manaW + 8, 30, 14, '#FFE078', 0);
-      ctx.restore();
-    }
-
-    G.drawProgressBar(ctx, manaX, manaY, manaW, 22, manaRatio,
-      B.feverT > 0 ? '#F5B222' : '#3B9BE8', '#29180D', {
-        lw: 2.4,
-        ticks: manaTicks,
-        tickColor: 'rgba(36,24,16,0.55)',
-        tickW: 1.5
+      G.drawClashCard(ctx, cx, cardY, cardW, cardH, {
+        key: def.img,
+        name: (def.name || '').split(' ')[0],
+        rarity: rarityKey,
+        cost: cost,
+        elixir: elixirCur,
+        ready: ready,
+        level: unitLv,
+        nativeDir: def.nativeDir || 'right',
+        facing: 'right',
+        isFever: isFever,
+        doubleElixir: isDouble,
+        animT: animT,
+        ftueTap: isFtueCard,
+        id: modalOpen ? '' : `clash_card_${i}`,
+        cb: (modalOpen || !ready) ? null : () => {
+          if (typeof Combat().playCard === 'function') Combat().playCard(i);
+        }
       });
-    // Subtle dark translucent pill behind mana label so text never collides with tick lines
-    const manaLabel = B.feverT > 0
-      ? `FEVER OVERDRIVE! ${B.feverT.toFixed(1)}d`
-      : `MANA ${Math.floor(B.mana || 0)} / ${manaMax}`;
-    const manaPillW = Math.min(manaW - 44, Math.max(96, G.txtW(ctx, manaLabel, 11.5, 900) + 18));
-    G.box(ctx, manaX + (manaW - manaPillW) / 2, manaY + 3, manaPillW, 16, 8, 'rgba(28, 16, 8, 0.72)', 0);
-    G.outlined(ctx, manaLabel, manaX + manaW / 2, manaY + 11.5, 11.5,
-      B.feverT > 0 ? '#FFE88A' : '#FFFDF5', 2.4, ink);
-    // Crystal mana emblem on left end
-    G.drawIcon(ctx, B.feverT > 0 ? 'bolt' : 'mana', manaX + 14, manaY + 11, 16, B.feverT > 0 ? '#FFE066' : '#87C9FF');
-
-    // ---- BOTTOM THUMB-ZONE: 3 Chunky Tactile Buttons ----
-    const btnY = dockY + 78;
-    const btnH = 74;
-
-    // Distinct muted signature palettes when not ready (never identical flat grey!)
-    const MUTED_ALTAR = { top: '#5D7D5C', base: '#466146', bot: '#2E402E', hi: 'rgba(210,240,210,0.22)', fg: '#DCE8DA' };
-    const MUTED_SUMMON = { top: '#947439', base: '#735728', bot: '#4F3A18', hi: 'rgba(255,236,184,0.24)', fg: '#F5E5C4' };
-    const MUTED_FEVER = { top: '#5B678E', base: '#444E6E', bot: '#2D344A', hi: 'rgba(205,218,255,0.22)', fg: '#DCE3F5' };
-
-    // 1) Left: ALTAR Lv.X (pulsing cue on ftueStep === 3)
-    const tiers = D.ALTAR_TIERS || [{ lv: 1, cost: 8 }];
-    const isMaxAltar = B.altarLv >= tiers.length;
-    const altarCost = isMaxAltar ? 0 : (tiers[Math.max(0, B.altarLv - 1)].cost || 8);
-    const canAltar = !isMaxAltar && (B.mana || 0) >= altarCost;
-    const pulseAltar = B.isFtue && B.ftueStep === 3 && canAltar;
-
-    G.drawTactileBtn(ctx, 18, btnY, 102, btnH, {
-      style: isMaxAltar ? 'purple' : (canAltar ? 'green' : MUTED_ALTAR),
-      label: `ALTAR Lv.${B.altarLv}`,
-      sub: isMaxAltar ? 'MAKS!' : `${altarCost} Mana`,
-      subIcon: isMaxAltar ? 'crown' : 'mana',
-      subColor: (!isMaxAltar && !canAltar) ? '#C1DAC0' : undefined,
-      size: 12.5,
-      subSize: 10.5,
-      r: 14,
-      lip: 5,
-      pulse: pulseAltar,
-      glow: pulseAltar ? 'rgba(255,224,120,0.65)' : false,
-      cb: (modalOpen || (!isMaxAltar && !canAltar)) ? null : () => {
-        if (typeof Combat().upgradeAltar === 'function') Combat().upgradeAltar();
-      }
-    });
-
-    // 2) Center Hero: SUMMON! (pulsing pointer/glow on ftueStep <= 2, id:'summon_btn' for hold-to-summon)
-    const canSummon = (B.mana || 0) >= 4;
-    const summonCharge = Math.max(0, Math.min(1, (B.mana || 0) / 4));
-    const pulseSummon = B.isFtue && B.ftueStep <= 2 && canSummon;
-    const sBump = B.summonBump > 0 ? 1 + Math.sin((B.summonBump / 0.18) * Math.PI) * 0.06 : 1;
-    const sX = 128;
-    const sW = 149;
-
-    ctx.save();
-    ctx.translate(sX + sW / 2, btnY + btnH / 2);
-    ctx.scale(sBump, sBump);
-    ctx.translate(-(sX + sW / 2), -(btnY + btnH / 2));
-
-    G.drawTactileBtn(ctx, sX, btnY - 2, sW, btnH + 2, {
-      style: canSummon ? 'gold' : MUTED_SUMMON,
-      label: canSummon ? 'SUMMON!' : '',
-      sub: canSummon ? '4 Mana · Tahan' : '',
-      subIcon: canSummon ? 'mana' : null,
-      subColor: canSummon ? '#3A2108' : undefined,
-      size: 17,
-      subSize: 10.5,
-      r: 16,
-      lip: 6,
-      pulse: pulseSummon,
-      glow: (pulseSummon || (pityFull && canSummon)) ? 'rgba(255,224,120,0.72)' : false,
-      id: modalOpen ? '' : 'summon_btn',
-      cb: modalOpen ? null : () => {
-        if (typeof Combat().doSummon === 'function') Combat().doSummon();
-      }
-    });
-
-    // Live subtle mana-fill charge bar inside SUMMON! while recharging toward 4 mana
-    if (!canSummon) {
-      const fy = btnY - 2;
-      const fh = btnH + 2;
-      ctx.save();
-      ctx.beginPath();
-      G.rpath(ctx, sX + 2, fy + 2, sW - 4, fh - 4, 14);
-      ctx.clip();
-      const fillW = (sW - 4) * summonCharge;
-      const cg = ctx.createLinearGradient(sX, fy, sX, fy + fh);
-      cg.addColorStop(0, 'rgba(255,212,82,0.52)');
-      cg.addColorStop(1, 'rgba(245,178,34,0.38)');
-      ctx.fillStyle = cg;
-      ctx.fillRect(sX + 2, fy + 2, fillW, fh - 4);
-      if (summonCharge > 0.04 && summonCharge < 0.99) {
-        ctx.fillStyle = 'rgba(255,244,196,0.55)';
-        ctx.fillRect(sX + 2 + fillW - 2, fy + 2, 2.5, fh - 4);
-      }
-      ctx.restore();
-
-      G.outlined(ctx, 'SUMMON!', sX + sW / 2, fy + fh / 2 - 8, 17, '#F5E5C4', 3.2, ink);
-      const subText = `${Math.min(3.9, B.mana || 0).toFixed(1)} / 4 Mana`;
-      const sw = G.txtW(ctx, subText, 10.5, 800);
-      const sxSub = sX + (sW - (13 + 4 + sw)) / 2;
-      G.drawIcon(ctx, 'mana', sxSub + 6.5, fy + fh - 12, 13, '#87C9FF');
-      G.txt(ctx, subText, sxSub + 17, fy + fh - 11.6, 10.5, '#FFE09E', 'left', true, 800);
-    }
-    ctx.restore();
-
-    // Animated bouncing FTUE pointer arrow cleanly ABOVE the entire command dock
-    // (zero overlap on rarity odds or MANA gauge text)
-    if (!modalOpen && B.isFtue) {
-      const bounce = Math.sin(T * 8.5) * 5;
-      const cueY = dockY - 12 + bounce;
-      if (B.ftueStep <= 2 && canSummon) {
-        drawPointerCue(ctx, sX + sW / 2, cueY, 'TAP!');
-      } else if (B.ftueStep === 3 && canAltar) {
-        drawPointerCue(ctx, 18 + 51, cueY, 'ALTAR!');
-      }
     }
 
-    // 3) Right: FEVER / PETIR button (glows electric gold at 100%, muted indigo w/ charge strip otherwise)
+    // 5) Right Column: Compact 'NEXT' Preview Card (top) + PETIR Ultimate Orb (bottom)
+    const rightCX = 356;
+    const nextDef = typeof Combat().getNextCard === 'function' ? Combat().getNextCard() : null;
+    G.outlined(ctx, 'NEXT', rightCX, dockY + 51, 9.5, '#FFE8B8', 2.4, ink);
+
+    const nextW = 48;
+    const nextH = 60;
+    const nextX = rightCX - nextW / 2;
+    const nextY = dockY + 59;
+    if (nextDef) {
+      G.drawClashCard(ctx, nextX, nextY, nextW, nextH, {
+        key: nextDef.img,
+        rarity: RARITY_KEYS[nextDef.rarity || 0] || 'common',
+        cost: Math.max(1, Number(nextDef.cost) || 3),
+        elixir: elixirCur,
+        ready: true,
+        compact: true,
+        nativeDir: nextDef.nativeDir || 'right',
+        facing: 'right',
+        isFever: isFever,
+        doubleElixir: isDouble
+      });
+    } else {
+      G.box(ctx, nextX, nextY, nextW, nextH, 8, '#3B2313', 2, ink);
+    }
+
     const ultPct = Math.floor(Math.max(0, Math.min(100, B.ult || 0)));
-    const ultReady = ultPct >= 100;
-    const fX = 285;
-    const fW = 102;
-    G.drawTactileBtn(ctx, fX, btnY, fW, btnH, {
-      style: ultReady ? 'amber' : MUTED_FEVER,
-      icon: 'bolt',
-      iconSize: ultReady ? 20 : 16,
-      iconColor: ultReady ? undefined : '#A8B9EC',
-      label: ultReady ? 'PETIR!' : 'FEVER',
-      sub: ultReady ? 'SIAP 100%!' : `${ultPct}%`,
-      subColor: ultReady ? '#3A2108' : '#C3D0F0',
-      size: 13,
-      subSize: 10.5,
-      r: 14,
-      lip: 5,
-      pulse: ultReady,
-      glow: ultReady ? 'rgba(255,230,90,0.78)' : false,
-      cb: (modalOpen || !ultReady) ? null : () => {
-        if (typeof Combat().fireUltimate === 'function') Combat().fireUltimate();
-      }
-    });
-    if (!ultReady && ultPct > 0) {
-      ctx.save();
-      ctx.beginPath();
-      G.rpath(ctx, fX + 6, btnY + btnH - 9, fW - 12, 5, 2.5);
-      ctx.fillStyle = 'rgba(20, 24, 38, 0.55)';
-      ctx.fill();
-      ctx.clip();
-      ctx.fillStyle = '#6AA3F8';
-      ctx.fillRect(fX + 6, btnY + btnH - 9, (fW - 12) * (ultPct / 100), 5);
-      ctx.restore();
-    }
-  }
-
-  function drawPointerCue(ctx, cx, tipY, label) {
-    const G = GFX();
-    const ink = State().INK || '#241810';
-    ctx.save();
-    // Crisp pill badge
-    G.box(ctx, cx - 28, tipY - 29, 56, 20, 10, '#FFE078', 2, ink);
-    G.txt(ctx, label, cx, tipY - 18.5, 10.5, ink, 'center', false, 900);
-    // Downward triangle pointer
-    G.poly(ctx, [cx - 8, tipY - 9, cx + 8, tipY - 9, cx, tipY + 1], '#FFE078', 2, ink);
-    ctx.restore();
+    drawUltimateOrb(ctx, rightCX, dockY + 153, 25, ultPct, modalOpen, T);
   }
 
   // ===================== Modals (#181008 0.72 dim overlay) =====================
@@ -845,7 +941,7 @@
 
     const top = Math.max(58, 48 + safeTop());
     G.drawRibbon(ctx, W / 2, top, 250, 38, 'GELOMBANG BERES!', '#F5B222', '#FFFDF5');
-    G.outlined(ctx, 'Pilih 1 Buff · 2 Kartu sama = Sinergi!', W / 2, top + 54, 12.5, '#F6E9C9', 2.8, ink);
+    G.outlined(ctx, 'Pilih 1 Buff - 2 Kartu sama = Sinergi!', W / 2, top + 54, 12.5, '#F6E9C9', 2.8, ink);
 
     const cards = B.draft || [];
     const draftSynCounts = {};
@@ -886,7 +982,7 @@
       G.box(ctx, cardX + 72, cy + 16, 62, 19, 9.5, syn.col || '#F5B222', 1.8, ink);
       G.outlined(ctx, synKey, cardX + 103, cy + 26, 9.5, '#FFFDF5', 2.2, ink);
 
-      // Crisp gold 'SINERGI!' / 'PASANGAN!' corner badge when card triggers or pairs synergy
+      // Crisp gold 'SINERGI!' / 'PASANGAN!' corner badge
       if (hasComboHook) {
         const badgeTxt = completesOwned ? 'SINERGI!' : 'PASANGAN!';
         const bw = completesOwned ? 74 : 84;
@@ -978,6 +1074,7 @@
     // Restart
     G.drawTactileBtn(ctx, px + 28, py + 102, pw - 56, 46, {
       style: 'gold',
+      icon: 'swap',
       label: 'ULANGI BABAK',
       size: 14,
       r: 13,
@@ -1010,7 +1107,7 @@
     });
     G.drawTactileBtn(ctx, px + 40 + togW, py + 162, togW, 48, {
       style: settings.bgm !== false ? 'blue' : 'gray',
-      icon: settings.bgm !== false ? 'soundOn' : 'soundOff',
+      icon: settings.bgm !== false ? 'music' : 'soundOff',
       label: 'BGM',
       sub: settings.bgm !== false ? 'NYALA' : 'MATI',
       size: 12.5,
@@ -1089,20 +1186,17 @@
       const stName = (stages[curIdx] && stages[curIdx].name) || `Babak ${curIdx + 1}`;
       G.txt(ctx, stName, W / 2, py + 98, 13.5, '#5E4229', 'center', false, 800);
 
-      // BOTH Gold AND Gems Rewards Panel
+      // Gold & Gems Rewards Panel
       G.box(ctx, px + 24, py + 116, pw - 48, 66, 12, '#EFE0B8', 2.2, ink);
       const rMid = W / 2;
 
-      // Gold side
       G.drawIcon(ctx, 'coin', rMid - 72, py + 149, 26);
       G.outlined(ctx, '+' + fmt(B.rewardGold || 0), rMid - 28, py + 149, 18, '#FFE078', 3.4, ink);
 
-      // Divider
       ctx.strokeStyle = 'rgba(94,66,41,0.35)';
       ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.moveTo(rMid + 14, py + 128); ctx.lineTo(rMid + 14, py + 170); ctx.stroke();
 
-      // Gems side
       G.drawIcon(ctx, 'gem', rMid + 42, py + 149, 24);
       G.outlined(ctx, '+' + fmt(B.rewardGems || 0), rMid + 84, py + 149, 18, '#FF9CE3', 3.4, ink);
 
@@ -1187,7 +1281,6 @@
 
       let by = py + 154;
 
-      // BANGKIT +55% HP (IKLAN) if not yet revived
       if (!B.revived) {
         G.drawTactileBtn(ctx, px + 24, by, pw - 48, 54, {
           style: 'blue',
@@ -1210,7 +1303,6 @@
         by += 68;
       }
 
-      // UPGRADE & COBA LAGI (goes to castle hub)
       G.drawTactileBtn(ctx, px + 24, by, pw - 48, 52, {
         style: 'gold',
         icon: 'castle',
@@ -1226,7 +1318,6 @@
       });
       by += 66;
 
-      // ULANG CEPAT
       G.drawTactileBtn(ctx, px + 24, by, pw - 48, 48, {
         style: 'green',
         icon: 'play',
@@ -1262,7 +1353,7 @@
     drawBattleground(ctx, B, st);
     ctx.restore();
 
-    // HUD & Command Dock
+    // HUD & Clash Royale Command Dock
     drawTopHUD(ctx, B, modalOpen);
     drawCommandDock(ctx, B, modalOpen);
 
@@ -1281,6 +1372,7 @@
     drawBattleground,
     drawTopHUD,
     drawCommandDock,
+    drawUltimateOrb,
     drawDraftModal,
     drawPauseModal,
     drawEndModal,
@@ -1288,4 +1380,4 @@
     drawStarCrown,
     drawBossTelegraph
   };
-})(typeof globalThis !== 'undefined' ? globalThis : window);
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : {}));

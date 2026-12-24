@@ -20,8 +20,42 @@
     enemy_goblin:  'assets/enemy_goblin.png',
     enemy_skel:    'assets/enemy_skel.png',
     enemy_orc:     'assets/enemy_orc.png',
-    enemy_boss:    'assets/enemy_boss.png'
+    enemy_boss:    'assets/enemy_boss.png',
+    // Open-source CC0 HUD & UI icons (zero Unicode emojis)
+    icon_elixir:    'assets/icons/icon_elixir.png',
+    icon_coin:      'assets/icons/icon_coin.png',
+    icon_gem:       'assets/icons/icon_gem.png',
+    icon_sword:     'assets/icons/icon_sword.png',
+    icon_shield:    'assets/icons/icon_shield.png',
+    icon_crown:     'assets/icons/icon_crown.png',
+    icon_star:      'assets/icons/icon_star.png',
+    icon_starEmpty: 'assets/icons/icon_starEmpty.png',
+    icon_fire:      'assets/icons/icon_fire.png',
+    icon_ice:       'assets/icons/icon_ice.png',
+    icon_clover:    'assets/icons/icon_clover.png',
+    icon_bolt:      'assets/icons/icon_bolt.png',
+    icon_castle:    'assets/icons/icon_castle.png',
+    icon_book:      'assets/icons/icon_book.png',
+    icon_gift:      'assets/icons/icon_gift.png',
+    icon_play:      'assets/icons/icon_play.png',
+    icon_pause:     'assets/icons/icon_pause.png',
+    icon_gear:      'assets/icons/icon_gear.png',
+    icon_soundOn:   'assets/icons/icon_soundOn.png',
+    icon_soundOff:  'assets/icons/icon_soundOff.png',
+    icon_music:     'assets/icons/icon_music.png',
+    icon_video:     'assets/icons/icon_video.png',
+    icon_share:     'assets/icons/icon_share.png',
+    icon_lock:      'assets/icons/icon_lock.png',
+    icon_check:     'assets/icons/icon_check.png',
+    icon_arrowL:    'assets/icons/icon_arrowL.png',
+    icon_arrowR:    'assets/icons/icon_arrowR.png',
+    icon_swap:      'assets/icons/icon_swap.png',
+    icon_skull:     'assets/icons/icon_skull.png',
+    icon_heart:     'assets/icons/icon_heart.png'
   };
+
+  // Calibrated Castle Display Heights (from sprite_audit.md)
+  const CASTLE_SIZES = { player: 112, enemy: 108 };
 
   // 4 Rarity tiers with vivid storybook colors
   const RARITY = [
@@ -35,66 +69,80 @@
   const STAR_MUL = { 1: 1.0, 2: 1.8, 3: 3.0 };
   const STAR_SCALE = { 1: 1.0, 2: 1.22, 3: 1.38 };
 
-  // 6 Distinct Ally Units (all real illustrated PNG sprites!)
+  // 6 Distinct Ally Units — Clash Royale Elixir costs, nativeDir='right', calibrated sizes
   const ALLIES = [
     {
       id: 'cat', img: 'ally_cat', name: 'Ksatria Kucing', role: 'Petarung Gesit',
-      synergy: 'BAJA', flavor: 'Perisai jejak kaki yang tak kenal mundur di garis depan.',
-      rarity: 0, hp: 46, dmg: 10, range: 26, spd: 52, cd: 0.85, size: 54, proj: null,
+      synergy: 'BAJA', flavor: 'Perisai berani penjaga benteng.',
+      nativeDir: 'right', cost: 2,
+      rarity: 0, hp: 46, dmg: 10, range: 26, spd: 52, cd: 0.85, size: 48, proj: null,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
       id: 'owl', img: 'ally_owl', name: 'Pemanah Hantu', role: 'Penembak Cepat',
       synergy: 'HOKI', flavor: 'Matanya tajam menembus kabut, memburu celah paling berharga.',
-      rarity: 0, hp: 32, dmg: 13, range: 132, spd: 44, cd: 1.0, size: 54, proj: 'arrow',
+      nativeDir: 'right', cost: 3,
+      rarity: 0, hp: 32, dmg: 13, range: 132, spd: 44, cd: 1.0, size: 50, proj: 'arrow',
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
       id: 'fox', img: 'ally_fox', name: 'Rubah Es', role: 'Penyihir Slow',
       synergy: 'ES', flavor: 'Tongkat kristalnya membekukan langkah musuh dalam sekejap.',
-      rarity: 1, hp: 48, dmg: 17, range: 126, spd: 44, cd: 1.2, size: 56, proj: 'ice', splash: 42, slow: 1.8,
+      nativeDir: 'right', cost: 3,
+      rarity: 1, hp: 48, dmg: 17, range: 126, spd: 44, cd: 1.2, size: 58, proj: 'ice', splash: 42, slow: 1.8,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
       id: 'golem', img: 'ally_golem', name: 'Golem Lumut', role: 'Tank Dorong',
       synergy: 'BAJA', flavor: 'Raksasa batu penjaga jembatan, mendorong balik gelombang musuh.',
-      rarity: 1, hp: 145, dmg: 18, range: 28, spd: 34, cd: 1.25, size: 68, proj: null, knock: 14,
+      nativeDir: 'right', cost: 4,
+      rarity: 1, hp: 145, dmg: 18, range: 28, spd: 34, cd: 1.25, size: 70, proj: null, knock: 14,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
       id: 'dragon', img: 'ally_dragon', name: 'Naga Api', role: 'Semburan Area',
       synergy: 'API', flavor: 'Semburan bara hangatnya menyapu barisan goblin tanpa ampun.',
-      rarity: 2, hp: 135, dmg: 38, range: 112, spd: 48, cd: 1.15, size: 70, proj: 'fire', splash: 54,
+      nativeDir: 'right', cost: 5,
+      rarity: 2, hp: 135, dmg: 38, range: 112, spd: 48, cd: 1.15, size: 66, proj: 'fire', splash: 54,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
       id: 'lion', img: 'ally_lion', name: 'Raja Singa', role: 'Pahlawan Mitos',
       synergy: 'API', flavor: 'Penguasa pedang surya yang raungannya memicu semangat pasukan.',
-      rarity: 3, hp: 310, dmg: 68, range: 36, spd: 46, cd: 0.92, size: 80, proj: null, splash: 62, knock: 18,
+      nativeDir: 'right', cost: 6,
+      rarity: 3, hp: 310, dmg: 68, range: 36, spd: 46, cd: 0.92, size: 72, proj: null, splash: 62, knock: 18,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     }
   ];
 
-  // 4 Distinct Enemy Types with Codex Lore & Boss Telegraph/Phase Info
+  // Quick lookup by unit ID
+  const ALLIES_BY_ID = {};
+  for (let i = 0; i < ALLIES.length; i++) ALLIES_BY_ID[ALLIES[i].id] = ALLIES[i];
+
+  // 4 Distinct Enemy Types — nativeDir='left', calibrated sizes
   const ENEMIES = {
     goblin: {
       id: 'goblin', img: 'enemy_goblin', name: 'Goblin', role: 'Penyerbu Cepat',
       lore: 'Pencuri berkulit ungu yang senang menyerbu beramai-ramai membawa pentungan paku.',
-      hp: 58, dmg: 12, range: 24, spd: 50, cd: 0.92, size: 50, gold: 5, proj: null
+      nativeDir: 'left',
+      hp: 58, dmg: 12, range: 24, spd: 50, cd: 0.92, size: 46, gold: 5, proj: null
     },
     skel: {
       id: 'skel', img: 'enemy_skel', name: 'Pemanah Tulang', role: 'Penembak Jauh',
       lore: 'Pemanah bayangan yang menembakkan panah ungu dari balik barisan monster.',
-      hp: 44, dmg: 16, range: 126, spd: 42, cd: 1.1, size: 54, gold: 8, proj: 'dark'
+      nativeDir: 'left',
+      hp: 44, dmg: 16, range: 126, spd: 42, cd: 1.1, size: 56, gold: 8, proj: 'dark'
     },
     orc: {
       id: 'orc', img: 'enemy_orc', name: 'Orc Baja', role: 'Pendobrak Berat',
       lore: 'Petarung berzirah merah berduri dengan kapak kembar pemecah perisai.',
-      hp: 195, dmg: 28, range: 28, spd: 36, cd: 1.1, size: 68, gold: 15, proj: null
+      nativeDir: 'left',
+      hp: 195, dmg: 28, range: 28, spd: 36, cd: 1.1, size: 66, gold: 15, proj: null
     },
     boss: {
       id: 'boss', img: 'enemy_boss', name: 'Raja Iblis', role: 'Bos Akhir',
       lore: 'Penguasa Takhta Iblis bertanduk dengan pedang magma. Setiap tebasan ketiganya meledakkan area depan!',
+      nativeDir: 'left',
       hp: 780, dmg: 52, range: 36, spd: 30, cd: 1.05, size: 88, gold: 60, proj: null, splash: 48, boss: true,
       telegraph: {
         every: 3,
@@ -221,7 +269,7 @@
     },
     {
       id: 'mana_boost', name: 'Eliksir Mana', cost: 25, icon: 'mana', color: 'blue',
-      desc: 'Upgrade Permanen Mata Air Mana +1',
+      desc: 'Upgrade Permanen Regen Eliksir +1',
       type: 'upgrade', upKey: 'mana'
     },
     {
@@ -245,10 +293,12 @@
 
   g.SummonData = {
     ASSETS,
+    CASTLE_SIZES,
     RARITY,
     STAR_MUL,
     STAR_SCALE,
     ALLIES,
+    ALLIES_BY_ID,
     ENEMIES,
     ALTAR_TIERS,
     SYNERGIES,

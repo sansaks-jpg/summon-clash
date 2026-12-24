@@ -220,6 +220,20 @@
         cv.addEventListener('pointerup', (e) => h.onUp(mapPt(e)));
         cv.addEventListener('pointercancel', () => h.onUp());
       }
+      const triggerGestureUnlock = () => {
+        if (typeof h.onGestureUnlock === 'function') {
+          try { h.onGestureUnlock(); } catch (e) {}
+        } else if (g.SummonAudio && typeof g.SummonAudio.unlock === 'function') {
+          try { g.SummonAudio.unlock(); } catch (e) {}
+        }
+      };
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('click', triggerGestureUnlock, { once: true, passive: true });
+        document.addEventListener('touchend', triggerGestureUnlock, { once: true, passive: true });
+      } else {
+        cv.addEventListener('click', triggerGestureUnlock, { once: true, passive: true });
+        cv.addEventListener('touchend', triggerGestureUnlock, { once: true, passive: true });
+      }
     },
 
     readStorage(key) {
@@ -606,8 +620,42 @@
     enemy_goblin:  'assets/enemy_goblin.png',
     enemy_skel:    'assets/enemy_skel.png',
     enemy_orc:     'assets/enemy_orc.png',
-    enemy_boss:    'assets/enemy_boss.png'
+    enemy_boss:    'assets/enemy_boss.png',
+    // Open-source CC0 HUD & UI icons (zero Unicode emojis)
+    icon_elixir:    'assets/icons/icon_elixir.png',
+    icon_coin:      'assets/icons/icon_coin.png',
+    icon_gem:       'assets/icons/icon_gem.png',
+    icon_sword:     'assets/icons/icon_sword.png',
+    icon_shield:    'assets/icons/icon_shield.png',
+    icon_crown:     'assets/icons/icon_crown.png',
+    icon_star:      'assets/icons/icon_star.png',
+    icon_starEmpty: 'assets/icons/icon_starEmpty.png',
+    icon_fire:      'assets/icons/icon_fire.png',
+    icon_ice:       'assets/icons/icon_ice.png',
+    icon_clover:    'assets/icons/icon_clover.png',
+    icon_bolt:      'assets/icons/icon_bolt.png',
+    icon_castle:    'assets/icons/icon_castle.png',
+    icon_book:      'assets/icons/icon_book.png',
+    icon_gift:      'assets/icons/icon_gift.png',
+    icon_play:      'assets/icons/icon_play.png',
+    icon_pause:     'assets/icons/icon_pause.png',
+    icon_gear:      'assets/icons/icon_gear.png',
+    icon_soundOn:   'assets/icons/icon_soundOn.png',
+    icon_soundOff:  'assets/icons/icon_soundOff.png',
+    icon_music:     'assets/icons/icon_music.png',
+    icon_video:     'assets/icons/icon_video.png',
+    icon_share:     'assets/icons/icon_share.png',
+    icon_lock:      'assets/icons/icon_lock.png',
+    icon_check:     'assets/icons/icon_check.png',
+    icon_arrowL:    'assets/icons/icon_arrowL.png',
+    icon_arrowR:    'assets/icons/icon_arrowR.png',
+    icon_swap:      'assets/icons/icon_swap.png',
+    icon_skull:     'assets/icons/icon_skull.png',
+    icon_heart:     'assets/icons/icon_heart.png'
   };
+
+  // Calibrated Castle Display Heights (from sprite_audit.md)
+  const CASTLE_SIZES = { player: 112, enemy: 108 };
 
   // 4 Rarity tiers with vivid storybook colors
   const RARITY = [
@@ -621,66 +669,80 @@
   const STAR_MUL = { 1: 1.0, 2: 1.8, 3: 3.0 };
   const STAR_SCALE = { 1: 1.0, 2: 1.22, 3: 1.38 };
 
-  // 6 Distinct Ally Units (all real illustrated PNG sprites!)
+  // 6 Distinct Ally Units — Clash Royale Elixir costs, nativeDir='right', calibrated sizes
   const ALLIES = [
     {
       id: 'cat', img: 'ally_cat', name: 'Ksatria Kucing', role: 'Petarung Gesit',
-      synergy: 'BAJA', flavor: 'Perisai jejak kaki yang tak kenal mundur di garis depan.',
-      rarity: 0, hp: 46, dmg: 10, range: 26, spd: 52, cd: 0.85, size: 54, proj: null,
+      synergy: 'BAJA', flavor: 'Perisai berani penjaga benteng.',
+      nativeDir: 'right', cost: 2,
+      rarity: 0, hp: 46, dmg: 10, range: 26, spd: 52, cd: 0.85, size: 48, proj: null,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
       id: 'owl', img: 'ally_owl', name: 'Pemanah Hantu', role: 'Penembak Cepat',
       synergy: 'HOKI', flavor: 'Matanya tajam menembus kabut, memburu celah paling berharga.',
-      rarity: 0, hp: 32, dmg: 13, range: 132, spd: 44, cd: 1.0, size: 54, proj: 'arrow',
+      nativeDir: 'right', cost: 3,
+      rarity: 0, hp: 32, dmg: 13, range: 132, spd: 44, cd: 1.0, size: 50, proj: 'arrow',
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
       id: 'fox', img: 'ally_fox', name: 'Rubah Es', role: 'Penyihir Slow',
       synergy: 'ES', flavor: 'Tongkat kristalnya membekukan langkah musuh dalam sekejap.',
-      rarity: 1, hp: 48, dmg: 17, range: 126, spd: 44, cd: 1.2, size: 56, proj: 'ice', splash: 42, slow: 1.8,
+      nativeDir: 'right', cost: 3,
+      rarity: 1, hp: 48, dmg: 17, range: 126, spd: 44, cd: 1.2, size: 58, proj: 'ice', splash: 42, slow: 1.8,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
       id: 'golem', img: 'ally_golem', name: 'Golem Lumut', role: 'Tank Dorong',
       synergy: 'BAJA', flavor: 'Raksasa batu penjaga jembatan, mendorong balik gelombang musuh.',
-      rarity: 1, hp: 145, dmg: 18, range: 28, spd: 34, cd: 1.25, size: 68, proj: null, knock: 14,
+      nativeDir: 'right', cost: 4,
+      rarity: 1, hp: 145, dmg: 18, range: 28, spd: 34, cd: 1.25, size: 70, proj: null, knock: 14,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
       id: 'dragon', img: 'ally_dragon', name: 'Naga Api', role: 'Semburan Area',
       synergy: 'API', flavor: 'Semburan bara hangatnya menyapu barisan goblin tanpa ampun.',
-      rarity: 2, hp: 135, dmg: 38, range: 112, spd: 48, cd: 1.15, size: 70, proj: 'fire', splash: 54,
+      nativeDir: 'right', cost: 5,
+      rarity: 2, hp: 135, dmg: 38, range: 112, spd: 48, cd: 1.15, size: 66, proj: 'fire', splash: 54,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     },
     {
       id: 'lion', img: 'ally_lion', name: 'Raja Singa', role: 'Pahlawan Mitos',
       synergy: 'API', flavor: 'Penguasa pedang surya yang raungannya memicu semangat pasukan.',
-      rarity: 3, hp: 310, dmg: 68, range: 36, spd: 46, cd: 0.92, size: 80, proj: null, splash: 62, knock: 18,
+      nativeDir: 'right', cost: 6,
+      rarity: 3, hp: 310, dmg: 68, range: 36, spd: 46, cd: 0.92, size: 72, proj: null, splash: 62, knock: 18,
       starMul: { 1: 1.0, 2: 1.8, 3: 3.0 }
     }
   ];
 
-  // 4 Distinct Enemy Types with Codex Lore & Boss Telegraph/Phase Info
+  // Quick lookup by unit ID
+  const ALLIES_BY_ID = {};
+  for (let i = 0; i < ALLIES.length; i++) ALLIES_BY_ID[ALLIES[i].id] = ALLIES[i];
+
+  // 4 Distinct Enemy Types — nativeDir='left', calibrated sizes
   const ENEMIES = {
     goblin: {
       id: 'goblin', img: 'enemy_goblin', name: 'Goblin', role: 'Penyerbu Cepat',
       lore: 'Pencuri berkulit ungu yang senang menyerbu beramai-ramai membawa pentungan paku.',
-      hp: 58, dmg: 12, range: 24, spd: 50, cd: 0.92, size: 50, gold: 5, proj: null
+      nativeDir: 'left',
+      hp: 58, dmg: 12, range: 24, spd: 50, cd: 0.92, size: 46, gold: 5, proj: null
     },
     skel: {
       id: 'skel', img: 'enemy_skel', name: 'Pemanah Tulang', role: 'Penembak Jauh',
       lore: 'Pemanah bayangan yang menembakkan panah ungu dari balik barisan monster.',
-      hp: 44, dmg: 16, range: 126, spd: 42, cd: 1.1, size: 54, gold: 8, proj: 'dark'
+      nativeDir: 'left',
+      hp: 44, dmg: 16, range: 126, spd: 42, cd: 1.1, size: 56, gold: 8, proj: 'dark'
     },
     orc: {
       id: 'orc', img: 'enemy_orc', name: 'Orc Baja', role: 'Pendobrak Berat',
       lore: 'Petarung berzirah merah berduri dengan kapak kembar pemecah perisai.',
-      hp: 195, dmg: 28, range: 28, spd: 36, cd: 1.1, size: 68, gold: 15, proj: null
+      nativeDir: 'left',
+      hp: 195, dmg: 28, range: 28, spd: 36, cd: 1.1, size: 66, gold: 15, proj: null
     },
     boss: {
       id: 'boss', img: 'enemy_boss', name: 'Raja Iblis', role: 'Bos Akhir',
       lore: 'Penguasa Takhta Iblis bertanduk dengan pedang magma. Setiap tebasan ketiganya meledakkan area depan!',
+      nativeDir: 'left',
       hp: 780, dmg: 52, range: 36, spd: 30, cd: 1.05, size: 88, gold: 60, proj: null, splash: 48, boss: true,
       telegraph: {
         every: 3,
@@ -807,7 +869,7 @@
     },
     {
       id: 'mana_boost', name: 'Eliksir Mana', cost: 25, icon: 'mana', color: 'blue',
-      desc: 'Upgrade Permanen Mata Air Mana +1',
+      desc: 'Upgrade Permanen Regen Eliksir +1',
       type: 'upgrade', upKey: 'mana'
     },
     {
@@ -831,10 +893,12 @@
 
   g.SummonData = {
     ASSETS,
+    CASTLE_SIZES,
     RARITY,
     STAR_MUL,
     STAR_SCALE,
     ALLIES,
+    ALLIES_BY_ID,
     ENEMIES,
     ALTAR_TIERS,
     SYNERGIES,
@@ -895,15 +959,41 @@
     gray:     ['#8C7E70', '#5E5348', '#B5A89A']
   };
 
-  // ===================== Persistent Save (v2 + auto-migrate v1) =====================
-  const SKEY = 'summonClash_save_v2';
+  // ===================== Persistent Save (v3 + auto-migrate v2 & v1) =====================
+  const SKEY = 'summonClash_save_v3';
+  const SKEY_V2 = 'summonClash_save_v2';
   const SKEY_V1 = 'summonClash_save_v1';
 
+  const ELIXIR_MAX = 10;
+  const DEFAULT_DECK = ['cat', 'owl', 'fox', 'golem', 'dragon', 'lion'];
   const DEFAULT_UPGRADES = { mana: 0, luck: 0, atk: 0, hp: 0 };
   const DEFAULT_UNITS = { cat: 1, owl: 1, fox: 1, golem: 1, dragon: 1, lion: 1 };
   const DEFAULT_STARS = { cat: 1, owl: 1, fox: 1, golem: 1, dragon: 1, lion: 1 };
   const DEFAULT_SETTINGS = { sfx: true, bgm: true, haptics: true };
   const DEFAULT_DAILY = { day: 0, lastClaim: '' };
+
+  function sanitizeDeck(rawDeck) {
+    const valid = DEFAULT_DECK;
+    if (!Array.isArray(rawDeck)) return DEFAULT_DECK.slice();
+    const seen = {};
+    const out = [];
+    for (let i = 0; i < rawDeck.length; i++) {
+      const id = String(rawDeck[i] || '');
+      if (valid.indexOf(id) !== -1 && !seen[id]) {
+        seen[id] = true;
+        out.push(id);
+      }
+    }
+    if (out.length < 4) {
+      for (let i = 0; i < valid.length && out.length < 4; i++) {
+        if (!seen[valid[i]]) {
+          seen[valid[i]] = true;
+          out.push(valid[i]);
+        }
+      }
+    }
+    return out.slice(0, 6);
+  }
 
   function freshSave() {
     return {
@@ -912,6 +1002,7 @@
       stage: 0,
       bestStage: 0,
       stageStars: [0, 0, 0, 0, 0],
+      deck: DEFAULT_DECK.slice(),
       upgrades: Object.assign({}, DEFAULT_UPGRADES),
       units: Object.assign({}, DEFAULT_UNITS),
       unitStars: Object.assign({}, DEFAULT_STARS),
@@ -941,6 +1032,9 @@
     out.stage = Math.max(0, Math.min(4, Math.floor(Number(raw.stage) || 0)));
     out.bestStage = Math.max(0, Math.min(4, Math.floor(Number(raw.bestStage != null ? raw.bestStage : (raw.maxStage || 0)))));
     out.ftueDone = Boolean(raw.ftueDone);
+
+    // Customizable 4-6 card Battle Deck
+    out.deck = sanitizeDeck(raw.deck);
 
     // stageStars array of length 5
     const stars = Array.isArray(raw.stageStars) ? raw.stageStars.slice(0, 5) : [0, 0, 0, 0, 0];
@@ -991,14 +1085,19 @@
   }
 
   function load() {
-    const v2 = readStorage(SKEY);
+    const v3 = readStorage(SKEY);
+    if (v3 && typeof v3 === 'object') {
+      return sanitizeSave(v3);
+    }
+    const v2 = readStorage(SKEY_V2);
     if (v2 && typeof v2 === 'object') {
-      return sanitizeSave(v2);
+      const migrated = sanitizeSave(v2);
+      writeStorage(SKEY, migrated);
+      return migrated;
     }
     const v1 = readStorage(SKEY_V1);
     if (v1 && typeof v1 === 'object') {
       const migrated = sanitizeSave(v1);
-      // Returning v1 players already know basic combat
       if ((v1.runs || 0) > 0 || (v1.wins || 0) > 0) migrated.ftueDone = true;
       writeStorage(SKEY, migrated);
       return migrated;
@@ -1022,6 +1121,57 @@
   // ===================== Economy & Stat Formulas =====================
   function manaRateBase() {
     return 0.72 + (S.upgrades.mana || 0) * 0.15;
+  }
+
+  function elixirRateBase() {
+    return 0.85 + (S.upgrades.mana || 0) * 0.14;
+  }
+
+  function avgElixir(deckOverride) {
+    const D = g.SummonData || {};
+    const byId = D.ALLIES_BY_ID || {};
+    const allies = Array.isArray(D.ALLIES) ? D.ALLIES : [];
+    const deck = Array.isArray(deckOverride) ? deckOverride : sanitizeDeck(S.deck);
+    if (!deck.length) return 0;
+    let sum = 0;
+    let count = 0;
+    for (let i = 0; i < deck.length; i++) {
+      const id = deck[i];
+      const def = byId[id] || allies.find((u) => u.id === id);
+      if (def) {
+        sum += Number(def.cost) || 3;
+        count++;
+      }
+    }
+    return count > 0 ? Math.round((sum / count) * 10) / 10 : 0;
+  }
+
+  function toggleDeckUnit(id) {
+    if (DEFAULT_DECK.indexOf(id) === -1) return false;
+    S.deck = sanitizeDeck(S.deck);
+    const idx = S.deck.indexOf(id);
+    if (idx !== -1) {
+      if (S.deck.length <= 4) return false; // Min 4 cards required
+      S.deck.splice(idx, 1);
+    } else {
+      if (S.deck.length >= 6) return false; // Max 6 cards allowed
+      S.deck.push(id);
+    }
+    save();
+    return true;
+  }
+
+  function moveDeckUnit(id, delta) {
+    S.deck = sanitizeDeck(S.deck);
+    const idx = S.deck.indexOf(id);
+    if (idx === -1) return false;
+    const target = idx + (Number(delta) || 0);
+    if (target < 0 || target >= S.deck.length) return false;
+    const tmp = S.deck[idx];
+    S.deck[idx] = S.deck[target];
+    S.deck[target] = tmp;
+    save();
+    return true;
   }
 
   function luckBonus() {
@@ -1089,10 +1239,13 @@
     LANE_Y,
     P_CASTLE_X,
     E_CASTLE_X,
+    ELIXIR_MAX,
+    DEFAULT_DECK,
     INK,
     FONT,
     PAL,
     SKEY,
+    SKEY_V2,
     SKEY_V1,
     get S() { return S; },
     set S(v) { S = sanitizeSave(v); },
@@ -1100,6 +1253,11 @@
     load,
     save,
     resetSave,
+    sanitizeDeck,
+    avgElixir,
+    toggleDeckUnit,
+    moveDeckUnit,
+    elixirRateBase,
     manaRateBase,
     luckBonus,
     globalPow,
@@ -1115,10 +1273,12 @@
 
 /* === src/audio.js === */
 /* =========================================================================
-   SUMMON CLASH — Real MP3 Audio Engine (Dual Runtime)
-   - TikTok Mini Games Native Runtime: SummonPlatform.createInnerAudioContext
-   - Browser / Cloudflare Pages: Pooled HTMLAudioElement (globalThis.Audio)
-   Zero unguarded document./window. references. Zero autoplay errors.
+   SUMMON CLASH — Triple-Backend MP3 Audio Engine
+   1) TikTok Mini Games Native Runtime: SummonPlatform.createInnerAudioContext
+   2) HTTP/HTTPS Web (Cloudflare Pages): WebAudio fetch() + decodeAudioData()
+      with synchronous AudioContext.resume() inside first user gesture
+   3) file:// / Fallback: Pooled HTMLAudioElement (globalThis.Audio)
+   Zero unguarded document./window. references.
    Global: SummonAudio
    ========================================================================= */
 (function (root) {
@@ -1127,83 +1287,88 @@
   const g = typeof globalThis !== 'undefined' ? globalThis : root;
 
   const BGM_SRC = 'assets/audio/bgm_adventure.mp3';
-  const BGM_VOL_WEB = 0.28;
-  const BGM_VOL_TT = 0.30;
+  const BGM_VOL_WEB = 0.36;
+  const BGM_VOL_TT = 0.38;
 
-  // SFX catalog: src, base volume, pool size (overlap), throttle ms
+  // SFX catalog: src, gain (0.65-0.95), fallback HTMLAudio pool size, throttle ms
   const SFX_DEF = {
-    click:         { src: 'assets/audio/sfx_click.mp3',         vol: 0.55, pool: 2, throttle: 30 },
-    card:          { src: 'assets/audio/sfx_card.mp3',          vol: 0.58, pool: 2, throttle: 40 },
-    summon_common: { src: 'assets/audio/sfx_summon_common.mp3', vol: 0.65, pool: 2, throttle: 50 },
-    summon_rare:   { src: 'assets/audio/sfx_summon_rare.mp3',   vol: 0.72, pool: 2, throttle: 60 },
-    summon_epic:   { src: 'assets/audio/sfx_summon_epic.mp3',   vol: 0.78, pool: 2, throttle: 80 },
-    summon_mythic: { src: 'assets/audio/sfx_summon_mythic.mp3', vol: 0.88, pool: 1, throttle: 150 },
-    hit:           { src: 'assets/audio/sfx_hit.mp3',           vol: 0.38, pool: 3, throttle: 50 },
-    crit:          { src: 'assets/audio/sfx_crit.mp3',          vol: 0.56, pool: 2, throttle: 60 },
-    slash:         { src: 'assets/audio/sfx_slash.mp3',         vol: 0.42, pool: 3, throttle: 60 },
-    arrow:         { src: 'assets/audio/sfx_arrow.mp3',         vol: 0.40, pool: 2, throttle: 70 },
-    fire:          { src: 'assets/audio/sfx_fire.mp3',          vol: 0.48, pool: 2, throttle: 85 },
-    ice:           { src: 'assets/audio/sfx_ice.mp3',           vol: 0.46, pool: 2, throttle: 85 },
-    coin:          { src: 'assets/audio/sfx_coin.mp3',          vol: 0.42, pool: 3, throttle: 45 },
-    gem:           { src: 'assets/audio/sfx_gem.mp3',           vol: 0.64, pool: 2, throttle: 60 },
-    altar:         { src: 'assets/audio/sfx_altar.mp3',         vol: 0.72, pool: 1, throttle: 100 },
-    evolve:        { src: 'assets/audio/sfx_evolve.mp3',        vol: 0.80, pool: 1, throttle: 120 },
-    fever:         { src: 'assets/audio/sfx_fever.mp3',         vol: 0.82, pool: 1, throttle: 200 },
-    boss:          { src: 'assets/audio/sfx_boss.mp3',          vol: 0.84, pool: 1, throttle: 300 },
-    victory:       { src: 'assets/audio/sfx_victory.mp3',       vol: 0.82, pool: 1, throttle: 300 },
-    defeat:        { src: 'assets/audio/sfx_defeat.mp3',        vol: 0.76, pool: 1, throttle: 300 }
+    click:         { src: 'assets/audio/sfx_click.mp3',         vol: 0.72, pool: 2, throttle: 30 },
+    card:          { src: 'assets/audio/sfx_card.mp3',          vol: 0.76, pool: 2, throttle: 40 },
+    summon_common: { src: 'assets/audio/sfx_summon_common.mp3', vol: 0.80, pool: 2, throttle: 50 },
+    summon_rare:   { src: 'assets/audio/sfx_summon_rare.mp3',   vol: 0.84, pool: 2, throttle: 60 },
+    summon_epic:   { src: 'assets/audio/sfx_summon_epic.mp3',   vol: 0.88, pool: 2, throttle: 80 },
+    summon_mythic: { src: 'assets/audio/sfx_summon_mythic.mp3', vol: 0.95, pool: 1, throttle: 150 },
+    hit:           { src: 'assets/audio/sfx_hit.mp3',           vol: 0.65, pool: 3, throttle: 48 },
+    crit:          { src: 'assets/audio/sfx_crit.mp3',          vol: 0.78, pool: 2, throttle: 55 },
+    slash:         { src: 'assets/audio/sfx_slash.mp3',         vol: 0.68, pool: 3, throttle: 55 },
+    arrow:         { src: 'assets/audio/sfx_arrow.mp3',         vol: 0.65, pool: 2, throttle: 65 },
+    fire:          { src: 'assets/audio/sfx_fire.mp3',          vol: 0.74, pool: 2, throttle: 80 },
+    ice:           { src: 'assets/audio/sfx_ice.mp3',           vol: 0.72, pool: 2, throttle: 80 },
+    coin:          { src: 'assets/audio/sfx_coin.mp3',          vol: 0.70, pool: 3, throttle: 42 },
+    gem:           { src: 'assets/audio/sfx_gem.mp3',           vol: 0.82, pool: 2, throttle: 55 },
+    altar:         { src: 'assets/audio/sfx_altar.mp3',         vol: 0.84, pool: 1, throttle: 95 },
+    evolve:        { src: 'assets/audio/sfx_evolve.mp3',        vol: 0.90, pool: 1, throttle: 120 },
+    fever:         { src: 'assets/audio/sfx_fever.mp3',         vol: 0.90, pool: 1, throttle: 200 },
+    boss:          { src: 'assets/audio/sfx_boss.mp3',          vol: 0.92, pool: 1, throttle: 280 },
+    victory:       { src: 'assets/audio/sfx_victory.mp3',       vol: 0.92, pool: 1, throttle: 280 },
+    defeat:        { src: 'assets/audio/sfx_defeat.mp3',        vol: 0.86, pool: 1, throttle: 280 }
   };
 
   function _clamp01(n) {
     return n < 0 ? 0 : n > 1 ? 1 : n;
   }
 
-  function _hasWebAudioCtor() {
-    return typeof g.Audio === 'function';
-  }
-
   function _isTikTok() {
     return !!(g.SummonPlatform && g.SummonPlatform.isTikTok);
   }
 
-  function _createCtx(src, loop, volume) {
-    if (_isTikTok()) {
-      const plat = g.SummonPlatform;
-      if (!plat || typeof plat.createInnerAudioContext !== 'function') return null;
-      const ctx = plat.createInnerAudioContext(src);
-      if (!ctx) return null;
-      try {
-        ctx.loop = !!loop;
-        ctx.volume = _clamp01(volume);
-        if (typeof ctx.onError === 'function') {
-          ctx.onError(() => {});
-        }
-      } catch (e) {}
-      return { kind: 'tt', el: ctx };
+  function _isFileProtocol() {
+    try {
+      return !!(g.location && g.location.protocol === 'file:');
+    } catch (e) {
+      return false;
     }
-    if (_hasWebAudioCtor()) {
-      try {
-        const el = new g.Audio(src);
-        el.loop = !!loop;
-        el.volume = _clamp01(volume);
-        el.preload = 'auto';
-        return { kind: 'web', el };
-      } catch (e) {
-        return null;
-      }
-    }
-    return null;
+  }
+
+  function _hasWebAudioApi() {
+    return !!(g.AudioContext || g.webkitAudioContext);
+  }
+
+  function _canUseFetchDecode() {
+    return !_isTikTok() && !_isFileProtocol() && typeof g.fetch === 'function' && _hasWebAudioApi();
+  }
+
+  function _hasHtmlAudio() {
+    return typeof g.Audio === 'function';
   }
 
   const AudioEngine = {
-    _bgm: null,
-    _bgmWanted: false,
-    _bgmPlaying: false,
+    _backend: 'uninit', // 'tiktok' | 'webaudio' | 'htmlaudio' | 'none'
+    _ac: null,
+    _masterGain: null,
+    _bgmGain: null,
+    _sfxGain: null,
+    _buffers: {},
+    _loading: {},
+    _decodeFailed: false,
+    _bgmSrcNode: null,
+
+    _bgmEl: null,
     _pools: {},
     _poolIdx: {},
+
+    _bgmWanted: true, // Default ON so first tap immediately starts BGM when settings.bgm is true
+    _bgmPlaying: false,
     _lastPlay: {},
     _hidden: false,
     _unlocked: false,
+    _lastError: null,
+    _preloadStarted: false,
+
+    _recordError(tag, err) {
+      const msg = err && err.message ? err.message : String(err || 'unknown error');
+      this._lastError = `${tag}: ${msg}`;
+    },
 
     _getSettings() {
       const st = g.SummonState && g.SummonState.S && g.SummonState.S.settings;
@@ -1217,10 +1382,241 @@
       return _isTikTok() ? BGM_VOL_TT : BGM_VOL_WEB;
     },
 
-    _ensureBgm() {
-      if (this._bgm) return this._bgm;
-      this._bgm = _createCtx(BGM_SRC, true, this._bgmVol());
-      return this._bgm;
+    _selectBackend() {
+      if (this._backend !== 'uninit') return this._backend;
+      if (_isTikTok()) {
+        this._backend = 'tiktok';
+      } else if (_canUseFetchDecode() && !this._decodeFailed) {
+        this._backend = 'webaudio';
+      } else if (_hasHtmlAudio()) {
+        this._backend = 'htmlaudio';
+      } else {
+        this._backend = 'none';
+      }
+      return this._backend;
+    },
+
+    // ===================== WebAudio Backend (HTTP/HTTPS) =====================
+    _ensureWebAudioGraph() {
+      if (this._ac) return this._ac;
+      try {
+        const Ctor = g.AudioContext || g.webkitAudioContext;
+        if (!Ctor) return null;
+        const ac = new Ctor();
+        const master = ac.createGain();
+        master.gain.value = 1.0;
+
+        const bgmGain = ac.createGain();
+        bgmGain.gain.value = this._bgmVol();
+        bgmGain.connect(master);
+
+        const sfxGain = ac.createGain();
+        sfxGain.gain.value = 1.0;
+        sfxGain.connect(master);
+
+        if (typeof ac.createDynamicsCompressor === 'function') {
+          const comp = ac.createDynamicsCompressor();
+          comp.threshold.value = -8;
+          comp.knee.value = 16;
+          comp.ratio.value = 4;
+          comp.attack.value = 0.004;
+          comp.release.value = 0.1;
+          master.connect(comp);
+          comp.connect(ac.destination);
+        } else {
+          master.connect(ac.destination);
+        }
+
+        this._ac = ac;
+        this._masterGain = master;
+        this._bgmGain = bgmGain;
+        this._sfxGain = sfxGain;
+        return ac;
+      } catch (e) {
+        this._recordError('webaudio_init', e);
+        this._decodeFailed = true;
+        this._backend = _hasHtmlAudio() ? 'htmlaudio' : 'none';
+        return null;
+      }
+    },
+
+    _resumeWebAudioSync() {
+      const ac = this._ac;
+      if (!ac || this._hidden) return;
+      try {
+        if (ac.state === 'suspended' && typeof ac.resume === 'function') {
+          const p = ac.resume();
+          if (p && typeof p.catch === 'function') {
+            p.catch((e) => this._recordError('ac_resume', e));
+          }
+        }
+        // iOS Safari tiny silent buffer prime on first unlock
+        if (!this._primed && typeof ac.createBuffer === 'function') {
+          this._primed = true;
+          const buf = ac.createBuffer(1, 1, ac.sampleRate || 22050);
+          const src = ac.createBufferSource();
+          src.buffer = buf;
+          src.connect(ac.destination);
+          if (typeof src.start === 'function') src.start(0);
+        }
+      } catch (e) {
+        this._recordError('ac_resume_sync', e);
+      }
+    },
+
+    _decodeUrl(key, src) {
+      if (this._buffers[key]) return Promise.resolve(this._buffers[key]);
+      if (this._loading[key]) return this._loading[key];
+      const ac = this._ensureWebAudioGraph();
+      if (!ac || typeof g.fetch !== 'function') return Promise.resolve(null);
+
+      const prom = g.fetch(src)
+        .then((res) => {
+          if (!res || !res.ok) throw new Error(`HTTP ${res ? res.status : 'err'} for ${src}`);
+          return res.arrayBuffer();
+        })
+        .then((arr) => new Promise((resolve, reject) => {
+          // Support both promise and callback forms of decodeAudioData
+          let settled = false;
+          const ok = (buf) => { if (!settled) { settled = true; resolve(buf); } };
+          const fail = (err) => { if (!settled) { settled = true; reject(err); } };
+          try {
+            const p = ac.decodeAudioData(arr, ok, fail);
+            if (p && typeof p.then === 'function') p.then(ok, fail);
+          } catch (e) {
+            fail(e);
+          }
+        }))
+        .then((buf) => {
+          this._buffers[key] = buf;
+          delete this._loading[key];
+          if (key === '__bgm__' && this._unlocked && this._bgmWanted && !this._hidden && this._getSettings().bgm && !this._bgmPlaying) {
+            this._startBgmWebAudio();
+          }
+          return buf;
+        })
+        .catch((e) => {
+          delete this._loading[key];
+          this._recordError(`decode_${key}`, e);
+          // On BGM fetch failure (e.g. CORS / file://), gracefully fall back to HTMLAudioElement
+          if (key === '__bgm__' && _hasHtmlAudio()) {
+            this._decodeFailed = true;
+            this._backend = 'htmlaudio';
+            if (this._unlocked && this._bgmWanted && !this._hidden && this._getSettings().bgm) {
+              this._playBgmFallbackEl();
+            }
+          }
+          return null;
+        });
+
+      this._loading[key] = prom;
+      return prom;
+    },
+
+    _preloadAllWebAudio() {
+      if (this._preloadStarted) return;
+      this._preloadStarted = true;
+      this._decodeUrl('__bgm__', BGM_SRC);
+      const keys = Object.keys(SFX_DEF);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        this._decodeUrl(k, SFX_DEF[k].src);
+      }
+    },
+
+    _startBgmWebAudio() {
+      const ac = this._ac;
+      const buf = this._buffers.__bgm__;
+      if (!ac || !buf || !this._bgmGain) return;
+      this._stopBgmWebAudio();
+      try {
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.connect(this._bgmGain);
+        this._bgmGain.gain.value = this._getSettings().bgm && !this._hidden ? this._bgmVol() : 0;
+        src.start(0);
+        this._bgmSrcNode = src;
+        this._bgmPlaying = true;
+      } catch (e) {
+        this._bgmPlaying = false;
+        this._recordError('bgm_webaudio_start', e);
+      }
+    },
+
+    _stopBgmWebAudio() {
+      if (this._bgmSrcNode) {
+        try { this._bgmSrcNode.stop(0); } catch (e) {}
+        try { this._bgmSrcNode.disconnect(); } catch (e) {}
+        this._bgmSrcNode = null;
+      }
+      this._bgmPlaying = false;
+    },
+
+    _playSfxWebAudio(name, def, vol, pitch) {
+      const ac = this._ac;
+      if (!ac || !this._sfxGain) return false;
+      this._resumeWebAudioSync();
+      const buf = this._buffers[name];
+      if (!buf) {
+        this._decodeUrl(name, def.src);
+        return false;
+      }
+      try {
+        const src = ac.createBufferSource();
+        const gn = ac.createGain();
+        src.buffer = buf;
+        if (pitch && pitch !== 1 && pitch >= 0.5 && pitch <= 2.0) {
+          src.playbackRate.value = pitch;
+        }
+        gn.gain.value = _clamp01(vol);
+        src.connect(gn);
+        gn.connect(this._sfxGain);
+        src.start(0);
+        return true;
+      } catch (e) {
+        this._recordError(`sfx_${name}`, e);
+        return false;
+      }
+    },
+
+    // ===================== HTMLAudioElement & TikTok Backend =====================
+    _createFallbackCtx(src, loop, volume) {
+      if (_isTikTok()) {
+        const plat = g.SummonPlatform;
+        if (!plat || typeof plat.createInnerAudioContext !== 'function') return null;
+        const ctx = plat.createInnerAudioContext(src);
+        if (!ctx) return null;
+        try {
+          ctx.loop = !!loop;
+          ctx.volume = _clamp01(volume);
+          if (typeof ctx.onError === 'function') {
+            ctx.onError((err) => this._recordError('tt_audio', err));
+          }
+        } catch (e) {
+          this._recordError('tt_cfg', e);
+        }
+        return { kind: 'tt', el: ctx };
+      }
+      if (_hasHtmlAudio()) {
+        try {
+          const el = new g.Audio(src);
+          el.loop = !!loop;
+          el.volume = _clamp01(volume);
+          el.preload = 'auto';
+          return { kind: 'web', el };
+        } catch (e) {
+          this._recordError('html_audio_init', e);
+          return null;
+        }
+      }
+      return null;
+    },
+
+    _ensureFallbackBgm() {
+      if (this._bgmEl) return this._bgmEl;
+      this._bgmEl = this._createFallbackCtx(BGM_SRC, true, this._bgmVol());
+      return this._bgmEl;
     },
 
     _ensurePool(name) {
@@ -1229,7 +1625,7 @@
       if (!def) return null;
       const pool = [];
       for (let i = 0; i < def.pool; i++) {
-        const item = _createCtx(def.src, false, def.vol);
+        const item = this._createFallbackCtx(def.src, false, def.vol);
         if (item) pool.push(item);
       }
       this._pools[name] = pool;
@@ -1237,36 +1633,69 @@
       return pool;
     },
 
-    _playBgmEl() {
+    _playBgmFallbackEl() {
       if (!this._unlocked || this._hidden || !this._getSettings().bgm) return;
-      const bgm = this._ensureBgm();
+      const bgm = this._ensureFallbackBgm();
       if (!bgm || !bgm.el) return;
       try {
         bgm.el.volume = this._bgmVol();
         bgm.el.loop = true;
         const p = bgm.el.play();
+        this._bgmPlaying = true;
         if (p && typeof p.catch === 'function') {
-          p.catch(() => {
+          p.catch((e) => {
             this._bgmPlaying = false;
+            this._recordError('bgm_html_play', e);
           });
         }
-        this._bgmPlaying = true;
       } catch (e) {
         this._bgmPlaying = false;
+        this._recordError('bgm_html_play', e);
       }
     },
 
-    _pauseBgmEl() {
-      if (!this._bgm || !this._bgm.el) {
+    _pauseBgmFallbackEl() {
+      if (!this._bgmEl || !this._bgmEl.el) {
         this._bgmPlaying = false;
         return;
       }
       try {
-        if (typeof this._bgm.el.pause === 'function') {
-          this._bgm.el.pause();
-        }
-      } catch (e) {}
+        if (typeof this._bgmEl.el.pause === 'function') this._bgmEl.el.pause();
+      } catch (e) {
+        this._recordError('bgm_html_pause', e);
+      }
       this._bgmPlaying = false;
+    },
+
+    _playSfxFallback(name, def, vol, pitch) {
+      const pool = this._ensurePool(name);
+      if (!pool || pool.length === 0) return;
+      const idx = this._poolIdx[name] % pool.length;
+      this._poolIdx[name] = idx + 1;
+      const item = pool[idx];
+      if (!item || !item.el) return;
+
+      try {
+        item.el.volume = _clamp01(vol);
+        if (item.kind === 'tt') {
+          if (typeof item.el.seek === 'function') {
+            try { item.el.seek(0); } catch (e) {}
+          }
+          if (typeof item.el.stop === 'function' && item.el.paused === false) {
+            try { item.el.stop(); } catch (e) {}
+          }
+          item.el.play();
+        } else {
+          try { if (item.el.currentTime > 0) item.el.currentTime = 0; } catch (e) {}
+          try { item.el.playbackRate = (pitch >= 0.5 && pitch <= 2) ? pitch : 1; } catch (e) {}
+          const p = item.el.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch((e) => this._recordError(`sfx_html_${name}`, e));
+          }
+        }
+      } catch (e) {
+        this._recordError(`sfx_fb_${name}`, e);
+      }
     },
 
     _throttle(name, minMs) {
@@ -1280,34 +1709,51 @@
 
     // ===================== Public API =====================
     unlock() {
-      if (this._unlocked) {
-        if (!this._hidden && this._bgmWanted && !this._bgmPlaying && this._getSettings().bgm) {
-          this._playBgmEl();
-        }
-        return;
-      }
+      const backend = this._selectBackend();
       this._unlocked = true;
 
-      // Also wake legacy WebAudio context on platform if present
-      try {
-        if (g.SummonPlatform && typeof g.SummonPlatform.initAudio === 'function') {
-          g.SummonPlatform.initAudio();
+      if (backend === 'webaudio') {
+        const ac = this._ensureWebAudioGraph();
+        if (ac) {
+          this._resumeWebAudioSync();
+          this._preloadAllWebAudio();
+          this.syncSettings();
+          if (this._bgmWanted && !this._hidden && this._getSettings().bgm && !this._bgmPlaying) {
+            if (this._buffers.__bgm__) this._startBgmWebAudio();
+          }
+          return;
         }
-      } catch (e) {}
+      }
 
-      // Pre-warm BGM instance (only starts playing if enabled & wanted)
-      this._ensureBgm();
+      // TikTok or HTMLAudioElement fallback
+      this._ensureFallbackBgm();
       this.syncSettings();
-
-      if (this._bgmWanted && !this._hidden && this._getSettings().bgm) {
-        this._playBgmEl();
+      if (this._bgmWanted && !this._hidden && this._getSettings().bgm && !this._bgmPlaying) {
+        this._playBgmFallbackEl();
       }
     },
 
     setHidden(hidden) {
       this._hidden = !!hidden;
+      const backend = this._selectBackend();
+      if (backend === 'webaudio' && this._ac) {
+        if (this._hidden) {
+          try {
+            if (this._ac.state === 'running' && typeof this._ac.suspend === 'function') {
+              this._ac.suspend();
+            }
+          } catch (e) {
+            this._recordError('ac_suspend', e);
+          }
+        } else {
+          this._resumeWebAudioSync();
+          this.syncSettings();
+        }
+        return;
+      }
+
       if (this._hidden) {
-        this._pauseBgmEl();
+        this._pauseBgmFallbackEl();
       } else {
         this.syncSettings();
       }
@@ -1315,26 +1761,52 @@
 
     syncSettings() {
       const st = this._getSettings();
+      const backend = this._selectBackend();
+
+      if (backend === 'webaudio') {
+        if (this._bgmGain) {
+          this._bgmGain.gain.value = (st.bgm && !this._hidden && this._bgmWanted) ? this._bgmVol() : 0;
+        }
+        if (this._sfxGain) {
+          this._sfxGain.gain.value = (st.sfx && !this._hidden) ? 1.0 : 0;
+        }
+        if (!st.bgm || !this._bgmWanted || this._hidden) {
+          this._stopBgmWebAudio();
+        } else if (this._unlocked && !this._bgmPlaying && this._buffers.__bgm__) {
+          this._startBgmWebAudio();
+        }
+        return;
+      }
+
       if (this._hidden || !st.bgm || !this._bgmWanted) {
-        this._pauseBgmEl();
+        this._pauseBgmFallbackEl();
       } else if (this._unlocked && !this._bgmPlaying) {
-        this._playBgmEl();
-      } else if (this._bgm && this._bgm.el) {
-        try { this._bgm.el.volume = this._bgmVol(); } catch (e) {}
+        this._playBgmFallbackEl();
+      } else if (this._bgmEl && this._bgmEl.el) {
+        try { this._bgmEl.el.volume = this._bgmVol(); } catch (e) {}
       }
     },
 
     startBgm() {
       this._bgmWanted = true;
       if (!this._unlocked || this._hidden || !this._getSettings().bgm) return;
-      if (!this._bgmPlaying) {
-        this._playBgmEl();
+      const backend = this._selectBackend();
+      if (backend === 'webaudio') {
+        this._resumeWebAudioSync();
+        if (!this._buffers.__bgm__) {
+          this._decodeUrl('__bgm__', BGM_SRC);
+        } else if (!this._bgmPlaying) {
+          this._startBgmWebAudio();
+        }
+      } else if (!this._bgmPlaying) {
+        this._playBgmFallbackEl();
       }
     },
 
     stopBgm() {
       this._bgmWanted = false;
-      this._pauseBgmEl();
+      if (this._selectBackend() === 'webaudio') this._stopBgmWebAudio();
+      else this._pauseBgmFallbackEl();
     },
 
     play(name, opt) {
@@ -1345,41 +1817,33 @@
       if (!def) return;
       if (!this._throttle(name, def.throttle)) return;
 
-      const pool = this._ensurePool(name);
-      if (!pool || pool.length === 0) return;
-
-      const idx = this._poolIdx[name] % pool.length;
-      this._poolIdx[name] = idx + 1;
-      const item = pool[idx];
-      if (!item || !item.el) return;
-
       const volScale = opt && typeof opt.vol === 'number' ? opt.vol : 1;
       const vol = _clamp01(def.vol * volScale);
       const pitch = opt && typeof opt.pitch === 'number' ? opt.pitch : 1;
 
-      try {
-        item.el.volume = vol;
-        if (item.kind === 'tt') {
-          if (typeof item.el.seek === 'function') {
-            try { item.el.seek(0); } catch (e) {}
-          }
-          if (typeof item.el.stop === 'function' && item.el.paused === false) {
-            try { item.el.stop(); } catch (e) {}
-          }
-          item.el.play();
-        } else {
-          try {
-            if (item.el.currentTime > 0) item.el.currentTime = 0;
-          } catch (e) {}
-          if (pitch !== 1 && pitch >= 0.5 && pitch <= 2) {
-            try { item.el.playbackRate = pitch; } catch (e) {}
-          } else {
-            try { item.el.playbackRate = 1; } catch (e) {}
-          }
-          const p = item.el.play();
-          if (p && typeof p.catch === 'function') p.catch(() => {});
-        }
-      } catch (e) {}
+      const backend = this._selectBackend();
+      if (backend === 'webaudio') {
+        if (this._playSfxWebAudio(name, def, vol, pitch)) return;
+        // Fallback to HTMLAudioElement if buffer is still decoding or failed
+        if (_hasHtmlAudio()) this._playSfxFallback(name, def, vol, pitch);
+        return;
+      }
+
+      this._playSfxFallback(name, def, vol, pitch);
+    },
+
+    getStatus() {
+      return {
+        backend: this._backend,
+        unlocked: this._unlocked,
+        hidden: this._hidden,
+        bgmWanted: this._bgmWanted,
+        bgmPlaying: this._bgmPlaying,
+        acState: this._ac ? this._ac.state : null,
+        decodedCount: Object.keys(this._buffers).length,
+        settings: this._getSettings(),
+        lastError: this._lastError
+      };
     }
   };
 
@@ -2595,8 +3059,39 @@
     ctx.closePath();
   }
 
+  const ICON_PNG_MAP = {
+    soundOn: 'icon_sound_on',
+    soundOff: 'icon_sound_off',
+    starEmpty: 'icon_star_empty',
+    mana: 'icon_elixir',
+    arrowL: 'icon_arrow_l',
+    arrowR: 'icon_arrow_r'
+  };
+
+  function resolveIconPngKey(name) {
+    if (!name) return '';
+    if (ICON_PNG_MAP[name]) return ICON_PNG_MAP[name];
+    return 'icon_' + name;
+  }
+
   function drawIcon(ctx, name, x, y, s, color) {
     const size = s || 18;
+    const st = root.SummonState;
+    const imgs = (st && st.RT && st.RT.IMG) ? st.RT.IMG : null;
+    if (imgs) {
+      const pngKey = resolveIconPngKey(name);
+      const png = imgs[pngKey] || imgs['icon_' + name];
+      if (png && png.width && png.height) {
+        const scImg = Math.min(size / png.width, size / png.height);
+        const dw = png.width * scImg;
+        const dh = png.height * scImg;
+        ctx.save();
+        ctx.drawImage(png, x - dw / 2, y - dh / 2, dw, dh);
+        ctx.restore();
+        return;
+      }
+    }
+
     const sc = size / 20;
     const ink = getInk();
     ctx.save();
@@ -2877,6 +3372,98 @@
         ctx.beginPath(); ctx.moveTo(0.8, 4.8); ctx.lineTo(0.8, -7.5); ctx.quadraticCurveTo(2.5, -4, 7.2, -3.5); ctx.stroke();
         break;
 
+      case 'elixir': {
+        const dropCol = color || '#D26BFF';
+        const gEl = ctx.createLinearGradient(0, -9.2, 0, 9.2);
+        gEl.addColorStop(0, shadeHex(dropCol, 34));
+        gEl.addColorStop(0.55, dropCol);
+        gEl.addColorStop(1, shadeHex(dropCol, -28));
+        ctx.beginPath();
+        ctx.moveTo(0, -9.2);
+        ctx.bezierCurveTo(3.2, -4.8, 7.6, -0.6, 7.4, 3.2);
+        ctx.quadraticCurveTo(7.2, 8.8, 0, 9.1);
+        ctx.quadraticCurveTo(-7.2, 8.8, -7.4, 3.2);
+        ctx.bezierCurveTo(-7.6, -0.6, -3.2, -4.8, 0, -9.2);
+        ctx.closePath();
+        ctx.fillStyle = gEl;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+        // Faceted inner shine
+        poly(ctx, [-2.2, -1.8, -3.8, 2.2, -1.2, 4.4, -0.5, 1.2], 'rgba(255,245,255,0.68)', 0);
+        circ(ctx, 2.6, 3.5, 1.4, 'rgba(255,255,255,0.42)', 0);
+        break;
+      }
+
+      case 'swap': {
+        const swCol = color || '#FFE078';
+        // Top arrow pointing right
+        ctx.strokeStyle = ink; ctx.lineWidth = 4.6;
+        ctx.beginPath(); ctx.moveTo(-7.5, -3.8); ctx.lineTo(4.2, -3.8); ctx.stroke();
+        ctx.strokeStyle = swCol; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(-7.5, -3.8); ctx.lineTo(4.2, -3.8); ctx.stroke();
+        poly(ctx, [2.8, -7.8, 8.6, -3.8, 2.8, 0.2], swCol, 1.6, ink);
+        // Bottom arrow pointing left
+        ctx.strokeStyle = ink; ctx.lineWidth = 4.6;
+        ctx.beginPath(); ctx.moveTo(7.5, 3.8); ctx.lineTo(-4.2, 3.8); ctx.stroke();
+        ctx.strokeStyle = swCol; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(7.5, 3.8); ctx.lineTo(-4.2, 3.8); ctx.stroke();
+        poly(ctx, [-2.8, -0.2, -8.6, 3.8, -2.8, 7.8], swCol, 1.6, ink);
+        break;
+      }
+
+      case 'skull': {
+        const skCol = color || '#F2E7D2';
+        ctx.beginPath();
+        ctx.arc(0, -1.8, 7.4, Math.PI * 0.82, Math.PI * 0.18, false);
+        ctx.lineTo(4.8, 5.2);
+        ctx.lineTo(4.2, 8.2);
+        ctx.lineTo(-4.2, 8.2);
+        ctx.lineTo(-4.8, 5.2);
+        ctx.closePath();
+        ctx.fillStyle = skCol;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+        // Eye sockets
+        circ(ctx, -3.1, -1.2, 2.1, ink, 0);
+        circ(ctx, 3.1, -1.2, 2.1, ink, 0);
+        // Nose triangle
+        poly(ctx, [0, 1.2, 1.3, 3.6, -1.3, 3.6], ink, 0);
+        // Tooth dividers
+        ctx.strokeStyle = ink; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-1.6, 5.8); ctx.lineTo(-1.6, 8.1);
+        ctx.moveTo(1.6, 5.8); ctx.lineTo(1.6, 8.1);
+        ctx.stroke();
+        break;
+      }
+
+      case 'heart': {
+        const htCol = color || '#E8484E';
+        ctx.beginPath();
+        ctx.moveTo(0, 8.4);
+        ctx.bezierCurveTo(-9.6, 2.4, -9.8, -6.2, -4.4, -7.8);
+        ctx.bezierCurveTo(-1.8, -8.5, 0, -6.2, 0, -4.5);
+        ctx.bezierCurveTo(0, -6.2, 1.8, -8.5, 4.4, -7.8);
+        ctx.bezierCurveTo(9.8, -6.2, 9.6, 2.4, 0, 8.4);
+        ctx.closePath();
+        ctx.fillStyle = htCol;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+        // Highlight lobe
+        ctx.save();
+        ctx.translate(-3.4, -3.5); ctx.rotate(-0.55);
+        ctx.beginPath(); ctx.ellipse(0, 0, 2.3, 1.2, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,235,235,0.68)'; ctx.fill();
+        ctx.restore();
+        break;
+      }
+
       default:
         circ(ctx, 0, 0, 6.5, color || '#F5B222', 2, ink);
         break;
@@ -2885,13 +3472,14 @@
     ctx.restore();
   }
 
-  // ===================== Sprite Renderer (Shadow + Aura + Flash + Orc Crop) =====================
+  // ===================== Sprite Renderer (Shadow + Aura + Flash + Auto-Flip) =====================
 
   function drawSprite(ctx, img, x, y, h, flip, alpha, opts) {
     const o = opts || {};
     const targetH = h || 48;
     const star = o.star || 1;
     const T = getTime();
+    const useFlip = (o.nativeDir && o.facing) ? (o.nativeDir !== o.facing) : !!flip;
 
     if (!img || !img.width || !img.height) {
       ctx.save();
@@ -2901,9 +3489,7 @@
       return;
     }
 
-    // Trim 3px off right edge of enemy_orc to hide stray orange sliver
-    const trimR = (o.key === 'enemy_orc') ? 3 : 0;
-    const sw = Math.max(1, img.width - trimR);
+    const sw = img.width;
     const sh = img.height;
     const sc = targetH / sh;
     const dw = sw * sc;
@@ -2961,7 +3547,7 @@
     ctx.save();
     ctx.translate(x, y);
     if (o.tilt) ctx.rotate(o.tilt);
-    ctx.scale((o.sx || 1) * (flip ? -1 : 1), o.sy || 1);
+    ctx.scale((o.sx || 1) * (useFlip ? -1 : 1), o.sy || 1);
     ctx.drawImage(img, 0, 0, sw, sh, -dw / 2, -dh, dw, dh);
 
     // Hit flash highlight (pure Canvas 2D, no DOM canvas allocation)
@@ -2976,6 +3562,212 @@
     ctx.restore();
 
     ctx.restore();
+  }
+
+  // ===================== Clash Royale Hand & Deck Card =====================
+
+  const RARITY_THEMES = {
+    common:    { frameTop: '#EADCC2', frameBase: '#C8B088', frameBot: '#8D734C', bgTop: '#FBF3E0', bgBot: '#E8D5B0', glow: '#FFE078' },
+    rare:      { frameTop: '#FCD47A', frameBase: '#E5A128', frameBot: '#995E08', bgTop: '#FFF6DC', bgBot: '#F2DDA8', glow: '#FFD452' },
+    epic:      { frameTop: '#D3A2FF', frameBase: '#9850E0', frameBot: '#56218E', bgTop: '#F7EEFF', bgBot: '#E3CCF7', glow: '#D98CFF' },
+    legendary: { frameTop: '#FFF2A6', frameBase: '#F5B222', frameBot: '#A86204', bgTop: '#FFF9DF', bgBot: '#F5DC8E', glow: '#FFE45E' },
+    mythic:    { frameTop: '#FFF2A6', frameBase: '#F5B222', frameBot: '#A86204', bgTop: '#FFF9DF', bgBot: '#F5DC8E', glow: '#FFE45E' }
+  };
+  const RARITY_BY_IDX = ['common', 'rare', 'epic', 'legendary'];
+
+  function drawClashCard(ctx, x, y, w, h, opts) {
+    const o = opts || {};
+    const ink = getInk();
+    const T = getTime();
+    const st = root.SummonState;
+    const imgs = (st && st.RT && st.RT.IMG) ? st.RT.IMG : null;
+    const cost = (o.cost !== undefined && o.cost !== null) ? Number(o.cost) : 0;
+    const elixir = (typeof o.elixir === 'number') ? o.elixir : (o.ready === false ? 0 : cost);
+    const isReady = (o.ready !== undefined) ? !!o.ready : (elixir >= cost);
+    const chargeFrac = cost > 0 ? Math.max(0, Math.min(1, elixir / cost)) : 1;
+    const rawRarity = (typeof o.rarity === 'number') ? RARITY_BY_IDX[o.rarity] : o.rarity;
+    const rarityKey = (rawRarity && RARITY_THEMES[rawRarity]) ? rawRarity : 'common';
+    const th = RARITY_THEMES[rarityKey];
+    const compact = !!o.compact;
+    const r = Math.max(6, Math.min(12, Math.min(w, h) * 0.14));
+
+    // Ready lift & cycle slide-in pop scale (opts.animT in 0..1)
+    const liftY = (isReady && !compact) ? (o.selected ? -5 : -2.5) : 0;
+    let popScale = 1;
+    let slideY = 0;
+    if (typeof o.animT === 'number' && o.animT < 1) {
+      const t = Math.max(0, Math.min(1, o.animT));
+      // Smooth overshoot pop-in
+      const easeOut = 1 - Math.pow(1 - t, 3);
+      const overshoot = Math.sin(t * Math.PI) * 0.14;
+      popScale = 0.72 + 0.28 * easeOut + overshoot;
+      slideY = (1 - easeOut) * 18;
+    }
+
+    const cx = x + w / 2;
+    const cy = y + h / 2 + liftY + slideY;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (popScale !== 1) ctx.scale(popScale, popScale);
+    const lx = -w / 2;
+    const ly = -h / 2;
+
+    // Ground drop shadow
+    ctx.save();
+    ctx.fillStyle = isReady ? 'rgba(36,24,16,0.44)' : 'rgba(36,24,16,0.28)';
+    ctx.beginPath();
+    rpath(ctx, lx + 1, ly + (isReady ? 5 : 3), w, h, r);
+    ctx.fill();
+    ctx.restore();
+
+    // Ready gold rim glow (pulsing softly)
+    if ((isReady || o.selected) && !compact) {
+      const pulse = 0.65 + Math.sin(T * 5.2) * 0.35;
+      ctx.save();
+      ctx.strokeStyle = o.selected ? '#FFF099' : (o.isFever || o.doubleElixir ? '#FFD452' : th.glow);
+      ctx.globalAlpha = o.selected ? 0.92 : (0.45 + pulse * 0.38);
+      ctx.lineWidth = o.selected ? 5.5 : 4.2;
+      ctx.beginPath();
+      rpath(ctx, lx - 1.5, ly - 1.5, w + 3, h + 3, r + 1.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Outer rarity/wood bevel frame
+    const fg = ctx.createLinearGradient(0, ly, 0, ly + h);
+    fg.addColorStop(0, th.frameTop);
+    fg.addColorStop(0.5, th.frameBase);
+    fg.addColorStop(1, th.frameBot);
+    box(ctx, lx, ly, w, h, r, fg, 2.5, ink);
+
+    // Inner parchment art plate
+    const pad = compact ? 3.5 : 4.5;
+    const ix = lx + pad;
+    const iy = ly + pad;
+    const iw = w - pad * 2;
+    const ih = h - pad * 2;
+    const ir = Math.max(4, r - 3);
+    const bg = ctx.createLinearGradient(0, iy, 0, iy + ih);
+    bg.addColorStop(0, th.bgTop);
+    bg.addColorStop(1, th.bgBot);
+    box(ctx, ix, iy, iw, ih, ir, bg, 1.5, 'rgba(36,24,16,0.55)');
+
+    // Clip inside inner plate for portrait & charge sweep
+    ctx.save();
+    ctx.beginPath();
+    rpath(ctx, ix, iy, iw, ih, ir);
+    ctx.clip();
+
+    // Unit sprite centered cleanly
+    const img = o.img || (imgs && o.key ? imgs[o.key] : null);
+    const spriteAreaH = compact ? ih * 0.78 : ih * 0.70;
+    const spriteCenterY = compact ? (iy + ih * 0.86) : (iy + ih * 0.72);
+    const spriteAlpha = isReady ? 1 : 0.62;
+    drawSprite(ctx, img, 0, spriteCenterY, spriteAreaH, false, spriteAlpha, {
+      key: o.key,
+      nativeDir: o.nativeDir || 'right',
+      facing: o.facing || 'right',
+      star: o.star || 1,
+      shadow: !compact,
+      shadowScale: 0.78
+    });
+
+    // Optional short name strip above badge (non-compact)
+    if (o.name && !compact && h >= 88) {
+      const stripH = 15;
+      const stripY = iy + ih - 24;
+      ctx.fillStyle = 'rgba(36,24,16,0.58)';
+      ctx.fillRect(ix, stripY, iw, stripH);
+      outlined(ctx, o.name, 0, stripY + stripH / 2 + 0.5, Math.min(9.5, w * 0.14), '#FFF8E6', 2.2, ink, 'center');
+    }
+
+    // Dark vertical charge-fill sweep when Elixir < cost
+    if (!isReady && !compact) {
+      const chargedH = ih * chargeFrac;
+      const unchargedH = ih - chargedH;
+      // Dark overlay over the uncharged top portion
+      ctx.fillStyle = 'rgba(24,16,12,0.52)';
+      ctx.fillRect(ix, iy, iw, unchargedH);
+      // Soft glowing meniscus line at the fill frontier
+      if (chargeFrac > 0.03 && chargeFrac < 0.99) {
+        const lineY = iy + unchargedH;
+        ctx.fillStyle = (o.isFever || o.doubleElixir) ? 'rgba(255,216,84,0.85)' : 'rgba(218,120,255,0.85)';
+        ctx.fillRect(ix, lineY - 1.5, iw, 2.6);
+      }
+    }
+
+    // Subtle top glossy rim highlight
+    ctx.fillStyle = isReady ? 'rgba(255,255,245,0.34)' : 'rgba(255,255,245,0.14)';
+    ctx.fillRect(ix, iy, iw, Math.max(4, ih * 0.12));
+    ctx.restore();
+
+    // Level tag (top-left pill)
+    if (o.level !== undefined && o.level !== null && !compact) {
+      const lvText = 'Lv.' + o.level;
+      const lw = Math.max(26, txtW(ctx, lvText, 8.5, 800) + 8);
+      box(ctx, lx + 3, ly + 3, lw, 14, 5, '#3B2514', 1.4, ink);
+      txt(ctx, lvText, lx + 3 + lw / 2, ly + 10.5, 8.2, '#FFE078', 'center', false, 800);
+    }
+
+    // Star pips (top-right) if star >= 2
+    if (o.star && o.star >= 2 && !compact) {
+      const scCount = Math.min(3, o.star);
+      for (let i = 0; i < scCount; i++) {
+        drawIcon(ctx, 'star', lx + w - 9 - i * 9, ly + 10, 10, '#FFD447');
+      }
+    }
+
+    // Bottom-center glowing Elixir crystal badge with cost number
+    if (cost > 0 || o.showCost) {
+      const badgeSize = compact ? 18 : 26;
+      const bx = 0;
+      const by = ly + h - (compact ? 4 : 6);
+      const isGold = !!(o.isFever || o.doubleElixir);
+      const elixirCol = isGold ? '#FFC826' : (isReady ? '#D26BFF' : '#8A679E');
+
+      if (isReady && !compact) {
+        ctx.save();
+        const rg = ctx.createRadialGradient(bx, by, 2, bx, by, badgeSize * 0.92);
+        rg.addColorStop(0, isGold ? 'rgba(255,212,82,0.65)' : 'rgba(218,108,255,0.68)');
+        rg.addColorStop(1, 'rgba(218,108,255,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(bx, by, badgeSize * 0.92, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      drawIcon(ctx, 'elixir', bx, by, badgeSize, elixirCol);
+      outlined(
+        ctx,
+        String(cost),
+        bx,
+        by + 1.5,
+        compact ? 9.5 : 13,
+        isReady ? '#FFFFFF' : '#E0D6E6',
+        compact ? 2.6 : 3.4,
+        ink,
+        'center'
+      );
+    }
+
+    // Optional pulsing FTUE "TAP!" cue (seated cleanly inside top-center below Elixir bar & Lv pill)
+    if (o.ftueTap && !compact) {
+      const bob = Math.sin(T * 8.5) * 1.8;
+      const py = ly + 25 + bob;
+      box(ctx, -21, py - 8, 42, 16, 8, '#FFD452', 1.8, ink);
+      outlined(ctx, 'TAP!', 0, py + 0.5, 9.5, '#FFFDF5', 2.6, ink, 'center');
+      // Small downward pointer triangle
+      poly(ctx, [-4, py + 7.5, 4, py + 7.5, 0, py + 12.5], '#FFD452', 1.5, ink);
+    }
+
+    ctx.restore();
+
+    // Register clickable hit region if callback provided
+    if (typeof o.cb === 'function') {
+      registerBtn(x, y + liftY, w, h, o.cb, o.id || '');
+    }
   }
 
   // ===================== Button Hit-Region Registry =====================
@@ -3006,6 +3798,7 @@
     drawProgressBar: drawProgressBar,
     drawIcon: drawIcon,
     drawSprite: drawSprite,
+    drawClashCard: drawClashCard,
     registerBtn: registerBtn
   };
 
@@ -3038,6 +3831,9 @@
   const STAR_SIZE_MULT = [1.0, 1.0, 1.22, 1.38];
 
   const PITY_MAX = 6;
+  const ELIXIR_MAX = 10;
+  const ELIXIR_START = 6.0;
+  const CARD_ANIM_DUR = 0.22;
   const FEVER_DURATION = 6.0;
   const COMBO_WINDOW = 2.6;
   const COMBO_MAX = 20;
@@ -3084,6 +3880,14 @@
     const S = saveObj();
     const lv = (S.upgrades && S.upgrades.mana) || (S.up && S.up.mana) || 0;
     return 0.72 + lv * 0.15;
+  }
+
+  function elixirRateBase() {
+    const St = State();
+    if (typeof St.elixirRateBase === 'function') return St.elixirRateBase();
+    const S = saveObj();
+    const lv = (S.upgrades && S.upgrades.mana) || (S.up && S.up.mana) || 0;
+    return 0.85 + lv * 0.14;
   }
 
   function luckBonus() {
@@ -3393,9 +4197,9 @@
             merged.spawnT = 0.42;
             merged.evolveGlow = 1;
             fxRing(avgX, avgY, '#ffe078', 74, 5);
-            fxPillar(avgX, avgY, '#ffe078', `★${nextStar}`);
+            fxPillar(avgX, avgY, '#ffe078', `LV ${nextStar}!`);
             fxBurst(avgX, avgY - 22, '#fff2b0', 22, 130);
-            fxFloat(avgX, avgY - 56, `EVOLUSI ★${nextStar}!`, '#ffe078', 18, true);
+            fxFloat(avgX, avgY - 56, `EVOLUSI ${nextStar}!`, '#ffe078', 18, true);
             fxShake(nextStar === 3 ? 10 : 7);
             fxFreeze(nextStar === 3 ? 0.09 : 0.06);
             vib('heavy');
@@ -3408,76 +4212,107 @@
     return evolvedAny;
   }
 
-  function doSummon() {
-    const B = rt().B;
-    if (!B || B.state !== 'battle' || B.mana < 4) return false;
+  function getAllyDefById(id) {
+    const D = Data();
+    if (D.ALLIES_BY_ID && D.ALLIES_BY_ID[id]) return D.ALLIES_BY_ID[id];
+    const list = D.ALLIES || [];
+    return list.find(u => u.id === id) || null;
+  }
 
-    B.mana -= 4;
+  function getNextCard() {
+    const B = rt().B;
+    if (!B || !Array.isArray(B.deckQueue) || !B.deckQueue.length) return null;
+    return getAllyDefById(B.deckQueue[0]);
+  }
+
+  function getEvoCandidates() {
+    const B = rt().B;
+    if (!B) return [];
+    const counts = {};
+    for (const u of B.units) {
+      if (u.side === 1 && u.hp > 0 && u.dying === 0 && !u.dead && (u.star || 1) < 3) {
+        const key = `${u.def.id}:${u.star || 1}`;
+        if (!counts[key]) counts[key] = { id: u.def.id, def: u.def, star: u.star || 1, count: 0 };
+        counts[key].count++;
+      }
+    }
+    return Object.keys(counts)
+      .map(k => counts[k])
+      .filter(c => c.count >= 2)
+      .sort((a, b) => b.count - a.count || b.star - a.star);
+  }
+
+  function playCard(slotIdx, targetY) {
+    const B = rt().B;
+    if (!B || B.state !== 'battle') return false;
+    if (!Array.isArray(B.hand) || slotIdx < 0 || slotIdx >= B.hand.length) return false;
+
+    const cardId = B.hand[slotIdx];
+    const def = getAllyDefById(cardId);
+    if (!def) return false;
+
+    const cost = Math.max(1, Number(def.cost) || 3);
+    if ((B.elixir || 0) < cost) return false;
+
+    // Deduct Elixir & mirror legacy mana fields
+    B.elixir = Math.max(0, (B.elixir || 0) - cost);
+    B.mana = B.elixir;
+    B.manaMax = B.elixirMax || ELIXIR_MAX;
     B.summonBump = 0.18;
     B.summonCount = (B.summonCount || 0) + 1;
-    B.ult = Math.min(100, B.ult + 4);
+    B.ult = Math.min(100, (B.ult || 0) + Math.round(cost * 3.5));
 
-    // Check Lucky Star Pity Gauge (0..6)
-    const isPityReady = B.pity >= PITY_MAX;
-    let def = null;
+    const ly = laneY();
+    const spawnY = (typeof targetY === 'number')
+      ? Math.max(ly - 30, Math.min(ly + 30, targetY))
+      : ly + (Math.random() - 0.5) * 58;
 
-    if (B.isFtue && B.ftueStep === 0) {
-      // FTUE Step 0 -> First tap spawns Twin Summon (Cat + Owl)
-      const allies = Data().ALLIES || [];
-      const cat = allies.find(u => u.id === 'cat') || rollAllyUnit();
-      const owl = allies.find(u => u.id === 'owl') || rollAllyUnit();
-      spawnAlly(cat, 1, PLAYER_SPAWN_X + 6, laneY() - 12);
-      spawnAlly(owl, 1, PLAYER_SPAWN_X - 4, laneY() + 14);
-      fxFloat(PLAYER_SPAWN_X + 12, laneY() - 48, 'KEMBAR x2!', '#ffe078', 16, true);
-      B.ftueStep = 1;
-      B.pity = Math.min(PITY_MAX, B.pity + 1);
-      checkAutoEvolution();
-      return true;
-    }
+    spawnAlly(def, 1, PLAYER_SPAWN_X + (Math.random() - 0.5) * 8, spawnY);
 
-    if (B.isFtue && B.ftueStep === 1) {
-      // 2nd summon advances toward Lucky Spark
-      def = rollAllyUnit({ pityBoost: isPityReady });
-      spawnAlly(def, 1);
-      B.ftueStep = 2;
-    } else if (B.isFtue && B.ftueStep === 2) {
-      // By 3rd summon guarantee Lucky Spark Epic/Mythic Dragon or Lion!
-      def = rollAllyUnit({ forceLuckySpark: true });
-      spawnAlly(def, 1);
-      fxPillar(PLAYER_SPAWN_X, laneY(), '#f5b222', 'HOKI!');
-      fxFloat(PLAYER_SPAWN_X + 16, laneY() - 62, 'LUCKY SPARK!', '#ffe078', 17, true);
-      fxFreeze(0.08);
-      fxShake(9);
-      B.ftueStep = 3; // Next cue: pulse ALTAR upgrade once mana >= 8
-    } else {
-      if (isPityReady) {
-        def = rollAllyUnit({ pityBoost: true });
-        spawnAlly(def, 1);
-        B.pity = 0;
-        fxRing(PLAYER_SPAWN_X, laneY(), '#ffe078', 68, 4.5);
-        fxBurst(PLAYER_SPAWN_X, laneY() - 20, '#ffe078', 20, 120);
-        fxFloat(PLAYER_SPAWN_X + 12, laneY() - 56, 'HOKI PENUH!', '#ffe078', 18, true);
-        fxFreeze(0.05);
-        fxShake(6);
-      } else {
-        def = rollAllyUnit();
-        spawnAlly(def, 1);
+    // Advance FTUE step smoothly without locking cards
+    if (B.isFtue) {
+      if (B.ftueStep < 3) B.ftueStep++;
+      if (B.summonCount === 1) {
+        fxFloat(PLAYER_SPAWN_X + 12, ly - 52, 'KERJA BAGUS!', '#ffe078', 15, true);
       }
     }
 
-    if (!isPityReady) {
-      const pityGain = B.buff.hokiPity ? 2 : 1;
-      B.pity = Math.min(PITY_MAX, (B.pity || 0) + pityGain);
+    // Twin card proc from draft buff
+    if (B.buff.twin > 0 && Math.random() < B.buff.twin) {
+      const bonusY = spawnY + (spawnY > ly ? -18 : 18);
+      spawnAlly(def, 1, PLAYER_SPAWN_X + 14, Math.max(ly - 30, Math.min(ly + 30, bonusY)));
+      fxFloat(PLAYER_SPAWN_X + 16, ly - 54, 'KEMBAR x2!', '#ffe078', 15, true);
     }
 
-    // Twin summon chance from draft buffs
-    if (B.buff.twin > 0 && Math.random() < B.buff.twin) {
-      spawnAlly(rollAllyUnit(), 1);
-      fxFloat(PLAYER_SPAWN_X + 14, laneY() - 48, 'KEMBAR x2!', '#ffe078', 15, true);
-    }
+    // Clash Royale Cycle: push played card to back of deckQueue, slide NEXT into slotIdx
+    if (!Array.isArray(B.deckQueue)) B.deckQueue = [];
+    B.deckQueue.push(cardId);
+    const nextId = B.deckQueue.shift() || cardId;
+    B.hand[slotIdx] = nextId;
+
+    if (!Array.isArray(B.cardAnim)) B.cardAnim = [null, null, null, null];
+    B.cardAnim[slotIdx] = {
+      t: CARD_ANIM_DUR,
+      max: CARD_ANIM_DUR,
+      oldId: cardId,
+      newId: nextId
+    };
 
     checkAutoEvolution();
     return true;
+  }
+
+  function doSummon() {
+    // Backward-compat alias: plays the first affordable card in hand
+    const B = rt().B;
+    if (!B || B.state !== 'battle' || !Array.isArray(B.hand)) return false;
+    for (let i = 0; i < B.hand.length; i++) {
+      const def = getAllyDefById(B.hand[i]);
+      if (def && (B.elixir || 0) >= (Number(def.cost) || 3)) {
+        return playCard(i);
+      }
+    }
+    return false;
   }
 
   function upgradeAltar() {
@@ -3592,13 +4427,27 @@
     B.waveIdx++;
     B.waveQueue = w.enemies.map(k => ({ key: k, mul: w.mul, gap: w.gap }));
     B.nextSpawn = 0.6;
-    if (w.isBoss) {
+
+    // Auto-activate 2x Elixir on Wave 4-5 or Boss wave
+    if (!B.doubleElixir && (B.waveIdx >= 4 || w.isBoss)) {
+      B.doubleElixir = true;
+      fxBanner('2x ELIKSIR!', 'Isi Eliksir 2x Lebih Cepat!', '#E870FF', 2.2);
+      sfx('altar');
+      fxShake(5);
+    } else if (w.isBoss) {
       fxBanner('BOSS DATANG!', 'Waspadai Tebasan Merah!', '#ff5947', 2.4);
       fxShake(8);
       sfx('boss');
       vib('heavy');
     } else {
       fxBanner(`GELOMBANG ${B.waveIdx} / ${B.waves.length}`, '', '#ffe078', 1.5);
+    }
+
+    if (w.isBoss && B.doubleElixir) {
+      fxBanner('BOSS DATANG!', '2x ELIKSIR AKTIF!', '#ff5947', 2.4);
+      fxShake(8);
+      sfx('boss');
+      vib('heavy');
     }
   }
 
@@ -3638,6 +4487,7 @@
     const St = rt();
     const S = saveObj();
     const D = Data();
+    const StateMod = State();
     const stages = D.STAGES || [];
     if (typeof stageIdx === 'number' && stageIdx >= 0 && stageIdx < stages.length) {
       S.stage = stageIdx;
@@ -3666,11 +4516,39 @@
     const isFtue = (idx === 0 && !S.ftueDone);
     const maxHp = castleMaxHp();
 
+    // Build Clash Royale 4-card Hand + Next Deck Queue from S.deck
+    const defaultDeck = ['cat', 'owl', 'fox', 'golem', 'dragon', 'lion'];
+    let deckIds = (typeof StateMod.sanitizeDeck === 'function')
+      ? StateMod.sanitizeDeck(S.deck)
+      : (Array.isArray(S.deck) && S.deck.length >= 4 ? S.deck.slice(0, 6) : defaultDeck.slice());
+
+    let hand, deckQueue;
+    if (isFtue) {
+      // Seed exact thrilling opening hand for first 15s FTUE
+      hand = ['cat', 'owl', 'golem', 'dragon'];
+      deckQueue = ['fox', 'lion'];
+      // If user somehow customized deck before FTUE, ensure all queued ids are unique
+      for (const id of deckIds) {
+        if (hand.indexOf(id) === -1 && deckQueue.indexOf(id) === -1) deckQueue.push(id);
+      }
+    } else {
+      const shuffled = deckIds.slice().sort(() => Math.random() - 0.5);
+      hand = shuffled.slice(0, 4);
+      deckQueue = shuffled.slice(4);
+      if (deckQueue.length === 0) deckQueue = shuffled.slice(0, 2);
+    }
+
     St.B = {
       t: 0,
       stageIdx: idx,
-      mana: isFtue ? 12.0 : 5.0,
-      manaMax: 30,
+      elixir: ELIXIR_START,
+      elixirMax: ELIXIR_MAX,
+      doubleElixir: false,
+      mana: ELIXIR_START,
+      manaMax: ELIXIR_MAX,
+      hand,
+      deckQueue,
+      cardAnim: [null, null, null, null],
       altarLv: 1,
       pHp: maxHp, pMax: maxHp,
       eHp: st.eHp, eMax: st.eHp,
@@ -3881,9 +4759,24 @@
       }
     }
 
-    // Mana regeneration (with Fever overdrive boost)
-    const mRate = manaRateBase() * (1 + B.buff.mana) * feverManaMult;
-    if (B.mana < B.manaMax) B.mana = Math.min(B.manaMax, B.mana + mRate * dt);
+    // Elixir regeneration (0..10, with 2x Elixir & Fever overdrive boost)
+    const doubleMult = B.doubleElixir ? 2.0 : 1.0;
+    const eRate = elixirRateBase() * (1 + B.buff.mana) * doubleMult * feverManaMult;
+    const eMax = B.elixirMax || ELIXIR_MAX;
+    if ((B.elixir || 0) < eMax) B.elixir = Math.min(eMax, (B.elixir || 0) + eRate * dt);
+    B.mana = B.elixir;
+    B.manaMax = eMax;
+
+    // Tick card cycle slide/pop animations
+    if (Array.isArray(B.cardAnim)) {
+      for (let i = 0; i < B.cardAnim.length; i++) {
+        const a = B.cardAnim[i];
+        if (a && a.t > 0) {
+          a.t -= dt;
+          if (a.t <= 0) B.cardAnim[i] = null;
+        }
+      }
+    }
 
     B.pFlash = Math.max(0, B.pFlash - dt);
     B.eFlash = Math.max(0, B.eFlash - dt);
@@ -4296,6 +5189,8 @@
   g.SummonCombat = {
     PLAYER_SPAWN_X,
     ENEMY_SPAWN_X,
+    ELIXIR_MAX,
+    ELIXIR_START,
     PITY_MAX,
     FEVER_DURATION,
     getSpawnPositions,
@@ -4305,6 +5200,9 @@
     rollAllyUnit,
     spawnAlly,
     checkAutoEvolution,
+    getNextCard,
+    getEvoCandidates,
+    playCard,
     doSummon,
     upgradeAltar,
     fireUltimate,
@@ -4455,14 +5353,15 @@
     ctx.fillStyle = botV;
     ctx.fillRect(0, 405, W, H - 405);
 
-    // Castles cleanly framed at P_CASTLE_X=58 and E_CASTLE_X=347
+    // Castles cleanly framed at P_CASTLE_X=58 and E_CASTLE_X=347 with calibrated sizes
     const pCastX = _P_CASTLE_X();
     const eCastX = _E_CASTLE_X();
-    G.drawSprite(ctx, IMG.castle_player, pCastX, laneY + 12, 108, false, 1, {
+    const cs = Data().CASTLE_SIZES || {};
+    G.drawSprite(ctx, IMG.castle_player, pCastX, laneY + 12, cs.player || 112, false, 1, {
       key: 'castle_player',
       shadowScale: 1.15
     });
-    G.drawSprite(ctx, IMG.castle_enemy, eCastX, laneY + 12, 108, false, 1, {
+    G.drawSprite(ctx, IMG.castle_enemy, eCastX, laneY + 12, cs.enemy || 108, false, 1, {
       key: 'castle_enemy',
       shadowScale: 1.15
     });
@@ -4480,9 +5379,13 @@
         const lunge = isAtk ? (u.side === 1 ? 6 : -6) * Math.sin((u.atkT / 0.24) * Math.PI) : 0;
         const tilt = isAtk ? (u.side === 1 ? 0.14 : -0.14) : Math.sin((u.walk || 0) * 6.5) * 0.04;
         const h = (def.size || 52) * 0.96;
+        const facing = u.side === 1 ? 'right' : 'left';
+        const nativeDir = def.nativeDir || facing;
 
-        G.drawSprite(ctx, spr, u.x + lunge, u.y - bob, h, u.side === -1, 1, {
+        G.drawSprite(ctx, spr, u.x + lunge, u.y - bob, h, false, 1, {
           key: def.img,
+          nativeDir,
+          facing,
           tilt,
           shadowOffsetY: bob
         });
@@ -4650,9 +5553,9 @@
     const arrowGap = 6;
     const arrowPadX = 8;
     const cardX = arrowPadX + arrowW + arrowGap; // 44
-    const cardY = 422;
+    const cardY = 398;
     const cardW = W - cardX * 2; // 317
-    const cardH = 110;
+    const cardH = 102;
 
     // Warm parchment card
     G.drawParchmentCard(ctx, cardX, cardY, cardW, cardH, 14, {
@@ -4747,6 +5650,70 @@
     });
   }
 
+  // ===================== 4b) Active Battle Deck Strip =====================
+  function _drawDeckStrip(ctx) {
+    const G = GFX();
+    const S = _S();
+    const rt = _RT();
+    const IMG = rt.IMG || {};
+    const W = _W();
+    const byId = Data().ALLIES_BY_ID || {};
+    const allies = Data().ALLIES || [];
+    const deck = Array.isArray(S.deck) && S.deck.length ? S.deck.slice(0, 6) : ['cat', 'owl', 'fox', 'golem', 'dragon', 'lion'];
+
+    const stripW = 317;
+    const stripH = 44;
+    const stripX = (W - stripW) / 2;
+    const stripY = 508;
+
+    // Carved oak tray with brass rivets off so it feels sleek and compact
+    G.drawWoodPanel(ctx, stripX, stripY, stripW, stripH, 12, { rivets: false, shadowY: 2.5, lw: 2.4 });
+
+    // Unit mini cards (up to 6)
+    const slotW = 34;
+    const slotH = 34;
+    const slotGap = 5;
+    const slotsStartX = stripX + 7;
+    const slotY = stripY + 5;
+    const rarityCols = ['#B5A48A', '#3B9BE8', '#9654E8', '#F5B222'];
+
+    for (let i = 0; i < deck.length; i++) {
+      const id = deck[i];
+      const def = byId[id] || allies.find((a) => a.id === id);
+      if (!def) continue;
+      const sx = slotsStartX + i * (slotW + slotGap);
+      const rCol = rarityCols[def.rarity || 0] || '#B5A48A';
+      G.box(ctx, sx, slotY, slotW, slotH, 7, '#F6E9C9', 1.8, rCol);
+      G.drawSprite(ctx, IMG[def.img], sx + slotW / 2, slotY + slotH - 3, 27, false, 1, {
+        key: def.img,
+        nativeDir: def.nativeDir || 'right',
+        facing: 'right',
+        shadow: false
+      });
+      // Tiny Elixir cost dot in bottom-right corner
+      G.circ(ctx, sx + slotW - 5, slotY + slotH - 5, 7, '#7D3FC9', 1.3, _INK());
+      G.txt(ctx, String(def.cost || def.elixir || 2), sx + slotW - 5, slotY + slotH - 4.5, 8.5, '#FFFDF5', 'center', false, 900);
+    }
+
+    // Right-side Avg Elixir + DEK badge
+    const avg = typeof State().avgElixir === 'function' ? State().avgElixir(deck) : 0;
+    const badgeW = 68;
+    const badgeX = stripX + stripW - badgeW - 6;
+    const badgeY = stripY + 6;
+    G.box(ctx, badgeX, badgeY, badgeW, 32, 8, '#3B2314', 1.6, '#C89B4B');
+    G.drawIcon(ctx, 'elixir', badgeX + 14, badgeY + 16, 15, '#D47AFF');
+    G.txt(ctx, avg.toFixed(1), badgeX + 26, badgeY + 12, 12.5, '#FFE8FF', 'left', true, 900);
+    G.txt(ctx, 'UBAH DEK', badgeX + badgeW / 2, badgeY + 25, 7.2, '#FFE078', 'center', false, 800);
+
+    // Whole strip is clickable -> opens Deck Builder ('roster')
+    G.registerBtn(stripX, stripY, stripW, stripH, () => {
+      _sfxClick();
+      rt.screen = 'roster';
+      rt.settingsOpen = false;
+      rt.dailyOpen = false;
+    }, 'menu_deck_strip');
+  }
+
   // ===================== 5) Big Pulsing Sun-Gold 'MAINKAN!' Button =====================
   function _drawPlayAndPills(ctx, stageIdx) {
     const G = GFX();
@@ -4760,9 +5727,9 @@
 
     // Main hero CTA in thumb zone
     const btnW = 296;
-    const btnH = 54;
+    const btnH = 52;
     const btnX = (W - btnW) / 2;
-    const btnY = 545;
+    const btnY = 562;
 
     if (locked) {
       G.drawTactileBtn(ctx, btnX, btnY, btnW, btnH, {
@@ -4796,7 +5763,7 @@
         subSize: 10.5,
         subColor: '#3A2108',
         r: 16,
-        lip: 5.5,
+        lip: 5,
         id: 'menu_play_btn',
         cb: () => {
           const A = Audio();
@@ -4812,9 +5779,9 @@
     }
 
     // Two compact tactile pills right above the bottom nav: HARIAN & BAGIKAN
-    const pillY = 615;
+    const pillY = 626;
     const pillW = 142;
-    const pillH = 38;
+    const pillH = 34;
     const gap = 12;
     const leftX = (W - (pillW * 2 + gap)) / 2;
     const rightX = leftX + pillW + gap;
@@ -5216,6 +6183,7 @@
     _drawTopBar(ctx, safeTop);
     _drawTitleCrest(ctx, safeTop);
     _drawChapterSelector(ctx, idx);
+    _drawDeckStrip(ctx);
     _drawPlayAndPills(ctx, idx);
 
     // Bottom navigation bar owned by SummonHubScreen
@@ -5246,8 +6214,8 @@
 /* === src/screens/battle.js === */
 /* =========================================================================
    SUMMON CLASH — Battle Screen (Pure Canvas 2D, Zero DOM)
-   Handcrafted Storybook-Fantasy Battleground, HUD, Carved Oak Command Dock,
-   and Crisp Draft / Pause / Victory / Defeat Modals.
+   Clash Royale 4-Card Hand + NEXT Preview + 0-10 Segmented Elixir Dock,
+   Calibrated Facing/Scale Arena, Clean Top HUD, & Crisp Modals.
    Exports: globalThis.SummonBattleScreen
    ========================================================================= */
 (function (root) {
@@ -5264,6 +6232,8 @@
   const Combat = () => g.SummonCombat || {};
   const Plat   = () => g.SummonPlatform || {};
   const Engine = () => g.SummonEngine || {};
+
+  const RARITY_KEYS = ['common', 'rare', 'epic', 'legendary'];
 
   function safeTop() {
     const RT = State().RT;
@@ -5282,6 +6252,16 @@
   function playSfx(name, opt) {
     const A = Audio();
     if (typeof A.play === 'function') A.play(name, opt);
+  }
+
+  function getAllyDef(id) {
+    const D = Data();
+    if (D.ALLIES_BY_ID && D.ALLIES_BY_ID[id]) return D.ALLIES_BY_ID[id];
+    const list = D.ALLIES || [];
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === id) return list[i];
+    }
+    return null;
   }
 
   function requestAd(label, onReward) {
@@ -5359,7 +6339,7 @@
     ctx.restore();
   }
 
-  // ===================== Golden Star Crown (2★ / 3★ Evolved Allies) =====================
+  // ===================== Golden Star Crown (Lv2 / Lv3 Evolved Allies) =====================
   function drawStarCrown(ctx, x, y, star, T) {
     const G = GFX();
     const ink = State().INK || '#241810';
@@ -5368,7 +6348,6 @@
 
     ctx.save();
     if (star >= 3) {
-      // Soft golden halo pill + 3 crisp stars
       G.box(ctx, x - 20, cy - 8, 40, 14, 7, 'rgba(62,36,12,0.82)', 1.5, '#FFE078');
       G.drawIcon(ctx, 'star', x - 11, cy - 1, 10.5, '#FFD447');
       G.drawIcon(ctx, 'star', x, cy - 2.5, 13, '#FFF099');
@@ -5476,7 +6455,7 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Warning exclamation pill above boss
+    // Warning callout above boss
     const wy = u.y - (u.def.size || 88) - 22 + Math.sin(T * 20) * 3;
     G.outlined(ctx, '! AWAS !', u.x, wy, 13, '#FF6B57', 3.4, State().INK || '#241810');
     ctx.restore();
@@ -5486,6 +6465,7 @@
   function drawBattleground(ctx, B, st) {
     const St = State();
     const G = GFX();
+    const D = Data();
     const W = St.W || 405;
     const H = St.H || 740;
     const LY = St.LANE_Y || 358;
@@ -5494,6 +6474,7 @@
     const RT = St.RT || {};
     const IMG = RT.IMG || {};
     const T = RT.T || 0;
+    const isFever = (B.feverT || 0) > 0;
 
     // 1) Background art + subtle biome tint
     if (IMG.bg) {
@@ -5513,7 +6494,7 @@
     }
 
     // Subtle FEVER OVERDRIVE warm golden atmospheric glow
-    if (B.feverT > 0) {
+    if (isFever) {
       const a = Math.min(1, B.feverT * 0.5) * (0.14 + Math.sin(T * 10) * 0.05);
       ctx.save();
       ctx.fillStyle = `rgba(245, 178, 34, ${a.toFixed(3)})`;
@@ -5532,50 +6513,58 @@
       ctx.restore();
     }
 
-    // 2) Castles (cleanly inside viewport at P_CASTLE_X=58 & E_CASTLE_X=347)
-    const castleH = 108;
+    // 2) Castles with calibrated heights from SummonData.CASTLE_SIZES (player: 112, enemy: 108)
+    const castleSizes = D.CASTLE_SIZES || { player: 112, enemy: 108 };
+    const pCastleH = castleSizes.player || 112;
+    const eCastleH = castleSizes.enemy || 108;
     const castleY = LY + 8;
     const pRatio = Math.max(0, Math.min(1, B.pHp / Math.max(1, B.pMax)));
     const eRatio = Math.max(0, Math.min(1, B.eHp / Math.max(1, B.eMax)));
 
     // Player castle
-    G.drawSprite(ctx, IMG.castle_player, PX, castleY, castleH, false, 1, {
+    G.drawSprite(ctx, IMG.castle_player, PX, castleY, pCastleH, false, 1, {
+      key: 'castle_player',
       hitFlash: B.pFlash > 0 ? Math.min(1, B.pFlash * 7) : 0,
       shadowScale: 1.05
     });
     if (pRatio < 0.5) {
-      drawCastleCracks(ctx, PX, castleY, castleH, 1 - pRatio, T);
+      drawCastleCracks(ctx, PX, castleY, pCastleH, 1 - pRatio, T);
     }
 
     // Enemy castle
-    G.drawSprite(ctx, IMG.castle_enemy, EX, castleY, castleH, false, 1, {
+    G.drawSprite(ctx, IMG.castle_enemy, EX, castleY, eCastleH, false, 1, {
+      key: 'castle_enemy',
       hitFlash: B.eFlash > 0 ? Math.min(1, B.eFlash * 7) : 0,
       shadowScale: 1.05
     });
     if (eRatio < 0.85) {
-      drawCastleCracks(ctx, EX, castleY, castleH, 1 - eRatio, T);
+      drawCastleCracks(ctx, EX, castleY, eCastleH, 1 - eRatio, T);
     }
 
-    // Clean HP bars above both castles
+    // Clean HP bars with castle icons above both castles
     const barW = 86;
     const barH = 12;
-    const barY = castleY - castleH - 22;
+    const pBarY = castleY - pCastleH - 22;
+    const eBarY = castleY - eCastleH - 22;
+    const barY = Math.min(pBarY, eBarY);
     const isBossWave = B.waveIdx >= (B.waves ? B.waves.length : 5) ||
       (B.bossRef && B.bossRef.hp > 0 && !B.bossRef.dead);
 
     // Player Castle HP bar
-    G.drawProgressBar(ctx, PX - barW / 2 + 6, barY, barW, barH, pRatio,
+    G.drawProgressBar(ctx, PX - barW / 2 + 8, barY, barW, barH, pRatio,
       pRatio < 0.35 ? '#DC443A' : '#43B85A', '#2B1B11', { lw: 2 });
-    G.outlined(ctx, fmt(B.pHp), PX + 6, barY - 9, 10.5, pRatio < 0.35 ? '#FF9A91' : '#D9FFE0', 2.8);
+    G.drawIcon(ctx, 'castle', PX - barW / 2 + 4, barY + barH / 2, 15, '#87C9FF');
+    G.outlined(ctx, fmt(B.pHp), PX + 8, barY - 9, 10.5, pRatio < 0.35 ? '#FF9A91' : '#D9FFE0', 2.8);
 
     // Enemy Castle HP bar (with 66%/33% gold notch markers on Boss wave)
-    G.drawProgressBar(ctx, EX - barW / 2 - 6, barY, barW, barH, eRatio, '#DC443A', '#2B1B11', {
+    G.drawProgressBar(ctx, EX - barW / 2 - 8, barY, barW, barH, eRatio, '#DC443A', '#2B1B11', {
       lw: 2,
       ticks: isBossWave ? [0.33, 0.66] : null,
       tickColor: '#FFE078',
       tickW: 2
     });
-    G.outlined(ctx, fmt(B.eHp), EX - 6, barY - 9, 10.5, '#FFD6CF', 2.8);
+    G.drawIcon(ctx, 'castle', EX + barW / 2 - 4, barY + barH / 2, 15, '#FF8F85');
+    G.outlined(ctx, fmt(B.eHp), EX - 8, barY - 9, 10.5, '#FFD6CF', 2.8);
 
     // 3) Boss Telegraph Rings (drawn underneath units for ground readability)
     const sorted = (B.units || []).slice().sort((a, b) => a.y - b.y);
@@ -5585,7 +6574,7 @@
       }
     }
 
-    // 4) Depth-sorted Allies & Enemies
+    // 4) Depth-sorted Allies & Enemies (CRITICAL: nativeDir + facing ensures ZERO backwards sprites!)
     for (const u of sorted) {
       const def = u.def;
       if (!def) continue;
@@ -5593,6 +6582,8 @@
       const baseSize = (def.size || 54) * (u.sizeMult || 1);
       const isDragon = def.id === 'dragon';
       const star = u.star || 1;
+      const nativeDir = def.nativeDir || (u.side === 1 ? 'right' : 'left');
+      const facing = u.side === 1 ? 'right' : 'left';
 
       // Elastic spawn pop
       let sx = 1, sy = 1;
@@ -5603,7 +6594,7 @@
         sy = pop;
       }
 
-      // Bouncy walk & attack lunge
+      // Bouncy walk & attack lunge (only ally_dragon hovers)
       const walkBob = u.dying > 0 ? 0 : Math.abs(Math.sin((u.walk || 0) * 9.5)) * (isDragon ? 4 : 5.5);
       const hover = isDragon ? 10 + Math.sin(T * 5 + u.x * 0.05) * 3.5 : 0;
       const lunge = u.atkT > 0 ? Math.sin((u.atkT / 0.26) * Math.PI) * 9 * u.side : 0;
@@ -5615,25 +6606,28 @@
       const drawX = u.x + lunge;
       const drawY = u.y - walkBob - hover;
 
-      G.drawSprite(ctx, img, drawX, drawY, baseSize, u.side === -1, alpha, {
+      G.drawSprite(ctx, img, drawX, drawY, baseSize, false, alpha, {
         key: def.img,
+        nativeDir: nativeDir,
+        facing: facing,
         star: u.side === 1 ? star : 1,
         hitFlash: u.hitT > 0 ? 0.85 : 0,
-        auraColor: (u.side === 1 && B.feverT > 0 && star < 2) ? 'rgba(255,214,70,0.65)' : undefined,
-        tilt,
-        sx,
-        sy
+        auraColor: (u.side === 1 && isFever && star < 2) ? 'rgba(255,214,70,0.65)' : undefined,
+        tilt: tilt,
+        sx: sx,
+        sy: sy,
+        shadowOffsetY: walkBob + hover
       });
 
       // Frost tint indicator when slowed
       if (u.side === -1 && u.slowT > 0 && u.dying === 0) {
         ctx.save();
-        ctx.globalAlpha = 0.55;
-        G.circ(ctx, drawX, drawY - baseSize * 0.72, 4.5, '#7CE8FF', 1.2, '#1D5FA8');
+        ctx.globalAlpha = 0.72;
+        G.drawIcon(ctx, 'ice', drawX, drawY - baseSize * 0.76, 11, '#7CE8FF');
         ctx.restore();
       }
 
-      // Golden Star Crowns above evolved allies (2★ / 3★)
+      // Golden Star Crowns above evolved allies (Lv2 / Lv3)
       if (u.side === 1 && star >= 2 && u.dying === 0) {
         drawStarCrown(ctx, drawX, drawY - baseSize - 10, star, T);
       }
@@ -5662,7 +6656,7 @@
     }
   }
 
-  // ===================== Top HUD & Smart Ad Pills =====================
+  // ===================== Top HUD & Smart Ad Pills (y=10+sT..96+sT) =====================
   function drawTopHUD(ctx, B, modalOpen) {
     const St = State();
     const S = St.S || {};
@@ -5671,30 +6665,52 @@
     const W = St.W || 405;
     const ink = St.INK || '#241810';
     const topY = 10 + safeTop();
+    const set = S.settings || { sfx: true, bgm: true };
+    const anyAudio = (set.sfx !== false) || (set.bgm !== false);
 
-    // 1) Gold Pill (Total + Round indicator)
+    // 1) Gold Pill (Total + Round delta)
     const totalGold = (S.gold || 0) + (B.goldRun || 0);
     const bump = B.goldBump > 0 ? 1 + Math.sin((B.goldBump / 0.16) * Math.PI) * 0.1 : 1;
     ctx.save();
-    ctx.translate(64, topY + 16);
+    ctx.translate(58, topY + 16);
     ctx.scale(bump, bump);
-    ctx.translate(-64, -(topY + 16));
-    G.drawWoodPanel(ctx, 10, topY, 108, 32, 16, { dark: true, rivets: false, planks: false, lw: 2.4, shadowY: 2 });
-    G.drawIcon(ctx, 'coin', 26, topY + 16, 17);
-    G.txt(ctx, fmt(totalGold), 40, topY + 15.5, 13.5, '#FFE078', 'left', true, 900);
+    ctx.translate(-58, -(topY + 16));
+    G.drawWoodPanel(ctx, 10, topY, 96, 32, 16, { dark: true, rivets: false, planks: false, lw: 2.4, shadowY: 2 });
+    G.drawIcon(ctx, 'coin', 24, topY + 16, 17);
+    G.txt(ctx, fmt(totalGold), 38, topY + 15.5, 13, '#FFE078', 'left', true, 900);
     if (B.goldRun > 0) {
-      G.txt(ctx, '+' + fmt(B.goldRun), 111, topY + 16, 9.5, '#86E89B', 'right', true, 800);
+      G.txt(ctx, '+' + fmt(B.goldRun), 100, topY + 16, 9, '#86E89B', 'right', true, 800);
     }
     ctx.restore();
 
-    // 2) Wave Ribbon ('Gelombang X/5' or crimson 'BOS!')
+    // 2) Stage/Wave Ribbon ('Gelombang X/5' or crimson 'BOS!')
     const totalWaves = (B.waves && B.waves.length) || 5;
     const curWave = B.waves && B.waves[Math.max(0, B.waveIdx - 1)];
     const isBoss = !!(curWave && curWave.isBoss);
     const waveLabel = isBoss ? 'BOS!' : `Gelombang ${Math.max(1, B.waveIdx)}/${totalWaves}`;
-    G.drawRibbon(ctx, W / 2 + 2, topY + 2, 126, 28, waveLabel, isBoss ? '#DC443A' : '#6B4426', '#FFFDF5');
+    G.drawRibbon(ctx, W / 2 - 2, topY + 2, 126, 28, waveLabel, isBoss ? '#DC443A' : '#6B4426', '#FFFDF5');
 
-    // 3) Pause Button
+    // 3) Quick Sound Toggle
+    G.drawTactileBtn(ctx, W - 82, topY, 32, 32, {
+      style: anyAudio ? 'wood' : 'gray',
+      icon: anyAudio ? 'soundOn' : 'soundOff',
+      iconSize: 16,
+      r: 10,
+      lip: 3,
+      cb: modalOpen ? null : () => {
+        const A = Audio();
+        if (typeof A.unlock === 'function') A.unlock();
+        if (!S.settings) S.settings = { sfx: true, bgm: true, haptics: true };
+        const next = !anyAudio;
+        S.settings.sfx = next;
+        S.settings.bgm = next;
+        if (typeof St.save === 'function') St.save();
+        if (typeof A.syncSettings === 'function') A.syncSettings();
+        if (next) playSfx('click');
+      }
+    });
+
+    // 4) Pause Button
     G.drawTactileBtn(ctx, W - 44, topY, 34, 32, {
       style: 'wood',
       icon: 'pause',
@@ -5707,39 +6723,40 @@
       }
     });
 
-    // 4) Sub-HUD Row: Active Synergy Badges (left) + Combo Pill (right)
-    const subY = topY + 42;
+    // 5) Sub-HUD Row: Active Synergy Badges (left) + Combo Pill (right)
+    const subY = topY + 38;
     const activeSyns = typeof Combat().getActiveSynergies === 'function' ? Combat().getActiveSynergies() : [];
     const synTable = D.SYNERGIES || {};
     let sx = 10;
     for (const key of activeSyns) {
       const sInfo = synTable[key] || { name: key, col: '#F5B222', icon: 'star' };
-      const pw = 58;
-      G.box(ctx, sx, subY, pw, 22, 11, sInfo.col || '#F5B222', 2, ink);
-      G.drawIcon(ctx, sInfo.icon || 'star', sx + 12, subY + 11, 13, '#FFFDF5');
-      G.outlined(ctx, key, sx + 37, subY + 11.5, 10, '#FFFDF5', 2.4, ink);
-      sx += pw + 5;
+      const pw = 56;
+      G.box(ctx, sx, subY, pw, 21, 10.5, sInfo.col || '#F5B222', 2, ink);
+      G.drawIcon(ctx, sInfo.icon || 'star', sx + 12, subY + 10.5, 12.5, '#FFFDF5');
+      G.outlined(ctx, key, sx + 36, subY + 11, 9.5, '#FFFDF5', 2.4, ink);
+      sx += pw + 4;
     }
 
     // Combo Callout Pill (when combo >= 2)
     if (B.combo >= 2) {
       const pulse = 1 + Math.sin((St.RT.T || 0) * 14) * 0.05;
-      const cw = 98;
+      const cw = 96;
       const cx = W - 10 - cw;
       ctx.save();
-      ctx.translate(cx + cw / 2, subY + 11);
+      ctx.translate(cx + cw / 2, subY + 10.5);
       ctx.scale(pulse, pulse);
-      ctx.translate(-(cx + cw / 2), -(subY + 11));
-      G.box(ctx, cx, subY, cw, 22, 11, B.combo >= 10 ? '#DC443A' : '#F5B222', 2.2, ink);
-      G.outlined(ctx, `x${B.combo} COMBO!`, cx + cw / 2, subY + 11.5, 11, '#FFFDF5', 2.8, ink);
+      ctx.translate(-(cx + cw / 2), -(subY + 10.5));
+      G.box(ctx, cx, subY, cw, 21, 10.5, B.combo >= 10 ? '#DC443A' : '#F5B222', 2.2, ink);
+      G.outlined(ctx, `x${B.combo} COMBO!`, cx + cw / 2, subY + 11, 10.5, '#FFFDF5', 2.8, ink);
       ctx.restore();
     }
 
-    // 5) Boss Phase HP Bar (on Boss wave while boss is alive)
-    if (B.bossRef && B.bossRef.hp > 0 && !B.bossRef.dead) {
+    // 6) Boss Phase HP Bar (on Boss wave while boss is alive)
+    const hasBossBar = !!(B.bossRef && B.bossRef.hp > 0 && !B.bossRef.dead);
+    if (hasBossBar) {
       const bw = 200;
       const bx = (W - bw) / 2;
-      const by = subY + 26;
+      const by = subY + 25;
       const bRatio = Math.max(0, Math.min(1, B.bossRef.hp / Math.max(1, B.bossRef.max)));
       G.drawProgressBar(ctx, bx, by, bw, 13, bRatio, '#DC443A', '#2B1512', {
         lw: 2.2,
@@ -5751,20 +6768,20 @@
       });
     }
 
-    // 6) Smart Ad Pills: ONLY when !adsSuppressed() and NEVER behind/overlapping modals
+    // 7) Smart Ad Pills: ONLY when !adsSuppressed() and NEVER behind/overlapping modals
     const suppressed = typeof Combat().adsSuppressed === 'function' ? Combat().adsSuppressed() : false;
     if (!modalOpen && !suppressed) {
-      const adY = subY + (B.bossRef && B.bossRef.hp > 0 && !B.bossRef.dead ? 46 : 30);
+      const adY = subY + (hasBossBar ? 44 : 26);
 
       // Left: x1.5 Speed Pill
-      G.drawTactileBtn(ctx, 10, adY, 82, 26, {
+      G.drawTactileBtn(ctx, 10, adY, 76, 24, {
         style: B.speedOn ? 'green' : 'blue',
         label: B.speedOn ? 'x1.5 ON' : 'x1.5',
         icon: B.speedOn ? 'play' : 'video',
-        iconSize: 13,
-        size: 11,
-        r: 13,
-        lip: 3,
+        iconSize: 12,
+        size: 10.5,
+        r: 12,
+        lip: 2.5,
         cb: () => {
           playSfx('click');
           if (B.speedOn) {
@@ -5778,22 +6795,24 @@
         }
       });
 
-      // Right: +12 Mana Pill (one-time per battle)
+      // Right: +4 Eliksir Pill (one-time per battle)
       if (!B.manaAdUsed) {
-        G.drawTactileBtn(ctx, W - 102, adY, 92, 26, {
-          style: 'cyan',
-          label: '+12 Mana',
+        G.drawTactileBtn(ctx, W - 98, adY, 88, 24, {
+          style: 'purple',
+          label: '+4 Eliksir',
           icon: 'video',
-          iconSize: 13,
-          size: 10.5,
-          r: 13,
-          lip: 3,
+          iconSize: 12,
+          size: 10,
+          r: 12,
+          lip: 2.5,
           cb: () => {
             playSfx('click');
-            requestAd('+12 Mana Instan', () => {
+            requestAd('+4 Eliksir Instan', () => {
               B.manaAdUsed = true;
-              B.mana = Math.min(B.manaMax || 30, (B.mana || 0) + 12);
-              if (FX().floatTxt) FX().floatTxt(W / 2, (St.LANE_Y || 358) - 20, '+12 MANA!', '#87C9FF', 18, true);
+              const maxEl = B.elixirMax || Combat().ELIXIR_MAX || 10;
+              B.elixir = Math.min(maxEl, (B.elixir || 0) + 4);
+              B.mana = B.elixir;
+              if (FX().floatTxt) FX().floatTxt(W / 2, (St.LANE_Y || 358) - 24, '+4 ELIKSIR!', '#E2A6FF', 18, true);
               playSfx('altar');
             });
           }
@@ -5802,252 +6821,297 @@
     }
   }
 
-  // ===================== Carved Oak Command Dock =====================
+  // ===================== Ultimate PETIR Circular Orb =====================
+  function drawUltimateOrb(ctx, cx, cy, r, ultPct, modalOpen, T) {
+    const G = GFX();
+    const ink = State().INK || '#241810';
+    const ready = ultPct >= 100;
+    const pulse = ready ? (1 + Math.sin(T * 10) * 0.06) : 1;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(pulse, pulse);
+
+    // Glowing golden aura when ready
+    if (ready) {
+      const rg = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r + 11);
+      rg.addColorStop(0, 'rgba(255,220,70,0.72)');
+      rg.addColorStop(1, 'rgba(255,190,40,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Drop shadow
+    ctx.fillStyle = 'rgba(20,12,6,0.5)';
+    ctx.beginPath();
+    ctx.arc(0, 3, r + 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Base orb body
+    const bg = ctx.createLinearGradient(0, -r, 0, r);
+    if (ready) {
+      bg.addColorStop(0, '#FFE478');
+      bg.addColorStop(0.55, '#F5A623');
+      bg.addColorStop(1, '#B86606');
+    } else {
+      bg.addColorStop(0, '#536088');
+      bg.addColorStop(0.6, '#394262');
+      bg.addColorStop(1, '#242A40');
+    }
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = ready ? '#FFF5CC' : ink;
+    ctx.stroke();
+
+    // Charge ring arc (when < 100%)
+    if (!ready && ultPct > 0) {
+      const startA = -Math.PI / 2;
+      const endA = startA + (Math.PI * 2) * (ultPct / 100);
+      ctx.strokeStyle = '#7CE8FF';
+      ctx.lineWidth = 3.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 3, startA, endA);
+      ctx.stroke();
+    }
+
+    // Crisp lightning bolt icon
+    G.drawIcon(ctx, 'bolt', 0, -4, ready ? 22 : 17, ready ? '#FFFDF5' : '#B7C8F5');
+    // Label / %
+    G.outlined(ctx, ready ? 'PETIR!' : `${ultPct}%`, 0, r - 8, ready ? 9.5 : 8.5,
+      ready ? '#FFFDF5' : '#DCE4FA', 2.4, ink);
+
+    ctx.restore();
+
+    // Register clickable hit region
+    if (!modalOpen && ready && typeof G.registerBtn === 'function') {
+      G.registerBtn(cx - r - 4, cy - r - 4, (r + 4) * 2, (r + 4) * 2, () => {
+        if (typeof Combat().fireUltimate === 'function') Combat().fireUltimate();
+      }, 'ult_orb_btn');
+    }
+  }
+
+  // ===================== Clash Royale 4-Card Hand + Elixir Dock (y=542..734-sB) =====================
   function drawCommandDock(ctx, B, modalOpen) {
     const St = State();
+    const S = St.S || {};
     const G = GFX();
     const D = Data();
     const W = St.W || 405;
     const H = St.H || 740;
     const T = (St.RT && St.RT.T) || 0;
     const ink = St.INK || '#241810';
-    const dockH = 172;
+    const dockH = 192;
     const dockY = H - safeBottom() - dockH - 6;
 
-    // Carved Oak Panel (NO flat brown box!)
-    G.drawWoodPanel(ctx, 8, dockY, W - 16, dockH, 16, {
+    const elixirMax = Math.max(1, B.elixirMax || Combat().ELIXIR_MAX || 10);
+    const elixirCur = Math.max(0, Math.min(elixirMax, B.elixir || 0));
+    const elixirFloor = Math.floor(elixirCur);
+    const elixirFrac = elixirCur - elixirFloor;
+    const isFever = (B.feverT || 0) > 0;
+    const isDouble = !!B.doubleElixir || isFever;
+
+    // 1) Optional floating pills cleanly ABOVE the dock (never crowding cards)
+    if (!modalOpen) {
+      // Left: Evolution 2/3 live candidate hint
+      const evoCands = typeof Combat().getEvoCandidates === 'function' ? Combat().getEvoCandidates() : [];
+      if (evoCands.length > 0) {
+        const topEvo = evoCands[0];
+        const evoName = (topEvo.def && topEvo.def.name) || topEvo.id;
+        const nextLv = (topEvo.star || 1) + 1;
+        const ew = Math.min(188, Math.max(122, G.txtW(ctx, `${evoName} 2/3 -> Lv.${nextLv}`, 9.5, 900) + 28));
+        G.box(ctx, 12, dockY - 25, ew, 20, 10, '#3B2313', 2, '#FFE078');
+        G.drawIcon(ctx, 'star', 24, dockY - 15, 11.5, '#FFD447');
+        G.outlined(ctx, `${evoName} 2/3`, 34, dockY - 14.5, 9.5, '#FFE88A', 2.2, ink, 'left');
+      }
+
+      // Right: Glowing '2x ELIKSIR!' / 'FEVER!' gold pill
+      if (isDouble) {
+        const pulse = 1 + Math.sin(T * 10) * 0.05;
+        const label = isFever ? `FEVER ${B.feverT.toFixed(1)}d` : '2x ELIKSIR!';
+        const pw = 104;
+        const px = W - 12 - pw;
+        ctx.save();
+        ctx.translate(px + pw / 2, dockY - 15);
+        ctx.scale(pulse, pulse);
+        ctx.translate(-(px + pw / 2), -(dockY - 15));
+        G.box(ctx, px, dockY - 25, pw, 20, 10, '#F5B222', 2.2, '#FFF5CC');
+        G.drawIcon(ctx, isFever ? 'bolt' : 'elixir', px + 14, dockY - 15, 12.5, isFever ? '#FFFDF5' : '#FFF099');
+        G.outlined(ctx, label, px + pw / 2 + 7, dockY - 14.5, 9.8, '#FFFDF5', 2.4, ink);
+        ctx.restore();
+      }
+    }
+
+    // 2) Carved Oak Panel with Brass Corner Rivets
+    G.drawWoodPanel(ctx, 6, dockY, W - 12, dockH, 16, {
       rivets: true,
       planks: true,
       lw: 3.2,
       shadowY: 4
     });
 
-    // ---- TOP ROW: Visual Rarity Odds + Lucky Star Pity Gauge ----
-    const row1Y = dockY + 11;
-    const pity = B.pity || 0;
-    const pityMax = B.pityMax || Combat().PITY_MAX || 6;
-    const pityFull = pity >= pityMax;
-    const odds = typeof Combat().currentOdds === 'function' ? Combat().currentOdds(pityFull) : [68, 25, 6, 1];
-    const rarList = D.RARITY || [
-      { name: 'U', col: '#3B9BE8' },
-      { name: 'L', col: '#43B85A' },
-      { name: 'E', col: '#9654E8' },
-      { name: 'M', col: '#F5B222' }
-    ];
+    // Brass corner accent studs
+    const brassCol = '#E6B24C';
+    G.circ(ctx, 16, dockY + 10, 3.2, brassCol, 1.2, ink);
+    G.circ(ctx, W - 16, dockY + 10, 3.2, brassCol, 1.2, ink);
+    G.circ(ctx, 16, dockY + dockH - 10, 3.2, brassCol, 1.2, ink);
+    G.circ(ctx, W - 16, dockY + dockH - 10, 3.2, brassCol, 1.2, ink);
 
-    // Left: 4 crisp rarity odds pills
-    const oddsX = 18;
-    const oddsW = 240;
-    G.box(ctx, oddsX, row1Y, oddsW, 24, 8, '#3B2313', 2, ink);
-    const chipW = (oddsW - 8) / 4;
-    const letters = ['U', 'L', 'E', 'M'];
+    // 3) Top of Dock: Segmented 0–10 Elixir Bar with glowing crystal icon & big number
+    const barRowY = dockY + 10;
+    const iconCX = 32;
+    const iconCY = barRowY + 14;
+
+    // Soft glow behind elixir emblem
+    ctx.save();
+    const erg = ctx.createRadialGradient(iconCX, iconCY, 3, iconCX, iconCY, 22);
+    erg.addColorStop(0, isDouble ? 'rgba(255,212,70,0.62)' : 'rgba(210,107,255,0.58)');
+    erg.addColorStop(1, 'rgba(210,107,255,0)');
+    ctx.fillStyle = erg;
+    ctx.beginPath();
+    ctx.arc(iconCX, iconCY, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    G.drawIcon(ctx, 'elixir', iconCX, iconCY, 28, isDouble ? '#FFC826' : '#D26BFF');
+    G.outlined(ctx, String(elixirFloor), iconCX, iconCY + 2, 14, '#FFFFFF', 3.4, ink);
+
+    // 10 segmented pips
+    const trackX = 52;
+    const trackY = barRowY + 5;
+    const trackW = W - 68;
+    const trackH = 18;
+    const segGap = 3;
+    const segW = (trackW - segGap * (elixirMax - 1)) / elixirMax;
+
+    // Outer recessed oak trough
+    G.box(ctx, trackX - 3, trackY - 3, trackW + 6, trackH + 6, 8, '#2B180C', 2.2, ink);
+
+    for (let i = 0; i < elixirMax; i++) {
+      const sx = trackX + i * (segW + segGap);
+      // Empty dark slot
+      G.box(ctx, sx, trackY, segW, trackH, 4, '#3F281A', 1.2, '#241810');
+
+      const fill = i < elixirFloor ? 1 : (i === elixirFloor ? elixirFrac : 0);
+      if (fill > 0.01) {
+        const fw = segW * fill;
+        ctx.save();
+        ctx.beginPath();
+        G.rpath(ctx, sx, trackY, segW, trackH, 4);
+        ctx.clip();
+
+        const sg = ctx.createLinearGradient(sx, trackY, sx, trackY + trackH);
+        if (isDouble) {
+          sg.addColorStop(0, '#FFF099');
+          sg.addColorStop(0.5, '#F5B222');
+          sg.addColorStop(1, '#C47608');
+        } else {
+          sg.addColorStop(0, '#E89BFF');
+          sg.addColorStop(0.5, '#C044F0');
+          sg.addColorStop(1, '#8420B5');
+        }
+        ctx.fillStyle = sg;
+        ctx.fillRect(sx, trackY, fw, trackH);
+
+        // Top gloss highlight
+        ctx.fillStyle = 'rgba(255,255,255,0.34)';
+        ctx.fillRect(sx, trackY + 1, fw, 4.5);
+
+        // Active frontier shine on charging pip
+        if (fill < 0.99) {
+          ctx.fillStyle = 'rgba(255,255,255,0.78)';
+          ctx.fillRect(sx + fw - 2, trackY, 2.2, trackH);
+        }
+        ctx.restore();
+      }
+    }
+
+    // 4) Main Dock Row: 4 Playable Clash Royale Cards (68x108)
+    const hand = Array.isArray(B.hand) ? B.hand : [];
+    const cardAnims = Array.isArray(B.cardAnim) ? B.cardAnim : [];
+    const cardW = 68;
+    const cardH = 108;
+    const cardGap = 8;
+    const handStartX = 14;
+    const cardY = dockY + 56;
+    const showFtue = !modalOpen && !!B.isFtue && (B.summonCount || 0) < 2;
+    let ftueAssigned = false;
+
     for (let i = 0; i < 4; i++) {
-      const cx = oddsX + 4 + i * chipW;
-      G.circ(ctx, cx + 9, row1Y + 12, 4.5, (rarList[i] && rarList[i].col) || '#fff', 1.2, ink);
-      G.txt(ctx, `${letters[i]} ${odds[i]}%`, cx + 17, row1Y + 12.5, 10.5,
-        i === 3 ? '#FFE078' : '#FFF4DC', 'left', true, 900);
-    }
+      const cardId = hand[i];
+      const def = getAllyDef(cardId);
+      const cx = handStartX + i * (cardW + cardGap);
 
-    // Right: Lucky Star Pity Gauge ('HOKI ★ 3/6', glows gold at 6/6)
-    const pX = 266;
-    const pW = W - 18 - pX;
-    if (pityFull) {
-      const gp = 0.55 + Math.sin(T * 10) * 0.35;
-      ctx.save();
-      ctx.globalAlpha = gp;
-      G.box(ctx, pX - 3, row1Y - 3, pW + 6, 30, 11, '#FFE078', 0);
-      ctx.restore();
-    }
-    G.box(ctx, pX, row1Y, pW, 24, 8, pityFull ? '#F5B222' : '#3B2313', 2, pityFull ? '#FFF6CC' : ink);
-    G.drawIcon(ctx, 'star', pX + 14, row1Y + 12, 13, pityFull ? '#FFFDF5' : '#FFD447');
-    G.outlined(ctx, pityFull ? 'HOKI PENUH!' : `HOKI ${pity}/${pityMax}`,
-      pX + pW / 2 + 7, row1Y + 12.5, pityFull ? 10 : 10.5, pityFull ? '#FFFDF5' : '#FFE078', 2.4, ink);
+      if (!def) {
+        G.box(ctx, cx, cardY, cardW, cardH, 10, '#3B2313', 2, ink);
+        continue;
+      }
 
-    // ---- MIDDLE ROW: Inked Crystal Mana Bar with Tick Marks + Fever Glow ----
-    const manaY = dockY + 44;
-    const manaMax = Math.max(1, B.manaMax || 30);
-    const manaRatio = Math.max(0, Math.min(1, (B.mana || 0) / manaMax));
-    const manaX = 18;
-    const manaW = W - 36;
-    const manaTicks = [4 / 30, 8 / 30, 12 / 30, 16 / 30, 20 / 30, 24 / 30, 28 / 30];
+      const cost = Math.max(1, Number(def.cost) || 3);
+      const ready = elixirCur >= cost;
+      const animObj = cardAnims[i];
+      const animT = (animObj && animObj.max > 0)
+        ? Math.max(0, Math.min(1, 1 - (animObj.t || 0) / animObj.max))
+        : 1;
+      const rarityKey = RARITY_KEYS[def.rarity || 0] || 'common';
+      const unitLv = (S.unitLv && S.unitLv[def.id]) || 1;
+      const isFtueCard = showFtue && ready && !ftueAssigned;
+      if (isFtueCard) ftueAssigned = true;
 
-    if (B.feverT > 0) {
-      // Golden FEVER OVERDRIVE aura behind mana bar
-      ctx.save();
-      ctx.globalAlpha = 0.5 + Math.sin(T * 12) * 0.3;
-      G.box(ctx, manaX - 4, manaY - 4, manaW + 8, 30, 14, '#FFE078', 0);
-      ctx.restore();
-    }
-
-    G.drawProgressBar(ctx, manaX, manaY, manaW, 22, manaRatio,
-      B.feverT > 0 ? '#F5B222' : '#3B9BE8', '#29180D', {
-        lw: 2.4,
-        ticks: manaTicks,
-        tickColor: 'rgba(36,24,16,0.55)',
-        tickW: 1.5
+      G.drawClashCard(ctx, cx, cardY, cardW, cardH, {
+        key: def.img,
+        name: (def.name || '').split(' ')[0],
+        rarity: rarityKey,
+        cost: cost,
+        elixir: elixirCur,
+        ready: ready,
+        level: unitLv,
+        nativeDir: def.nativeDir || 'right',
+        facing: 'right',
+        isFever: isFever,
+        doubleElixir: isDouble,
+        animT: animT,
+        ftueTap: isFtueCard,
+        id: modalOpen ? '' : `clash_card_${i}`,
+        cb: (modalOpen || !ready) ? null : () => {
+          if (typeof Combat().playCard === 'function') Combat().playCard(i);
+        }
       });
-    // Subtle dark translucent pill behind mana label so text never collides with tick lines
-    const manaLabel = B.feverT > 0
-      ? `FEVER OVERDRIVE! ${B.feverT.toFixed(1)}d`
-      : `MANA ${Math.floor(B.mana || 0)} / ${manaMax}`;
-    const manaPillW = Math.min(manaW - 44, Math.max(96, G.txtW(ctx, manaLabel, 11.5, 900) + 18));
-    G.box(ctx, manaX + (manaW - manaPillW) / 2, manaY + 3, manaPillW, 16, 8, 'rgba(28, 16, 8, 0.72)', 0);
-    G.outlined(ctx, manaLabel, manaX + manaW / 2, manaY + 11.5, 11.5,
-      B.feverT > 0 ? '#FFE88A' : '#FFFDF5', 2.4, ink);
-    // Crystal mana emblem on left end
-    G.drawIcon(ctx, B.feverT > 0 ? 'bolt' : 'mana', manaX + 14, manaY + 11, 16, B.feverT > 0 ? '#FFE066' : '#87C9FF');
-
-    // ---- BOTTOM THUMB-ZONE: 3 Chunky Tactile Buttons ----
-    const btnY = dockY + 78;
-    const btnH = 74;
-
-    // Distinct muted signature palettes when not ready (never identical flat grey!)
-    const MUTED_ALTAR = { top: '#5D7D5C', base: '#466146', bot: '#2E402E', hi: 'rgba(210,240,210,0.22)', fg: '#DCE8DA' };
-    const MUTED_SUMMON = { top: '#947439', base: '#735728', bot: '#4F3A18', hi: 'rgba(255,236,184,0.24)', fg: '#F5E5C4' };
-    const MUTED_FEVER = { top: '#5B678E', base: '#444E6E', bot: '#2D344A', hi: 'rgba(205,218,255,0.22)', fg: '#DCE3F5' };
-
-    // 1) Left: ALTAR Lv.X (pulsing cue on ftueStep === 3)
-    const tiers = D.ALTAR_TIERS || [{ lv: 1, cost: 8 }];
-    const isMaxAltar = B.altarLv >= tiers.length;
-    const altarCost = isMaxAltar ? 0 : (tiers[Math.max(0, B.altarLv - 1)].cost || 8);
-    const canAltar = !isMaxAltar && (B.mana || 0) >= altarCost;
-    const pulseAltar = B.isFtue && B.ftueStep === 3 && canAltar;
-
-    G.drawTactileBtn(ctx, 18, btnY, 102, btnH, {
-      style: isMaxAltar ? 'purple' : (canAltar ? 'green' : MUTED_ALTAR),
-      label: `ALTAR Lv.${B.altarLv}`,
-      sub: isMaxAltar ? 'MAKS!' : `${altarCost} Mana`,
-      subIcon: isMaxAltar ? 'crown' : 'mana',
-      subColor: (!isMaxAltar && !canAltar) ? '#C1DAC0' : undefined,
-      size: 12.5,
-      subSize: 10.5,
-      r: 14,
-      lip: 5,
-      pulse: pulseAltar,
-      glow: pulseAltar ? 'rgba(255,224,120,0.65)' : false,
-      cb: (modalOpen || (!isMaxAltar && !canAltar)) ? null : () => {
-        if (typeof Combat().upgradeAltar === 'function') Combat().upgradeAltar();
-      }
-    });
-
-    // 2) Center Hero: SUMMON! (pulsing pointer/glow on ftueStep <= 2, id:'summon_btn' for hold-to-summon)
-    const canSummon = (B.mana || 0) >= 4;
-    const summonCharge = Math.max(0, Math.min(1, (B.mana || 0) / 4));
-    const pulseSummon = B.isFtue && B.ftueStep <= 2 && canSummon;
-    const sBump = B.summonBump > 0 ? 1 + Math.sin((B.summonBump / 0.18) * Math.PI) * 0.06 : 1;
-    const sX = 128;
-    const sW = 149;
-
-    ctx.save();
-    ctx.translate(sX + sW / 2, btnY + btnH / 2);
-    ctx.scale(sBump, sBump);
-    ctx.translate(-(sX + sW / 2), -(btnY + btnH / 2));
-
-    G.drawTactileBtn(ctx, sX, btnY - 2, sW, btnH + 2, {
-      style: canSummon ? 'gold' : MUTED_SUMMON,
-      label: canSummon ? 'SUMMON!' : '',
-      sub: canSummon ? '4 Mana · Tahan' : '',
-      subIcon: canSummon ? 'mana' : null,
-      subColor: canSummon ? '#3A2108' : undefined,
-      size: 17,
-      subSize: 10.5,
-      r: 16,
-      lip: 6,
-      pulse: pulseSummon,
-      glow: (pulseSummon || (pityFull && canSummon)) ? 'rgba(255,224,120,0.72)' : false,
-      id: modalOpen ? '' : 'summon_btn',
-      cb: modalOpen ? null : () => {
-        if (typeof Combat().doSummon === 'function') Combat().doSummon();
-      }
-    });
-
-    // Live subtle mana-fill charge bar inside SUMMON! while recharging toward 4 mana
-    if (!canSummon) {
-      const fy = btnY - 2;
-      const fh = btnH + 2;
-      ctx.save();
-      ctx.beginPath();
-      G.rpath(ctx, sX + 2, fy + 2, sW - 4, fh - 4, 14);
-      ctx.clip();
-      const fillW = (sW - 4) * summonCharge;
-      const cg = ctx.createLinearGradient(sX, fy, sX, fy + fh);
-      cg.addColorStop(0, 'rgba(255,212,82,0.52)');
-      cg.addColorStop(1, 'rgba(245,178,34,0.38)');
-      ctx.fillStyle = cg;
-      ctx.fillRect(sX + 2, fy + 2, fillW, fh - 4);
-      if (summonCharge > 0.04 && summonCharge < 0.99) {
-        ctx.fillStyle = 'rgba(255,244,196,0.55)';
-        ctx.fillRect(sX + 2 + fillW - 2, fy + 2, 2.5, fh - 4);
-      }
-      ctx.restore();
-
-      G.outlined(ctx, 'SUMMON!', sX + sW / 2, fy + fh / 2 - 8, 17, '#F5E5C4', 3.2, ink);
-      const subText = `${Math.min(3.9, B.mana || 0).toFixed(1)} / 4 Mana`;
-      const sw = G.txtW(ctx, subText, 10.5, 800);
-      const sxSub = sX + (sW - (13 + 4 + sw)) / 2;
-      G.drawIcon(ctx, 'mana', sxSub + 6.5, fy + fh - 12, 13, '#87C9FF');
-      G.txt(ctx, subText, sxSub + 17, fy + fh - 11.6, 10.5, '#FFE09E', 'left', true, 800);
-    }
-    ctx.restore();
-
-    // Animated bouncing FTUE pointer arrow cleanly ABOVE the entire command dock
-    // (zero overlap on rarity odds or MANA gauge text)
-    if (!modalOpen && B.isFtue) {
-      const bounce = Math.sin(T * 8.5) * 5;
-      const cueY = dockY - 12 + bounce;
-      if (B.ftueStep <= 2 && canSummon) {
-        drawPointerCue(ctx, sX + sW / 2, cueY, 'TAP!');
-      } else if (B.ftueStep === 3 && canAltar) {
-        drawPointerCue(ctx, 18 + 51, cueY, 'ALTAR!');
-      }
     }
 
-    // 3) Right: FEVER / PETIR button (glows electric gold at 100%, muted indigo w/ charge strip otherwise)
+    // 5) Right Column: Compact 'NEXT' Preview Card (top) + PETIR Ultimate Orb (bottom)
+    const rightCX = 356;
+    const nextDef = typeof Combat().getNextCard === 'function' ? Combat().getNextCard() : null;
+    G.outlined(ctx, 'NEXT', rightCX, dockY + 51, 9.5, '#FFE8B8', 2.4, ink);
+
+    const nextW = 48;
+    const nextH = 60;
+    const nextX = rightCX - nextW / 2;
+    const nextY = dockY + 59;
+    if (nextDef) {
+      G.drawClashCard(ctx, nextX, nextY, nextW, nextH, {
+        key: nextDef.img,
+        rarity: RARITY_KEYS[nextDef.rarity || 0] || 'common',
+        cost: Math.max(1, Number(nextDef.cost) || 3),
+        elixir: elixirCur,
+        ready: true,
+        compact: true,
+        nativeDir: nextDef.nativeDir || 'right',
+        facing: 'right',
+        isFever: isFever,
+        doubleElixir: isDouble
+      });
+    } else {
+      G.box(ctx, nextX, nextY, nextW, nextH, 8, '#3B2313', 2, ink);
+    }
+
     const ultPct = Math.floor(Math.max(0, Math.min(100, B.ult || 0)));
-    const ultReady = ultPct >= 100;
-    const fX = 285;
-    const fW = 102;
-    G.drawTactileBtn(ctx, fX, btnY, fW, btnH, {
-      style: ultReady ? 'amber' : MUTED_FEVER,
-      icon: 'bolt',
-      iconSize: ultReady ? 20 : 16,
-      iconColor: ultReady ? undefined : '#A8B9EC',
-      label: ultReady ? 'PETIR!' : 'FEVER',
-      sub: ultReady ? 'SIAP 100%!' : `${ultPct}%`,
-      subColor: ultReady ? '#3A2108' : '#C3D0F0',
-      size: 13,
-      subSize: 10.5,
-      r: 14,
-      lip: 5,
-      pulse: ultReady,
-      glow: ultReady ? 'rgba(255,230,90,0.78)' : false,
-      cb: (modalOpen || !ultReady) ? null : () => {
-        if (typeof Combat().fireUltimate === 'function') Combat().fireUltimate();
-      }
-    });
-    if (!ultReady && ultPct > 0) {
-      ctx.save();
-      ctx.beginPath();
-      G.rpath(ctx, fX + 6, btnY + btnH - 9, fW - 12, 5, 2.5);
-      ctx.fillStyle = 'rgba(20, 24, 38, 0.55)';
-      ctx.fill();
-      ctx.clip();
-      ctx.fillStyle = '#6AA3F8';
-      ctx.fillRect(fX + 6, btnY + btnH - 9, (fW - 12) * (ultPct / 100), 5);
-      ctx.restore();
-    }
-  }
-
-  function drawPointerCue(ctx, cx, tipY, label) {
-    const G = GFX();
-    const ink = State().INK || '#241810';
-    ctx.save();
-    // Crisp pill badge
-    G.box(ctx, cx - 28, tipY - 29, 56, 20, 10, '#FFE078', 2, ink);
-    G.txt(ctx, label, cx, tipY - 18.5, 10.5, ink, 'center', false, 900);
-    // Downward triangle pointer
-    G.poly(ctx, [cx - 8, tipY - 9, cx + 8, tipY - 9, cx, tipY + 1], '#FFE078', 2, ink);
-    ctx.restore();
+    drawUltimateOrb(ctx, rightCX, dockY + 153, 25, ultPct, modalOpen, T);
   }
 
   // ===================== Modals (#181008 0.72 dim overlay) =====================
@@ -6091,7 +7155,7 @@
 
     const top = Math.max(58, 48 + safeTop());
     G.drawRibbon(ctx, W / 2, top, 250, 38, 'GELOMBANG BERES!', '#F5B222', '#FFFDF5');
-    G.outlined(ctx, 'Pilih 1 Buff · 2 Kartu sama = Sinergi!', W / 2, top + 54, 12.5, '#F6E9C9', 2.8, ink);
+    G.outlined(ctx, 'Pilih 1 Buff - 2 Kartu sama = Sinergi!', W / 2, top + 54, 12.5, '#F6E9C9', 2.8, ink);
 
     const cards = B.draft || [];
     const draftSynCounts = {};
@@ -6132,7 +7196,7 @@
       G.box(ctx, cardX + 72, cy + 16, 62, 19, 9.5, syn.col || '#F5B222', 1.8, ink);
       G.outlined(ctx, synKey, cardX + 103, cy + 26, 9.5, '#FFFDF5', 2.2, ink);
 
-      // Crisp gold 'SINERGI!' / 'PASANGAN!' corner badge when card triggers or pairs synergy
+      // Crisp gold 'SINERGI!' / 'PASANGAN!' corner badge
       if (hasComboHook) {
         const badgeTxt = completesOwned ? 'SINERGI!' : 'PASANGAN!';
         const bw = completesOwned ? 74 : 84;
@@ -6224,6 +7288,7 @@
     // Restart
     G.drawTactileBtn(ctx, px + 28, py + 102, pw - 56, 46, {
       style: 'gold',
+      icon: 'swap',
       label: 'ULANGI BABAK',
       size: 14,
       r: 13,
@@ -6256,7 +7321,7 @@
     });
     G.drawTactileBtn(ctx, px + 40 + togW, py + 162, togW, 48, {
       style: settings.bgm !== false ? 'blue' : 'gray',
-      icon: settings.bgm !== false ? 'soundOn' : 'soundOff',
+      icon: settings.bgm !== false ? 'music' : 'soundOff',
       label: 'BGM',
       sub: settings.bgm !== false ? 'NYALA' : 'MATI',
       size: 12.5,
@@ -6335,20 +7400,17 @@
       const stName = (stages[curIdx] && stages[curIdx].name) || `Babak ${curIdx + 1}`;
       G.txt(ctx, stName, W / 2, py + 98, 13.5, '#5E4229', 'center', false, 800);
 
-      // BOTH Gold AND Gems Rewards Panel
+      // Gold & Gems Rewards Panel
       G.box(ctx, px + 24, py + 116, pw - 48, 66, 12, '#EFE0B8', 2.2, ink);
       const rMid = W / 2;
 
-      // Gold side
       G.drawIcon(ctx, 'coin', rMid - 72, py + 149, 26);
       G.outlined(ctx, '+' + fmt(B.rewardGold || 0), rMid - 28, py + 149, 18, '#FFE078', 3.4, ink);
 
-      // Divider
       ctx.strokeStyle = 'rgba(94,66,41,0.35)';
       ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.moveTo(rMid + 14, py + 128); ctx.lineTo(rMid + 14, py + 170); ctx.stroke();
 
-      // Gems side
       G.drawIcon(ctx, 'gem', rMid + 42, py + 149, 24);
       G.outlined(ctx, '+' + fmt(B.rewardGems || 0), rMid + 84, py + 149, 18, '#FF9CE3', 3.4, ink);
 
@@ -6433,7 +7495,6 @@
 
       let by = py + 154;
 
-      // BANGKIT +55% HP (IKLAN) if not yet revived
       if (!B.revived) {
         G.drawTactileBtn(ctx, px + 24, by, pw - 48, 54, {
           style: 'blue',
@@ -6456,7 +7517,6 @@
         by += 68;
       }
 
-      // UPGRADE & COBA LAGI (goes to castle hub)
       G.drawTactileBtn(ctx, px + 24, by, pw - 48, 52, {
         style: 'gold',
         icon: 'castle',
@@ -6472,7 +7532,6 @@
       });
       by += 66;
 
-      // ULANG CEPAT
       G.drawTactileBtn(ctx, px + 24, by, pw - 48, 48, {
         style: 'green',
         icon: 'play',
@@ -6508,7 +7567,7 @@
     drawBattleground(ctx, B, st);
     ctx.restore();
 
-    // HUD & Command Dock
+    // HUD & Clash Royale Command Dock
     drawTopHUD(ctx, B, modalOpen);
     drawCommandDock(ctx, B, modalOpen);
 
@@ -6527,6 +7586,7 @@
     drawBattleground,
     drawTopHUD,
     drawCommandDock,
+    drawUltimateOrb,
     drawDraftModal,
     drawPauseModal,
     drawEndModal,
@@ -6534,7 +7594,7 @@
     drawStarCrown,
     drawBossTelegraph
   };
-})(typeof globalThis !== 'undefined' ? globalThis : window);
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : {}));
 
 
 /* === src/screens/hub.js === */
@@ -6883,11 +7943,11 @@
     const items = [
       {
         key: 'mana',
-        title: 'Aliran Mana',
-        icon: 'mana',
-        accent: '#3B9BE8',
-        cur: st.manaRateBase().toFixed(2) + '/d',
-        nxt: (st.manaRateBase() + 0.15).toFixed(2) + '/d'
+        title: 'Regen Eliksir',
+        icon: 'elixir',
+        accent: '#A64CE8',
+        cur: (st.elixirRateBase ? st.elixirRateBase() : st.manaRateBase()).toFixed(2) + '/d',
+        nxt: ((st.elixirRateBase ? st.elixirRateBase() : st.manaRateBase()) + 0.14).toFixed(2) + '/d'
       },
       {
         key: 'luck',
@@ -7044,7 +8104,14 @@
     drawBottomNav(ctx);
   }
 
-  // ===================== 2. Roster Screen (2x3 Grid) =====================
+  // ===================== 2. Pasukan & Deck Builder Screen =====================
+  function rarityKeyOf(rarityIdx) {
+    if (rarityIdx === 3) return 'legendary';
+    if (rarityIdx === 2) return 'epic';
+    if (rarityIdx === 1) return 'rare';
+    return 'common';
+  }
+
   function drawRoster(ctx) {
     const st = ST();
     const gfx = G();
@@ -7053,25 +8120,181 @@
     const { contentTop } = getTopMetrics();
     const { activeLipY } = getNavMetrics();
     const S = st.S;
+    const allies = data.ALLIES || [];
+    const byId = data.ALLIES_BY_ID || {};
+    const deck = (typeof st.sanitizeDeck === 'function')
+      ? st.sanitizeDeck(S.deck)
+      : (Array.isArray(S.deck) ? S.deck.slice(0, 6) : []);
+    const selectedId = (st.RT && st.RT.selectedDeckId && deck.indexOf(st.RT.selectedDeckId) !== -1)
+      ? st.RT.selectedDeckId
+      : null;
 
     drawParchmentBackdrop(ctx);
-    drawTopBar(ctx, 'PASUKAN');
+    drawTopBar(ctx, 'PASUKAN & DEK');
 
-    const padX = 14;
-    const colGap = 11;
-    const rowGap = 11;
-    const cardW = (W - padX * 2 - colGap) / 2;
-    const bottomLimit = activeLipY - 16; // >=16px clear margin above nav lip!
-    const availH = bottomLimit - contentTop;
-    const cardH = Math.min(182, Math.floor((availH - rowGap * 2) / 3));
+    const padX = 12;
+    const innerW = W - padX * 2;
 
-    const allies = data.ALLIES || [];
+    // ---- Top Section: DEK PERTEMPURAN Oak Tray ----
+    const trayY = contentTop;
+    const trayH = 132;
+    gfx.drawWoodPanel(ctx, padX, trayY, innerW, trayH, 14, { rivets: true, shadowY: 3 });
+    gfx.drawParchmentCard(ctx, padX + 7, trayY + 28, innerW - 14, trayH - 36, 9, {
+      notches: false,
+      shadow: false,
+      lw: 1.8
+    });
+
+    // Tray Header: Title + Rata-rata Eliksir + Count Badge
+    gfx.drawIcon(ctx, 'swap', padX + 18, trayY + 15, 14, '#FFE078');
+    gfx.outlined(ctx, 'DEK PERTEMPURAN', padX + 30, trayY + 15.5, 11.2, '#FFE078', 2.8, st.INK, 'left');
+
+    const avgVal = (typeof st.avgElixir === 'function') ? st.avgElixir(deck) : 0;
+    const avgW = 104;
+    const avgX = padX + innerW - avgW - 50;
+    gfx.box(ctx, avgX, trayY + 5.5, avgW, 19, 9.5, '#3E2513', 1.6, st.INK);
+    gfx.drawIcon(ctx, 'elixir', avgX + 11, trayY + 15, 13, '#D26BFF');
+    gfx.txt(ctx, 'Eliksir: ' + avgVal.toFixed(1), avgX + 20, trayY + 15.5, 9.2, '#F4C6FF', 'left', false, 900);
+
+    const cntX = padX + innerW - 44;
+    gfx.box(ctx, cntX, trayY + 5.5, 36, 19, 9.5, deck.length >= 4 ? '#257A36' : '#8F201A', 1.6, st.INK);
+    gfx.txt(ctx, deck.length + '/6', cntX + 18, trayY + 15.5, 9.5, '#FFFDF5', 'center', false, 900);
+
+    // 6 Active Deck Slots rendered with GFX.drawClashCard
+    const slotCount = 6;
+    const slotAreaX = padX + 12;
+    const slotAreaW = innerW - 24;
+    const slotGap = 5;
+    const slotW = Math.floor((slotAreaW - slotGap * (slotCount - 1)) / slotCount);
+    const slotH = 70;
+    const slotY = trayY + 32;
+
+    for (let s = 0; s < slotCount; s++) {
+      const sx = slotAreaX + s * (slotW + slotGap);
+      const uid = deck[s];
+      const u = uid ? (byId[uid] || allies.find((a) => a.id === uid)) : null;
+
+      if (u) {
+        const isSel = selectedId === u.id;
+        const lv = (S.units && S.units[u.id]) || 1;
+        const star = (S.unitStars && S.unitStars[u.id]) || 1;
+        const img = st.RT.IMG && st.RT.IMG[u.img];
+
+        gfx.drawClashCard(ctx, sx, slotY, slotW, slotH, {
+          compact: true,
+          key: u.img,
+          img: img,
+          cost: u.cost || 3,
+          rarity: rarityKeyOf(u.rarity),
+          nativeDir: u.nativeDir || 'right',
+          facing: 'right',
+          level: lv,
+          star: star,
+          ready: true,
+          selected: isSel,
+          id: 'deck_slot_' + s,
+          cb: () => {
+            unlockAudio();
+            const fx = FX();
+            if (selectedId && selectedId !== u.id) {
+              // Move/swap selected unit into slot s
+              const fromIdx = deck.indexOf(selectedId);
+              if (fromIdx !== -1 && typeof st.moveDeckUnit === 'function') {
+                const step = s > fromIdx ? 1 : -1;
+                let cur = fromIdx;
+                while (cur !== s) {
+                  st.moveDeckUnit(selectedId, step);
+                  cur += step;
+                }
+                playSfx('summon_rare');
+                if (fx) {
+                  fx.burst(sx + slotW / 2, slotY + slotH / 2, '#FFE066', 10, 80);
+                  fx.toast('Urutan dek diubah!', '#FFE078');
+                }
+              }
+              st.RT.selectedDeckId = null;
+            } else if (selectedId === u.id) {
+              // Tap same selected card again -> remove if > 4 cards
+              if (deck.length > 4 && typeof st.toggleDeckUnit === 'function' && st.toggleDeckUnit(u.id)) {
+                playSfx('click');
+                if (fx) fx.toast(u.name + ' dilepas dari dek', '#E9D3A3');
+              } else {
+                playSfx('click');
+                if (fx) fx.toast('Minimal 4 kartu wajib di dek!', '#FF8A80');
+              }
+              st.RT.selectedDeckId = null;
+            } else {
+              playSfx('click');
+              st.RT.selectedDeckId = u.id;
+            }
+          }
+        });
+
+        // Selected highlight ring + reorder indicator
+        if (isSel) {
+          ctx.save();
+          ctx.strokeStyle = '#F5B222';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          gfx.rpath(ctx, sx - 1.5, slotY - 1.5, slotW + 3, slotH + 3, 9);
+          ctx.stroke();
+          ctx.restore();
+
+          // Quick left/right arrow nudge buttons under selected card
+          if (s > 0) {
+            gfx.drawTactileBtn(ctx, sx - 2, slotY + slotH - 17, 22, 17, {
+              style: 'gold', icon: 'arrowL', iconSize: 10, r: 5, lip: 2,
+              id: 'deck_move_l_' + u.id,
+              cb: () => {
+                unlockAudio();
+                if (typeof st.moveDeckUnit === 'function' && st.moveDeckUnit(u.id, -1)) {
+                  playSfx('summon_rare');
+                }
+              }
+            });
+          }
+          if (s < deck.length - 1) {
+            gfx.drawTactileBtn(ctx, sx + slotW - 20, slotY + slotH - 17, 22, 17, {
+              style: 'gold', icon: 'arrowR', iconSize: 10, r: 5, lip: 2,
+              id: 'deck_move_r_' + u.id,
+              cb: () => {
+                unlockAudio();
+                if (typeof st.moveDeckUnit === 'function' && st.moveDeckUnit(u.id, 1)) {
+                  playSfx('summon_rare');
+                }
+              }
+            });
+          }
+        }
+      } else {
+        // Empty deck slot socket
+        gfx.box(ctx, sx, slotY, slotW, slotH, 8, 'rgba(62,37,19,0.16)', 1.5, 'rgba(107,68,38,0.45)');
+        gfx.txt(ctx, '+', sx + slotW / 2, slotY + slotH / 2 - 4, 18, 'rgba(107,68,38,0.55)', 'center', false, 900);
+        gfx.txt(ctx, 'KOSONG', sx + slotW / 2, slotY + slotH / 2 + 12, 6.8, '#786048', 'center', false, 800);
+      }
+    }
+
+    // Concise helper hint at bottom of oak tray
+    const hintText = selectedId
+      ? 'Ketuk kartu lain untuk geser - Ketuk lagi untuk lepas'
+      : 'Ketuk kartu dek untuk geser/lepas (Min 4 - Maks 6)';
+    gfx.txt(ctx, hintText, W / 2, trayY + trayH - 13, 8.2, '#5C3A1E', 'center', false, 800);
+
+    // ---- Bottom Section: 2x3 Collection Grid ----
+    const gridTop = trayY + trayH + 9;
+    const colGap = 10;
+    const rowGap = 8;
+    const cardW = (innerW - colGap) / 2;
+    const bottomLimit = activeLipY - 12;
+    const availH = bottomLimit - gridTop;
+    const cardH = Math.max(132, Math.min(152, Math.floor((availH - rowGap * 2) / 3)));
+
     for (let i = 0; i < allies.length; i++) {
       const u = allies[i];
       const col = i % 2;
       const row = Math.floor(i / 2);
       const x = padX + col * (cardW + colGap);
-      const y = contentTop + row * (cardH + rowGap);
+      const y = gridTop + row * (cardH + rowGap);
       const rar = data.RARITY[u.rarity] || data.RARITY[0];
       const lv = (S.units && S.units[u.id]) || 1;
       const star = (S.unitStars && S.unitStars[u.id]) || 1;
@@ -7080,67 +8303,102 @@
       const pow = st.unitPow(u, star);
       const hpVal = Math.round(u.hp * pow);
       const atkVal = Math.round(u.dmg * pow);
+      const inDeck = deck.indexOf(u.id) !== -1;
 
-      gfx.drawParchmentCard(ctx, x, y, cardW, cardH, 12, {
-        accent: rar.col,
-        accentW: 2.2,
+      gfx.drawParchmentCard(ctx, x, y, cardW, cardH, 11, {
+        accent: inDeck ? rar.col : '#8A7B68',
+        accentW: inDeck ? 2.4 : 1.8,
         tint: rar.col,
-        tintH: 5,
+        tintH: 4,
         sheen: u.rarity >= 3,
         notches: false,
         shadowY: 3
       });
 
-      // Top rarity pill + Synergy badge
-      gfx.box(ctx, x + 7, y + 9, 54, 15, 7, rar.col, 1.4, st.INK);
-      gfx.txt(ctx, rar.name, x + 34, y + 16.8, 8.2, '#FFFDF5', 'center', false, 900);
-      drawSynergyBadge(ctx, u.synergy, x + cardW - 58, y + 9, 51, 15);
+      // Top-left Elixir crystal cost pill
+      gfx.box(ctx, x + 7, y + 7, 36, 18, 9, '#3B2514', 1.5, st.INK);
+      gfx.drawIcon(ctx, 'elixir', x + 17, y + 16, 13, '#D26BFF');
+      gfx.outlined(ctx, String(u.cost || 3), x + 31, y + 16.5, 10.5, '#FFFFFF', 2.4, st.INK, 'center');
 
-      // Sprite platform + rarity pedestal glow halo for Epic/Mythic + sprite
-      const spriteBaseY = y + cardH - 72;
-      const sx = x + cardW / 2;
+      // Top-right Rarity pill
+      gfx.box(ctx, x + cardW - 56, y + 8, 49, 15, 7, rar.col, 1.3, st.INK);
+      gfx.txt(ctx, rar.name, x + cardW - 31.5, y + 15.8, 7.6, '#FFFDF5', 'center', false, 900);
+
+      // Left sprite frame with pedestal halo for Epic/Mythic
+      const sx = x + 37;
+      const spriteBaseY = y + Math.min(92, cardH - 46);
       if (u.rarity >= 2) {
-        const glowCol = u.rarity >= 3 ? 'rgba(245,178,34,0.42)' : 'rgba(150,84,232,0.34)';
-        const haloR = Math.min(44, cardW * 0.31);
-        const rg = ctx.createRadialGradient(sx, spriteBaseY - 26, 4, sx, spriteBaseY - 26, haloR);
+        const glowCol = u.rarity >= 3 ? 'rgba(245,178,34,0.40)' : 'rgba(150,84,232,0.32)';
+        const rg = ctx.createRadialGradient(sx, spriteBaseY - 22, 3, sx, spriteBaseY - 22, 30);
         rg.addColorStop(0, glowCol);
         rg.addColorStop(1, 'rgba(245,178,34,0)');
         ctx.fillStyle = rg;
         ctx.beginPath();
-        ctx.arc(sx, spriteBaseY - 26, haloR, 0, Math.PI * 2);
+        ctx.arc(sx, spriteBaseY - 22, 30, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = u.rarity >= 3 ? 'rgba(245,178,34,0.65)' : 'rgba(150,84,232,0.55)';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.ellipse(sx, spriteBaseY - 2, 26, 7.5, 0, 0, Math.PI * 2);
-        ctx.stroke();
       } else {
-        gfx.circ(ctx, sx, spriteBaseY - 2, 22, 'rgba(107,68,38,0.12)', 0);
+        gfx.circ(ctx, sx, spriteBaseY - 2, 18, 'rgba(107,68,38,0.12)', 0);
       }
       const img = st.RT.IMG && st.RT.IMG[u.img];
-      gfx.drawSprite(ctx, img, sx, spriteBaseY, Math.min(68, cardH * 0.40), false, 1, {
+      gfx.drawSprite(ctx, img, sx, spriteBaseY, Math.min(54, cardH * 0.38), false, 1, {
         key: u.img,
+        nativeDir: u.nativeDir || 'right',
+        facing: 'right',
         star: star
       });
 
-      // Name + Level
-      gfx.txt(ctx, u.name, x + cardW / 2, y + cardH - 59, 11.8, st.INK, 'center', false, 900);
+      // Right info column: Name, Level, Synergy, HP & ATK
+      const infoX = x + 70;
+      gfx.txt(ctx, u.name, infoX, y + 36, 10.6, st.INK, 'left', false, 900);
+      gfx.txt(ctx, 'Lv.' + lv, infoX, y + 51, 9.4, '#6B4426', 'left', false, 900);
+      drawSynergyBadge(ctx, u.synergy, infoX + 34, y + 43.5, 48, 14);
 
-      // Compact stats line (Lv / HP / ATK)
-      const statY = y + cardH - 44;
-      gfx.box(ctx, x + 8, statY - 8, cardW - 16, 16, 6, 'rgba(107,68,38,0.14)', 1, 'rgba(107,68,38,0.28)');
-      gfx.txt(ctx, 'Lv.' + lv + '  •  HP ' + st.fmt(hpVal) + '  •  ATK ' + st.fmt(atkVal), x + cardW / 2, statY + 0.5, 9, '#472B17', 'center', false, 800);
+      // HP & ATK with icons
+      gfx.drawIcon(ctx, 'shield', infoX + 6, y + 68, 11, '#257A36');
+      gfx.txt(ctx, st.fmt(hpVal), infoX + 15, y + 68.5, 9.5, '#3E2513', 'left', false, 800);
+      gfx.drawIcon(ctx, 'sword', infoX + 52, y + 68, 11, '#DC443A');
+      gfx.txt(ctx, st.fmt(atkVal), infoX + 61, y + 68.5, 9.5, '#3E2513', 'left', false, 800);
 
-      // Tactile Upgrade Button
-      const bw = cardW - 18;
-      const bh = 28;
-      gfx.drawTactileBtn(ctx, x + 9, y + cardH - bh - 7, bw, bh, {
+      // Bottom action row: Toggle Deck pill + Coin Upgrade button
+      const btnY = y + cardH - 35;
+      const btnH = 28;
+      const deckBtnW = 72;
+      const upBtnW = cardW - deckBtnW - 20;
+
+      gfx.drawTactileBtn(ctx, x + 7, btnY, deckBtnW, btnH, {
+        style: inDeck ? 'green' : 'gold',
+        icon: inDeck ? 'check' : 'swap',
+        iconSize: 11,
+        label: inDeck ? 'DI DEK' : 'MASUK',
+        size: 8.8,
+        r: 7,
+        lip: 3,
+        id: 'roster_deck_' + u.id,
+        cb: () => {
+          unlockAudio();
+          const fx = FX();
+          if (typeof st.toggleDeckUnit === 'function') {
+            const ok = st.toggleDeckUnit(u.id);
+            if (ok) {
+              const nowIn = (st.S.deck || []).indexOf(u.id) !== -1;
+              playSfx(nowIn ? 'summon_rare' : 'click');
+              if (st.RT.selectedDeckId === u.id) st.RT.selectedDeckId = null;
+              if (fx) fx.toast(nowIn ? (u.name + ' masuk dek!') : (u.name + ' dilepas'), nowIn ? '#86E89B' : '#FFE078');
+            } else {
+              playSfx('click');
+              if (fx) fx.toast(inDeck ? 'Minimal 4 kartu di dek!' : 'Maksimal 6 kartu di dek!', '#FF8A80');
+            }
+          }
+        }
+      });
+
+      gfx.drawTactileBtn(ctx, x + 7 + deckBtnW + 6, btnY, upBtnW, btnH, {
         style: canBuy ? 'gold' : 'gray',
         icon: 'coin',
-        iconSize: 14,
+        iconSize: 12,
         label: st.fmt(cost),
-        size: 11.5,
-        r: 8,
+        size: 10.5,
+        r: 7,
         lip: 3,
         disabled: !canBuy,
         id: 'roster_up_' + u.id,
@@ -7154,8 +8412,8 @@
           if (PL() && PL().vibrateShort) PL().vibrateShort('light');
           const fx = FX();
           if (fx) {
-            fx.burst(x + cardW / 2, spriteBaseY - 22, rar.col, 14, 95);
-            fx.floatTxt(x + cardW / 2, spriteBaseY - 40, 'Lv.' + S.units[u.id] + '!', '#FFE066', 14, true);
+            fx.burst(sx, spriteBaseY - 20, rar.col, 14, 95);
+            fx.floatTxt(sx, spriteBaseY - 36, 'Lv.' + S.units[u.id] + '!', '#FFE066', 13, true);
           }
         }
       });
@@ -7359,7 +8617,7 @@
     } else if (item.type === 'upgrade') {
       const k = item.upKey || 'mana';
       S.upgrades[k] = (S.upgrades[k] || 0) + 1;
-      msg = 'Mata Air Mana Lv.' + S.upgrades[k] + '!';
+      msg = 'Regen Eliksir Lv.' + S.upgrades[k] + '!';
     } else if (item.type === 'chest') {
       const gMin = item.goldMin || 100;
       const gMax = item.goldMax || 180;
@@ -7708,9 +8966,18 @@
     });
   }
 
+  function _unlockAudioAndBgm() {
+    const A = Audio();
+    if (typeof A.unlock === 'function') A.unlock();
+    const s = State().S;
+    if ((!s || !s.settings || s.settings.bgm !== false) && typeof A.startBgm === 'function') {
+      A.startBgm();
+    }
+  }
+
   // ===================== Input Dispatch =====================
   function handleDown(pt) {
-    if (Audio().unlock) Audio().unlock();
+    _unlockAudioAndBgm();
     const r = rt();
     if (!pt || !r) return;
     if (r.adSim) {
@@ -7876,7 +9143,12 @@
     r.ctx = view.ctx;
     State().S = State().load();
 
-    Plat().bindTouch(view, W(), H(), { onDown: handleDown, onMove: handleMove, onUp: handleUp });
+    Plat().bindTouch(view, W(), H(), {
+      onDown: handleDown,
+      onMove: handleMove,
+      onUp: handleUp,
+      onGestureUnlock: _unlockAudioAndBgm
+    });
     bindLifecycle();
 
     const assets = Data().ASSETS || {};
@@ -7895,16 +9167,23 @@
 
     Promise.all(
       keys.map((k) =>
-        Plat().loadImage(k, assets[k]).then((img) => {
-          r.IMG[k] = img;
-          loaded++;
-          _loadingPct = keys.length ? loaded / keys.length : 1;
-          drawLoad();
-        })
+        Plat().loadImage(k, assets[k])
+          .then((img) => {
+            r.IMG[k] = img || null;
+          })
+          .catch(() => {
+            r.IMG[k] = null;
+          })
+          .then(() => {
+            loaded++;
+            _loadingPct = keys.length ? loaded / keys.length : 1;
+            drawLoad();
+          })
       )
     ).then(() => {
       if (Combat().initMenuDiorama) Combat().initMenuDiorama();
       r.screen = 'menu';
+      if (Audio().startBgm) Audio().startBgm();
       _lastTs = 0;
       const raf = g.requestAnimationFrame || ((fn) => setTimeout(() => fn(Date.now()), 16));
       raf(tick);
@@ -7912,8 +9191,33 @@
   }
 
   // ===================== Debug Hook for Automated Verification =====================
-  g._debug = {
+  const debugApi = {
     getState() { return { S: State().S, RT: rt() }; },
+    getBattle() { return rt() ? rt().B : null; },
+    getHand() {
+      const b = rt() ? rt().B : null;
+      return b && Array.isArray(b.hand) ? b.hand.slice() : [];
+    },
+    getDeck() {
+      const s = State().S;
+      return s && Array.isArray(s.deck) ? s.deck.slice() : [];
+    },
+    playCard(slotIdx, targetY) {
+      return Combat().playCard ? Combat().playCard(slotIdx, targetY) : false;
+    },
+    setElixir(n) {
+      const b = rt() ? rt().B : null;
+      if (!b) return null;
+      const maxE = State().ELIXIR_MAX || 10;
+      b.elixir = Math.max(0, Math.min(maxE, Number(n) || 0));
+      return b.elixir;
+    },
+    getAudioStatus() {
+      return Audio().getStatus ? Audio().getStatus() : {};
+    },
+    toggleDeckUnit(id) {
+      return State().toggleDeckUnit ? State().toggleDeckUnit(id) : null;
+    },
     setScreen(sc) {
       const r = rt();
       const fx = FX();
@@ -7944,6 +9248,8 @@
       }
     }
   };
+  g._debug = debugApi;
+  g.__SUMMON_DEBUG__ = debugApi;
 
   g.SummonEngine = { startGame, requestAd };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -343,11 +343,11 @@
     const items = [
       {
         key: 'mana',
-        title: 'Aliran Mana',
-        icon: 'mana',
-        accent: '#3B9BE8',
-        cur: st.manaRateBase().toFixed(2) + '/d',
-        nxt: (st.manaRateBase() + 0.15).toFixed(2) + '/d'
+        title: 'Regen Eliksir',
+        icon: 'elixir',
+        accent: '#A64CE8',
+        cur: (st.elixirRateBase ? st.elixirRateBase() : st.manaRateBase()).toFixed(2) + '/d',
+        nxt: ((st.elixirRateBase ? st.elixirRateBase() : st.manaRateBase()) + 0.14).toFixed(2) + '/d'
       },
       {
         key: 'luck',
@@ -504,7 +504,14 @@
     drawBottomNav(ctx);
   }
 
-  // ===================== 2. Roster Screen (2x3 Grid) =====================
+  // ===================== 2. Pasukan & Deck Builder Screen =====================
+  function rarityKeyOf(rarityIdx) {
+    if (rarityIdx === 3) return 'legendary';
+    if (rarityIdx === 2) return 'epic';
+    if (rarityIdx === 1) return 'rare';
+    return 'common';
+  }
+
   function drawRoster(ctx) {
     const st = ST();
     const gfx = G();
@@ -513,25 +520,181 @@
     const { contentTop } = getTopMetrics();
     const { activeLipY } = getNavMetrics();
     const S = st.S;
+    const allies = data.ALLIES || [];
+    const byId = data.ALLIES_BY_ID || {};
+    const deck = (typeof st.sanitizeDeck === 'function')
+      ? st.sanitizeDeck(S.deck)
+      : (Array.isArray(S.deck) ? S.deck.slice(0, 6) : []);
+    const selectedId = (st.RT && st.RT.selectedDeckId && deck.indexOf(st.RT.selectedDeckId) !== -1)
+      ? st.RT.selectedDeckId
+      : null;
 
     drawParchmentBackdrop(ctx);
-    drawTopBar(ctx, 'PASUKAN');
+    drawTopBar(ctx, 'PASUKAN & DEK');
 
-    const padX = 14;
-    const colGap = 11;
-    const rowGap = 11;
-    const cardW = (W - padX * 2 - colGap) / 2;
-    const bottomLimit = activeLipY - 16; // >=16px clear margin above nav lip!
-    const availH = bottomLimit - contentTop;
-    const cardH = Math.min(182, Math.floor((availH - rowGap * 2) / 3));
+    const padX = 12;
+    const innerW = W - padX * 2;
 
-    const allies = data.ALLIES || [];
+    // ---- Top Section: DEK PERTEMPURAN Oak Tray ----
+    const trayY = contentTop;
+    const trayH = 132;
+    gfx.drawWoodPanel(ctx, padX, trayY, innerW, trayH, 14, { rivets: true, shadowY: 3 });
+    gfx.drawParchmentCard(ctx, padX + 7, trayY + 28, innerW - 14, trayH - 36, 9, {
+      notches: false,
+      shadow: false,
+      lw: 1.8
+    });
+
+    // Tray Header: Title + Rata-rata Eliksir + Count Badge
+    gfx.drawIcon(ctx, 'swap', padX + 18, trayY + 15, 14, '#FFE078');
+    gfx.outlined(ctx, 'DEK PERTEMPURAN', padX + 30, trayY + 15.5, 11.2, '#FFE078', 2.8, st.INK, 'left');
+
+    const avgVal = (typeof st.avgElixir === 'function') ? st.avgElixir(deck) : 0;
+    const avgW = 104;
+    const avgX = padX + innerW - avgW - 50;
+    gfx.box(ctx, avgX, trayY + 5.5, avgW, 19, 9.5, '#3E2513', 1.6, st.INK);
+    gfx.drawIcon(ctx, 'elixir', avgX + 11, trayY + 15, 13, '#D26BFF');
+    gfx.txt(ctx, 'Eliksir: ' + avgVal.toFixed(1), avgX + 20, trayY + 15.5, 9.2, '#F4C6FF', 'left', false, 900);
+
+    const cntX = padX + innerW - 44;
+    gfx.box(ctx, cntX, trayY + 5.5, 36, 19, 9.5, deck.length >= 4 ? '#257A36' : '#8F201A', 1.6, st.INK);
+    gfx.txt(ctx, deck.length + '/6', cntX + 18, trayY + 15.5, 9.5, '#FFFDF5', 'center', false, 900);
+
+    // 6 Active Deck Slots rendered with GFX.drawClashCard
+    const slotCount = 6;
+    const slotAreaX = padX + 12;
+    const slotAreaW = innerW - 24;
+    const slotGap = 5;
+    const slotW = Math.floor((slotAreaW - slotGap * (slotCount - 1)) / slotCount);
+    const slotH = 70;
+    const slotY = trayY + 32;
+
+    for (let s = 0; s < slotCount; s++) {
+      const sx = slotAreaX + s * (slotW + slotGap);
+      const uid = deck[s];
+      const u = uid ? (byId[uid] || allies.find((a) => a.id === uid)) : null;
+
+      if (u) {
+        const isSel = selectedId === u.id;
+        const lv = (S.units && S.units[u.id]) || 1;
+        const star = (S.unitStars && S.unitStars[u.id]) || 1;
+        const img = st.RT.IMG && st.RT.IMG[u.img];
+
+        gfx.drawClashCard(ctx, sx, slotY, slotW, slotH, {
+          compact: true,
+          key: u.img,
+          img: img,
+          cost: u.cost || 3,
+          rarity: rarityKeyOf(u.rarity),
+          nativeDir: u.nativeDir || 'right',
+          facing: 'right',
+          level: lv,
+          star: star,
+          ready: true,
+          selected: isSel,
+          id: 'deck_slot_' + s,
+          cb: () => {
+            unlockAudio();
+            const fx = FX();
+            if (selectedId && selectedId !== u.id) {
+              // Move/swap selected unit into slot s
+              const fromIdx = deck.indexOf(selectedId);
+              if (fromIdx !== -1 && typeof st.moveDeckUnit === 'function') {
+                const step = s > fromIdx ? 1 : -1;
+                let cur = fromIdx;
+                while (cur !== s) {
+                  st.moveDeckUnit(selectedId, step);
+                  cur += step;
+                }
+                playSfx('summon_rare');
+                if (fx) {
+                  fx.burst(sx + slotW / 2, slotY + slotH / 2, '#FFE066', 10, 80);
+                  fx.toast('Urutan dek diubah!', '#FFE078');
+                }
+              }
+              st.RT.selectedDeckId = null;
+            } else if (selectedId === u.id) {
+              // Tap same selected card again -> remove if > 4 cards
+              if (deck.length > 4 && typeof st.toggleDeckUnit === 'function' && st.toggleDeckUnit(u.id)) {
+                playSfx('click');
+                if (fx) fx.toast(u.name + ' dilepas dari dek', '#E9D3A3');
+              } else {
+                playSfx('click');
+                if (fx) fx.toast('Minimal 4 kartu wajib di dek!', '#FF8A80');
+              }
+              st.RT.selectedDeckId = null;
+            } else {
+              playSfx('click');
+              st.RT.selectedDeckId = u.id;
+            }
+          }
+        });
+
+        // Selected highlight ring + reorder indicator
+        if (isSel) {
+          ctx.save();
+          ctx.strokeStyle = '#F5B222';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          gfx.rpath(ctx, sx - 1.5, slotY - 1.5, slotW + 3, slotH + 3, 9);
+          ctx.stroke();
+          ctx.restore();
+
+          // Quick left/right arrow nudge buttons under selected card
+          if (s > 0) {
+            gfx.drawTactileBtn(ctx, sx - 2, slotY + slotH - 17, 22, 17, {
+              style: 'gold', icon: 'arrowL', iconSize: 10, r: 5, lip: 2,
+              id: 'deck_move_l_' + u.id,
+              cb: () => {
+                unlockAudio();
+                if (typeof st.moveDeckUnit === 'function' && st.moveDeckUnit(u.id, -1)) {
+                  playSfx('summon_rare');
+                }
+              }
+            });
+          }
+          if (s < deck.length - 1) {
+            gfx.drawTactileBtn(ctx, sx + slotW - 20, slotY + slotH - 17, 22, 17, {
+              style: 'gold', icon: 'arrowR', iconSize: 10, r: 5, lip: 2,
+              id: 'deck_move_r_' + u.id,
+              cb: () => {
+                unlockAudio();
+                if (typeof st.moveDeckUnit === 'function' && st.moveDeckUnit(u.id, 1)) {
+                  playSfx('summon_rare');
+                }
+              }
+            });
+          }
+        }
+      } else {
+        // Empty deck slot socket
+        gfx.box(ctx, sx, slotY, slotW, slotH, 8, 'rgba(62,37,19,0.16)', 1.5, 'rgba(107,68,38,0.45)');
+        gfx.txt(ctx, '+', sx + slotW / 2, slotY + slotH / 2 - 4, 18, 'rgba(107,68,38,0.55)', 'center', false, 900);
+        gfx.txt(ctx, 'KOSONG', sx + slotW / 2, slotY + slotH / 2 + 12, 6.8, '#786048', 'center', false, 800);
+      }
+    }
+
+    // Concise helper hint at bottom of oak tray
+    const hintText = selectedId
+      ? 'Ketuk kartu lain untuk geser - Ketuk lagi untuk lepas'
+      : 'Ketuk kartu dek untuk geser/lepas (Min 4 - Maks 6)';
+    gfx.txt(ctx, hintText, W / 2, trayY + trayH - 13, 8.2, '#5C3A1E', 'center', false, 800);
+
+    // ---- Bottom Section: 2x3 Collection Grid ----
+    const gridTop = trayY + trayH + 9;
+    const colGap = 10;
+    const rowGap = 8;
+    const cardW = (innerW - colGap) / 2;
+    const bottomLimit = activeLipY - 12;
+    const availH = bottomLimit - gridTop;
+    const cardH = Math.max(132, Math.min(152, Math.floor((availH - rowGap * 2) / 3)));
+
     for (let i = 0; i < allies.length; i++) {
       const u = allies[i];
       const col = i % 2;
       const row = Math.floor(i / 2);
       const x = padX + col * (cardW + colGap);
-      const y = contentTop + row * (cardH + rowGap);
+      const y = gridTop + row * (cardH + rowGap);
       const rar = data.RARITY[u.rarity] || data.RARITY[0];
       const lv = (S.units && S.units[u.id]) || 1;
       const star = (S.unitStars && S.unitStars[u.id]) || 1;
@@ -540,67 +703,102 @@
       const pow = st.unitPow(u, star);
       const hpVal = Math.round(u.hp * pow);
       const atkVal = Math.round(u.dmg * pow);
+      const inDeck = deck.indexOf(u.id) !== -1;
 
-      gfx.drawParchmentCard(ctx, x, y, cardW, cardH, 12, {
-        accent: rar.col,
-        accentW: 2.2,
+      gfx.drawParchmentCard(ctx, x, y, cardW, cardH, 11, {
+        accent: inDeck ? rar.col : '#8A7B68',
+        accentW: inDeck ? 2.4 : 1.8,
         tint: rar.col,
-        tintH: 5,
+        tintH: 4,
         sheen: u.rarity >= 3,
         notches: false,
         shadowY: 3
       });
 
-      // Top rarity pill + Synergy badge
-      gfx.box(ctx, x + 7, y + 9, 54, 15, 7, rar.col, 1.4, st.INK);
-      gfx.txt(ctx, rar.name, x + 34, y + 16.8, 8.2, '#FFFDF5', 'center', false, 900);
-      drawSynergyBadge(ctx, u.synergy, x + cardW - 58, y + 9, 51, 15);
+      // Top-left Elixir crystal cost pill
+      gfx.box(ctx, x + 7, y + 7, 36, 18, 9, '#3B2514', 1.5, st.INK);
+      gfx.drawIcon(ctx, 'elixir', x + 17, y + 16, 13, '#D26BFF');
+      gfx.outlined(ctx, String(u.cost || 3), x + 31, y + 16.5, 10.5, '#FFFFFF', 2.4, st.INK, 'center');
 
-      // Sprite platform + rarity pedestal glow halo for Epic/Mythic + sprite
-      const spriteBaseY = y + cardH - 72;
-      const sx = x + cardW / 2;
+      // Top-right Rarity pill
+      gfx.box(ctx, x + cardW - 56, y + 8, 49, 15, 7, rar.col, 1.3, st.INK);
+      gfx.txt(ctx, rar.name, x + cardW - 31.5, y + 15.8, 7.6, '#FFFDF5', 'center', false, 900);
+
+      // Left sprite frame with pedestal halo for Epic/Mythic
+      const sx = x + 37;
+      const spriteBaseY = y + Math.min(92, cardH - 46);
       if (u.rarity >= 2) {
-        const glowCol = u.rarity >= 3 ? 'rgba(245,178,34,0.42)' : 'rgba(150,84,232,0.34)';
-        const haloR = Math.min(44, cardW * 0.31);
-        const rg = ctx.createRadialGradient(sx, spriteBaseY - 26, 4, sx, spriteBaseY - 26, haloR);
+        const glowCol = u.rarity >= 3 ? 'rgba(245,178,34,0.40)' : 'rgba(150,84,232,0.32)';
+        const rg = ctx.createRadialGradient(sx, spriteBaseY - 22, 3, sx, spriteBaseY - 22, 30);
         rg.addColorStop(0, glowCol);
         rg.addColorStop(1, 'rgba(245,178,34,0)');
         ctx.fillStyle = rg;
         ctx.beginPath();
-        ctx.arc(sx, spriteBaseY - 26, haloR, 0, Math.PI * 2);
+        ctx.arc(sx, spriteBaseY - 22, 30, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = u.rarity >= 3 ? 'rgba(245,178,34,0.65)' : 'rgba(150,84,232,0.55)';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.ellipse(sx, spriteBaseY - 2, 26, 7.5, 0, 0, Math.PI * 2);
-        ctx.stroke();
       } else {
-        gfx.circ(ctx, sx, spriteBaseY - 2, 22, 'rgba(107,68,38,0.12)', 0);
+        gfx.circ(ctx, sx, spriteBaseY - 2, 18, 'rgba(107,68,38,0.12)', 0);
       }
       const img = st.RT.IMG && st.RT.IMG[u.img];
-      gfx.drawSprite(ctx, img, sx, spriteBaseY, Math.min(68, cardH * 0.40), false, 1, {
+      gfx.drawSprite(ctx, img, sx, spriteBaseY, Math.min(54, cardH * 0.38), false, 1, {
         key: u.img,
+        nativeDir: u.nativeDir || 'right',
+        facing: 'right',
         star: star
       });
 
-      // Name + Level
-      gfx.txt(ctx, u.name, x + cardW / 2, y + cardH - 59, 11.8, st.INK, 'center', false, 900);
+      // Right info column: Name, Level, Synergy, HP & ATK
+      const infoX = x + 70;
+      gfx.txt(ctx, u.name, infoX, y + 36, 10.6, st.INK, 'left', false, 900);
+      gfx.txt(ctx, 'Lv.' + lv, infoX, y + 51, 9.4, '#6B4426', 'left', false, 900);
+      drawSynergyBadge(ctx, u.synergy, infoX + 34, y + 43.5, 48, 14);
 
-      // Compact stats line (Lv / HP / ATK)
-      const statY = y + cardH - 44;
-      gfx.box(ctx, x + 8, statY - 8, cardW - 16, 16, 6, 'rgba(107,68,38,0.14)', 1, 'rgba(107,68,38,0.28)');
-      gfx.txt(ctx, 'Lv.' + lv + '  •  HP ' + st.fmt(hpVal) + '  •  ATK ' + st.fmt(atkVal), x + cardW / 2, statY + 0.5, 9, '#472B17', 'center', false, 800);
+      // HP & ATK with icons
+      gfx.drawIcon(ctx, 'shield', infoX + 6, y + 68, 11, '#257A36');
+      gfx.txt(ctx, st.fmt(hpVal), infoX + 15, y + 68.5, 9.5, '#3E2513', 'left', false, 800);
+      gfx.drawIcon(ctx, 'sword', infoX + 52, y + 68, 11, '#DC443A');
+      gfx.txt(ctx, st.fmt(atkVal), infoX + 61, y + 68.5, 9.5, '#3E2513', 'left', false, 800);
 
-      // Tactile Upgrade Button
-      const bw = cardW - 18;
-      const bh = 28;
-      gfx.drawTactileBtn(ctx, x + 9, y + cardH - bh - 7, bw, bh, {
+      // Bottom action row: Toggle Deck pill + Coin Upgrade button
+      const btnY = y + cardH - 35;
+      const btnH = 28;
+      const deckBtnW = 72;
+      const upBtnW = cardW - deckBtnW - 20;
+
+      gfx.drawTactileBtn(ctx, x + 7, btnY, deckBtnW, btnH, {
+        style: inDeck ? 'green' : 'gold',
+        icon: inDeck ? 'check' : 'swap',
+        iconSize: 11,
+        label: inDeck ? 'DI DEK' : 'MASUK',
+        size: 8.8,
+        r: 7,
+        lip: 3,
+        id: 'roster_deck_' + u.id,
+        cb: () => {
+          unlockAudio();
+          const fx = FX();
+          if (typeof st.toggleDeckUnit === 'function') {
+            const ok = st.toggleDeckUnit(u.id);
+            if (ok) {
+              const nowIn = (st.S.deck || []).indexOf(u.id) !== -1;
+              playSfx(nowIn ? 'summon_rare' : 'click');
+              if (st.RT.selectedDeckId === u.id) st.RT.selectedDeckId = null;
+              if (fx) fx.toast(nowIn ? (u.name + ' masuk dek!') : (u.name + ' dilepas'), nowIn ? '#86E89B' : '#FFE078');
+            } else {
+              playSfx('click');
+              if (fx) fx.toast(inDeck ? 'Minimal 4 kartu di dek!' : 'Maksimal 6 kartu di dek!', '#FF8A80');
+            }
+          }
+        }
+      });
+
+      gfx.drawTactileBtn(ctx, x + 7 + deckBtnW + 6, btnY, upBtnW, btnH, {
         style: canBuy ? 'gold' : 'gray',
         icon: 'coin',
-        iconSize: 14,
+        iconSize: 12,
         label: st.fmt(cost),
-        size: 11.5,
-        r: 8,
+        size: 10.5,
+        r: 7,
         lip: 3,
         disabled: !canBuy,
         id: 'roster_up_' + u.id,
@@ -614,8 +812,8 @@
           if (PL() && PL().vibrateShort) PL().vibrateShort('light');
           const fx = FX();
           if (fx) {
-            fx.burst(x + cardW / 2, spriteBaseY - 22, rar.col, 14, 95);
-            fx.floatTxt(x + cardW / 2, spriteBaseY - 40, 'Lv.' + S.units[u.id] + '!', '#FFE066', 14, true);
+            fx.burst(sx, spriteBaseY - 20, rar.col, 14, 95);
+            fx.floatTxt(sx, spriteBaseY - 36, 'Lv.' + S.units[u.id] + '!', '#FFE066', 13, true);
           }
         }
       });
@@ -819,7 +1017,7 @@
     } else if (item.type === 'upgrade') {
       const k = item.upKey || 'mana';
       S.upgrades[k] = (S.upgrades[k] || 0) + 1;
-      msg = 'Mata Air Mana Lv.' + S.upgrades[k] + '!';
+      msg = 'Regen Eliksir Lv.' + S.upgrades[k] + '!';
     } else if (item.type === 'chest') {
       const gMin = item.goldMin || 100;
       const gMax = item.goldMax || 180;
