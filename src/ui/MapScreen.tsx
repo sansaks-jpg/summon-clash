@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { MAPART, MAPART_WIDE } from "../game/art-urls";
 import { CARDS, CHAPTER_SIZE, KINDS, PLAYER_CARDS, UNLOCK_AT, HEROES, HERO_IDS, chapterInfo, chapterOf, getOpponent, type CardId, type LevelKind } from "../game/data";
 import { upgradableCount, type Save } from "../game/save";
+import { challengeFor } from "../game/meta";
 import { sfx } from "../game/audio";
 import { BAR, CardFace, Chest, CloseButton, Gold, Icon, IconButton, NavBar, Portrait, RAIL, type Tab } from "./bits";
 import { useStage } from "./stage";
@@ -414,6 +415,12 @@ export default function MapScreen({ save, onPlay, onTab, onHelp }: { save: Save;
                 </>
               )}
             </div>
+            {challengeFor(sel) && (
+              <div className={`mt-1.5 rounded-xl border-2 border-ink px-2 py-1 text-[13px] ${save.challenges.includes(sel) ? "bg-[#b9d99a]" : "bg-[#ffe9a8]"}`}>
+                <b>★ Tantangan:</b> {challengeFor(sel)!.text}
+                <b>{save.challenges.includes(sel) ? " · selesai" : ` · +${challengeFor(sel)!.gold} emas`}</b>
+              </div>
+            )}
             <button disabled={sel > save.level} onClick={() => onPlay(sel)} className="btn btn-green shine mt-3 w-full py-2 text-2xl">
               {sel > save.level ? `Selesaikan stage ${save.level} dulu` : sel < save.level ? "Main ulang" : "Main"}
             </button>

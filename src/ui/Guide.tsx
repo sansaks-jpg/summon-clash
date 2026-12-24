@@ -91,6 +91,18 @@ const PAGES: { title: string; body: ReactNode }[] = [
       </>
     ),
   },
+  {
+    title: "Arena hidup & Menara",
+    body: (
+      <>
+        <Row icon="coin" title="Goblin Emas">Muncul tiba-tiba. Tumbangkan sebelum kabur untuk emas tambahan.</Row>
+        <Row icon="sword" title="Serbuan dan Murka">Lawan mengirim gelombang, dan mengamuk saat bentengnya tinggal separuh. Sisakan kristal!</Row>
+        <Row icon="star" title="Tantangan stage">Target tambahan berhadiah emas. Ulangi stage lama untuk menuntaskannya.</Row>
+        <Row icon="crown" title="Menara Abadi">Terbuka setelah stage 4. Pilih berkah tiap lantai dan kejar rekor setinggi mungkin.</Row>
+        <Row icon="cards" title="Misi harian">Tiga misi baru tiap hari, plus kalender hadiah.</Row>
+      </>
+    ),
+  },
 ];
 
 export default function Guide({ start = 0, onClose, onPractice }: { start?: number; onClose: () => void; onPractice?: () => void }) {

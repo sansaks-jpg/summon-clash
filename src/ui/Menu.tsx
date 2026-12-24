@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { KEYART, KEYART_WIDE } from "../game/art-urls";
 import { CARDS, CHEST_CROWNS, HEROES, KINDS, PLAYER_CARDS, UNLOCK_AT, chapterInfo, getOpponent, rankFor, type CardId } from "../game/data";
 import { isUnlocked, today, upgradableCount, type Save } from "../game/save";
+import { QUESTS } from "../game/meta";
+import { TOWER_UNLOCK } from "../game/tower";
 import { BAR, CardFace, Chest, Gold, Icon, IconButton, NavBar, Portrait, RAIL, type Tab } from "./bits";
 import { useStage } from "./stage";
 
@@ -9,20 +11,25 @@ interface Props {
   save: Save;
   onPlay: () => void;
   onTab: (t: Tab, focus?: CardId) => void;
-  onDaily: () => void;
+  onQuests: () => void;
+  onTower: () => void;
   onHelp: () => void;
   onSettings: () => void;
   /** ada dialog terbuka: Enter tidak memulai permainan */
   blocked: boolean;
 }
 
-export default function Menu({ save, onPlay, onTab, onDaily, onHelp, onSettings, blocked }: Props) {
+export default function Menu({ save, onPlay, onTab, onQuests, onTower, onHelp, onSettings, blocked }: Props) {
   const { wide } = useStage();
   const opp = getOpponent(save.level);
   const rank = rankFor(save.trophies);
   const nextUnlock = PLAYER_CARDS.find((c) => !isUnlocked(save, c));
   const winsLeft = nextUnlock ? UNLOCK_AT[nextUnlock]! - save.level + 1 : 0;
   const daily = save.lastDaily !== today() && save.level > 1;
+  const quests = save.questDay === today() ? save.quests : [];
+  // ada sesuatu yang menunggu diambil: hadiah harian atau misi yang sudah penuh
+  const alert = daily || quests.some((q) => !q.claimed && q.progress >= QUESTS[q.id].goal);
+  const towerOpen = save.level > TOWER_UNLOCK;
   const hero = HEROES[save.hero];
   const newbie = save.level === 1;
 
@@ -95,16 +102,29 @@ export default function Menu({ save, onPlay, onTab, onDaily, onHelp, onSettings,
   const extras = !newbie && (
     <div className={`flex ${wide ? "gap-2" : "gap-1.5"}`}>
       <button
-        onClick={onDaily}
-        disabled={!daily}
-        className={`btn flex flex-1 items-center justify-center leading-none ${
-          wide ? "h-12 gap-2 text-lg" : "h-10 gap-1.5 text-[15px]"
-        } ${daily ? "btn-parch" : "btn-night"}`}
+        onClick={onQuests}
+        className={`btn flex flex-1 items-center justify-center leading-none ${wide ? "h-12 gap-2 text-lg" : "h-10 gap-1 text-[14px]"} ${alert ? "btn-parch" : "btn-night"}`}
       >
-        <span className={daily ? "bob" : "opacity-50 grayscale"}>
-          <Chest tier="wood" size={wide ? 40 : 32} />
+        <span className={alert ? "bob" : ""}>
+          <Chest tier="wood" size={wide ? 36 : 28} />
         </span>
-        {daily ? "Peti harian" : "Peti: besok"}
+        <span className="text-left">
+          Misi
+          <span className={`num block ${wide ? "text-[12px]" : "text-[11px]"}`}>{quests.length ? `${quests.filter((q) => q.claimed).length}/3` : "baru!"}</span>
+        </span>
+      </button>
+      <button
+        onClick={onTower}
+        disabled={!towerOpen}
+        className={`btn flex flex-1 items-center justify-center leading-none ${wide ? "h-12 gap-2 text-lg" : "h-10 gap-1 text-[14px]"} ${towerOpen ? "btn-blue" : "btn-night"}`}
+      >
+        <Icon name={towerOpen ? "crown" : "lock"} size={wide ? 30 : 22} />
+        <span className="text-left">
+          Menara
+          <span className={`block font-bold ${wide ? "text-[12px]" : "text-[11px]"}`}>
+            {!towerOpen ? `Stage ${TOWER_UNLOCK + 1}` : save.tower ? `Lantai ${save.tower.floor}` : `Rekor ${save.towerBest}`}
+          </span>
+        </span>
       </button>
       <button
         onClick={() => onTab("cards")}

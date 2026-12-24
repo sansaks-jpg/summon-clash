@@ -10,7 +10,7 @@ export type CardId =
   | "cat" | "trio" | "owl" | "golem" | "fox" | "meteor" | "dragon" | "freeze" | "lion"
   | "mouse" | "turtle" | "rabbit" | "frog" | "bee" | "rhino"
   | "goblins" | "gobRunner" | "archer" | "orc" | "shaman" | "ogre" | "boss"
-  | "bats" | "wolf" | "shroom" | "troll" | "necro" | "minion";
+  | "bats" | "wolf" | "shroom" | "troll" | "necro" | "minion" | "loot";
 
 export interface UnitStats {
   sprite: Sprite;
@@ -66,109 +66,109 @@ export const CARDS: Record<CardId, Card> = {
     id: "cat", name: "Ksatria", cost: 3, icon: "cat", role: "Petarung jarak dekat",
     good: "Pemanah", bad: "Naga, gerombolan",
     lore: "Kucing berbaju zirah ini dulu penjaga lumbung ikan kerajaan yang kelewat rajin. Kumisnya yang selalu rapi menjadi sumber keberanian sekaligus gengsi di medan perang. Ia tak takut pedang, tapi jangan sekali-kali mengarahkan sinar laser ke kakinya.",
-    unit: { sprite: "cat", count: 1, hp: 270, dmg: 52, cd: 1.0, range: 22, speed: 26, size: 68 },
+    unit: { sprite: "cat", count: 1, hp: 300, dmg: 58, cd: 1.0, range: 22, speed: 26, size: 68 },
   },
   trio: {
     id: "trio", name: "Trio Kucing", cost: 3, icon: "cat", role: "3 prajurit kecil",
     good: "Orc, Raja Singa", bad: "Serangan area",
     lore: "Tiga bersaudara yang diusir dari dapur istana gara-gara mencuri ikan goreng sambil berformasi. Mereka mungkin kecil dan ribut, namun kompaknya mengalahkan pasukan pengawal raja. Satu musuh besar? Santapan empuk untuk enam cakar mereka!",
-    unit: { sprite: "cat", count: 3, hp: 85, dmg: 27, cd: 0.9, range: 18, speed: 31, size: 48 },
+    unit: { sprite: "cat", count: 3, hp: 102, dmg: 33, cd: 0.9, range: 18, speed: 31, size: 48 },
   },
   owl: {
     id: "owl", name: "Pemanah", cost: 3, icon: "owl", role: "Jarak jauh",
     good: "Tank (dari belakang)", bad: "Diserbu dari dekat",
     lore: "Burung hantu berjubah hijau yang konon tak pernah berkedip saat membidik mangsa—atau saat mengincar katering perkemahan. Matanya setajam elang, terutama kalau melihat musuh yang lamban dari belakang barisan. Tolong lindungi dia dari jarak dekat, sebab bulu halusnya gampang kusut.",
-    unit: { sprite: "owl", count: 1, hp: 125, dmg: 48, cd: 1.05, range: 108, speed: 23, size: 68, ranged: "arrow" },
+    unit: { sprite: "owl", count: 1, hp: 90, dmg: 33, cd: 1.05, range: 102, speed: 23, size: 68, ranged: "arrow" },
   },
   golem: {
     id: "golem", name: "Golem", cost: 5, icon: "golem", role: "Hanya gebuk benteng",
     good: "Jadi tameng", bad: "Dikeroyok",
     lore: "Raksasa batu yang bangun tidur hanya demi satu tujuan: mengetuk pintu benteng lawan dengan sangat keras. Ia hampir tak peduli pada pasukan kecil yang mencakar betisnya seperti nyamuk. Langkahnya memang santai, tapi kalau sudah sampai, tembok mana pun bakal menangis.",
-    unit: { sprite: "golem", count: 1, hp: 920, dmg: 105, cd: 1.6, range: 22, speed: 17, size: 90, siege: true },
+    unit: { sprite: "golem", count: 1, hp: 1030, dmg: 118, cd: 1.6, range: 22, speed: 17, size: 90, siege: true },
   },
   fox: {
-    id: "fox", name: "Rubah Es", cost: 4, icon: "fox", role: "Area + memperlambat",
+    id: "fox", name: "Rubah Es", cost: 5, icon: "fox", role: "Area + memperlambat",
     good: "Gerombolan", bad: "Orc, Ogre",
     lore: "Penyihir berbulu lembut dari puncak gunung salju yang hobi mendinginkan kepala—dan kaki—semua lawan sekaligus. Satu kibasan ekornya mengubah serbuan gerombolan yang garang jadi patung es yang berjalan lamban. Jangan tanya bagaimana ia membuat es serut di tengah padang gurun.",
-    unit: { sprite: "fox", count: 1, hp: 175, dmg: 36, cd: 1.4, range: 90, speed: 22, size: 72, splash: 36, slow: 1.6, ranged: "ice" },
+    unit: { sprite: "fox", count: 1, hp: 150, dmg: 31, cd: 1.4, range: 90, speed: 22, size: 72, splash: 36, slow: 1.6, ranged: "ice" },
   },
   meteor: {
     id: "meteor", name: "Meteor", cost: 4, icon: "meteor", role: "Mantra: ledakan area",
     good: "Pemanah, gerombolan", bad: "Tank tebal",
     lore: "Batu angkasa membara yang dipanggil pakai mantra rahasia—atau karena penyihir kerajaan salah mengetuk teleskop. Begitu jatuh dari langit, gerombolan musuh langsung bubar jadi abu dan tanda tanya. Pastikan sasaranmu tak sedang lari cepat sebelum ia mendarat!",
-    spell: { kind: "meteor", radius: 52, dmg: 190, delay: 0.8 },
+    spell: { kind: "meteor", radius: 52, dmg: 205, delay: 0.8 },
   },
   dragon: {
-    id: "dragon", name: "Naga Api", cost: 5, icon: "dragon", role: "Terbang + area",
+    id: "dragon", name: "Naga Api", cost: 6, icon: "dragon", role: "Terbang + area",
     good: "Semua petarung dekat", bad: "Pemanah",
     lore: "Penguasa langit bersisik merah yang menganggap barisan prajurit darat seperti sate siap panggang. Ia terbang anggun sambil menyemburkan api, lalu mengeluh kalau tenggorokannya kering. Untung saja ia lupa caranya melawan pemanah yang bersembunyi di kejauhan.",
-    unit: { sprite: "dragon", count: 1, hp: 390, dmg: 62, cd: 1.4, range: 62, speed: 24, size: 86, splash: 34, flying: true, ranged: "fire" },
+    unit: { sprite: "dragon", count: 1, hp: 330, dmg: 48, cd: 1.4, range: 62, speed: 24, size: 86, splash: 34, flying: true, ranged: "fire" },
   },
   freeze: {
-    id: "freeze", name: "Beku", cost: 3, icon: "freeze", role: "Mantra: bekukan 3 detik",
+    id: "freeze", name: "Beku", cost: 2, icon: "freeze", role: "Mantra: bekukan 3,6 detik",
     good: "Dorongan besar", bad: "Damage kecil",
     lore: "Hawa dingin seketika yang bikin musuh paling garang sekalipun mendadak berpose seperti patung taman. Kerusakan langsungnya memang geli-geli, tapi tiga detik tanpa gerak sudah cukup untuk membalikkan keadaan. Efek samping: membuat gigi lawan bergemeletuk merdu.",
-    spell: { kind: "freeze", radius: 66, dmg: 35, delay: 0.35, freeze: 3 },
+    spell: { kind: "freeze", radius: 66, dmg: 68, delay: 0.35, freeze: 3.6 },
   },
   lion: {
-    id: "lion", name: "Raja Singa", cost: 6, icon: "lion", role: "Pahlawan berat",
+    id: "lion", name: "Raja Singa", cost: 7, icon: "lion", role: "Pahlawan berat",
     good: "Orc, pemanah", bad: "Gerombolan",
     lore: "Bangsawan berzirah emas dengan surai paling berkilau di seluruh Lembah Hijau. Setiap ayunan pedang besarnya menyapu beberapa lawan sekaligus, lengkap dengan gaya yang layak dipahat jadi patung. Ia hanya sedikit kewalahan kalau dikeroyok pasukan kecil yang tak tahu tata krama.",
-    unit: { sprite: "lion", count: 1, hp: 820, dmg: 130, cd: 1.25, range: 28, speed: 21, size: 96, splash: 26 },
+    unit: { sprite: "lion", count: 1, hp: 685, dmg: 78, cd: 1.25, range: 28, speed: 21, size: 96, splash: 26 },
   },
 
   mouse: {
-    id: "mouse", name: "Tikus Bom", cost: 3, icon: "mouse", role: "Berlari lalu MELEDAK",
+    id: "mouse", name: "Tikus Bom", cost: 2, icon: "mouse", role: "Berlari lalu MELEDAK",
     good: "Gerombolan, benteng", bad: "Pemanah",
     lore: "Kurir paling antusias di kerajaan yang selalu membawa paket 'kejutan' bertanda bahaya. Ia berlari secepat angin demi mengantar ledakan tepat di depan hidung musuh atau gerbang benteng. Sayang, sifatnya yang ceroboh bikin ia jarang sempat membaca tanda terima.",
-    unit: { sprite: "mouse", count: 1, hp: 120, dmg: 0, cd: 1, range: 20, speed: 42, size: 60, explode: { radius: 46, dmg: 210 } },
+    unit: { sprite: "mouse", count: 1, hp: 114, dmg: 0, cd: 1, range: 20, speed: 42, size: 60, explode: { radius: 46, dmg: 228 } },
   },
   turtle: {
     id: "turtle", name: "Penyu Perisai", cost: 4, icon: "turtle", role: "Tameng: tahan panah",
     good: "Pemanah, sihir", bad: "Damage-nya kecil",
     lore: "Veteran berkepala dingin dengan tempurung berlapis baja yang lebih keras dari kritik ibu mertua. Hujan panah musuh cuma terdengar seperti ketukan rintik hujan di atas punggungnya. Jalannya memang santai, tapi kesabarannya sanggup menghabiskan semua anak panah lawan.",
-    unit: { sprite: "turtle", count: 1, hp: 700, dmg: 34, cd: 1.3, range: 22, speed: 20, size: 74, armor: 0.6 },
+    unit: { sprite: "turtle", count: 1, hp: 580, dmg: 30, cd: 1.3, range: 22, speed: 20, size: 74, armor: 0.5 },
   },
   rabbit: {
     id: "rabbit", name: "Kelinci Tombak", cost: 2, icon: "rabbit", role: "Murah dan lincah",
     good: "Pemanah, dukun", bad: "Petarung berat",
     lore: "Prajurit bertelinga panjang yang bergerak lebih cepat daripada gosip di pasar desa. Dengan tombak bambu andalan dan ongkos sewa ramah kantong, ia gemar menyelinap untuk mengejutkan pemanah dan dukun. Asal jangan disuruh adu otot dengan petarung kelas berat.",
-    unit: { sprite: "rabbit", count: 1, hp: 150, dmg: 36, cd: 0.85, range: 34, speed: 40, size: 66 },
+    unit: { sprite: "rabbit", count: 1, hp: 180, dmg: 45, cd: 0.85, range: 34, speed: 40, size: 66 },
   },
   frog: {
     id: "frog", name: "Kodok Tabib", cost: 4, icon: "frog", role: "Menyembuhkan kawan",
     good: "Serangan area", bad: "Diserbu sendirian",
     lore: "Tabib rawa yang lebih suka membagikan ramuan herbal hangat daripada ikut beradu pedang. Suara 'krook' merdunya konon ampuh menutup luka kawan di sekitarnya—sekaligus bikin lawan sedikit bingung. Jangan tinggalkan ia sendirian di garis depan, sebab ia bukan petarung sejati.",
-    unit: { sprite: "frog", count: 1, hp: 220, dmg: 22, cd: 1.3, range: 76, speed: 22, size: 68, ranged: "ice", heal: { amount: 45, radius: 80, every: 2.2 } },
+    unit: { sprite: "frog", count: 1, hp: 240, dmg: 24, cd: 1.3, range: 76, speed: 22, size: 68, ranged: "ice", heal: { amount: 49, radius: 80, every: 2.2 } },
   },
   bee: {
     id: "bee", name: "Regu Lebah", cost: 3, icon: "bee", role: "3 lebah terbang",
     good: "Golem, Orc", bad: "Pemanah, area",
     lore: "Tiga prajurit mini bersayap yang menganggap semua raksasa darat sebagai bunga berukuran jumbo. Dengungan mereka bikin Golem dan Orc kebingungan menepis udara kosong. Satu tepukan serangan area memang berbahaya, tapi sebelum itu mereka siap menyengat habis-habisan!",
-    unit: { sprite: "bee", count: 3, hp: 62, dmg: 20, cd: 0.8, range: 18, speed: 34, size: 46, flying: true },
+    unit: { sprite: "bee", count: 3, hp: 67, dmg: 23, cd: 0.8, range: 18, speed: 34, size: 46, flying: true },
   },
   rhino: {
     id: "rhino", name: "Badak Seruduk", cost: 5, icon: "rhino", role: "Seruduk 2,5x damage",
     good: "Pemanah, dukun", bad: "Gerombolan",
     lore: "Begitu cula baja ini mendapat ancang-ancang, tak ada rem yang sanggup menghentikannya di seluruh arena. Benturan pertamanya menghantam dengan kekuatan berlipat ganda, membuat barisan belakang musuh langsung kocar-kacir. Kelemahan utamanya hanyalah satu: ia susah berbelok kalau dikeroyok.",
-    unit: { sprite: "rhino", count: 1, hp: 620, dmg: 74, cd: 1.2, range: 24, speed: 25, size: 86, charge: 2.5 },
+    unit: { sprite: "rhino", count: 1, hp: 510, dmg: 55, cd: 1.2, range: 24, speed: 25, size: 86, charge: 2.5 },
   },
 
   // ---- Pasukan musuh ----
   gobRunner: {
     id: "gobRunner", name: "Goblin", cost: 2, icon: "goblin", role: "Cepat", good: "", bad: "",
     lore: "Makhluk hijau bertelinga lancip yang selalu berlari seolah baru saja mencuri sendok emas dari istana. Ia tak suka berlama-lama bertarung dan lebih senang menyerbu dengan gaya tak sopan. Kalau ada suara langkah kaki buru-buru, hampir pasti ulah si satu ini.",
-    unit: { sprite: "goblin", count: 1, hp: 165, dmg: 38, cd: 0.9, range: 20, speed: 36, size: 58 },
+    unit: { sprite: "goblin", count: 1, hp: 204, dmg: 47, cd: 0.9, range: 20, speed: 36, size: 58 },
   },
   goblins: {
     id: "goblins", name: "Gerombolan Goblin", cost: 3, icon: "goblin", role: "3 goblin", good: "", bad: "",
     lore: "Satu goblin sudah cukup bikin pusing, apalagi tiga sekaligus yang tak pernah sepakat siapa pemimpinnya. Mereka membawa pentungan kayu bekas dan semangat tinggi untuk mengeroyok siapa saja yang lewat. Beri mereka satu mantra area, langsung berubah jadi cerita lucu.",
-    unit: { sprite: "goblin", count: 3, hp: 85, dmg: 27, cd: 0.95, range: 18, speed: 30, size: 50 },
+    unit: { sprite: "goblin", count: 3, hp: 108, dmg: 34, cd: 0.95, range: 18, speed: 30, size: 50 },
   },
   archer: {
     id: "archer", name: "Pemanah Tulang", cost: 3, icon: "skel", role: "Jarak jauh", good: "", bad: "",
     lore: "Meski tubuhnya tinggal rangka, akurasi bidikannya masih setajam masa mudanya dulu. Ia berdiri santai di barisan belakang sambil menembakkan panah gelap tanpa pernah lelah menarik napas. Untung saja ia lupa caranya mengelak begitu didekati.",
-    unit: { sprite: "skel", count: 1, hp: 125, dmg: 46, cd: 1.1, range: 108, speed: 22, size: 70, ranged: "dark" },
+    unit: { sprite: "skel", count: 1, hp: 90, dmg: 33, cd: 1.1, range: 108, speed: 22, size: 70, ranged: "dark" },
   },
   shaman: {
     id: "shaman", name: "Dukun Tulang", cost: 4, icon: "skel", role: "Serangan area", good: "", bad: "",
@@ -178,12 +178,12 @@ export const CARDS: Record<CardId, Card> = {
   orc: {
     id: "orc", name: "Orc Baja", cost: 4, icon: "orc", role: "Petarung berat", good: "", bad: "",
     lore: "Prajurit berotot baja yang sarapannya berupa batu kali dan secangkir kopi pahit. Ia berjalan mantap di garis depan sambil mengayunkan senjata berat yang bikin tanah bergetar. Jangan ajak ia adu panco kecuali kau membawa pasukan bantuan.",
-    unit: { sprite: "orc", count: 1, hp: 540, dmg: 82, cd: 1.25, range: 24, speed: 20, size: 80 },
+    unit: { sprite: "orc", count: 1, hp: 465, dmg: 70, cd: 1.25, range: 24, speed: 20, size: 80 },
   },
   ogre: {
     id: "ogre", name: "Orc Pendobrak", cost: 5, icon: "orc", role: "Hanya gebuk benteng", good: "", bad: "",
     lore: "Raksasa keras kepala yang hanya punya satu hobi: menghancurkan tembok dan pintu benteng. Ia sengaja mengabaikan semua pasukan kecil karena menganggap mereka tak sepadan dengan tenaga besarnya. Kalau dibiarkan lewat, bentengmu bakal direnovasi paksa.",
-    unit: { sprite: "orc", count: 1, hp: 900, dmg: 100, cd: 1.6, range: 22, speed: 18, size: 94, siege: true },
+    unit: { sprite: "orc", count: 1, hp: 990, dmg: 110, cd: 1.6, range: 22, speed: 18, size: 94, siege: true },
   },
   boss: {
     id: "boss", name: "Raja Iblis", cost: 7, icon: "boss", role: "Bos", good: "", bad: "",
@@ -193,32 +193,37 @@ export const CARDS: Record<CardId, Card> = {
   bats: {
     id: "bats", name: "Kelelawar", cost: 3, icon: "bat", role: "Terbang", good: "", bad: "",
     lore: "Tiga penghuni gua yang baru bangun tidur dan langsung kesal karena sinarmu terlalu terang. Mereka terbang berkerumun dan menggigit cepat pasukan darat yang tak bisa mendongak. Satu panah atau sihir es biasanya cukup membuat mereka kembali ke langit-langit.",
-    unit: { sprite: "bat", count: 3, hp: 55, dmg: 18, cd: 0.85, range: 18, speed: 32, size: 48, flying: true },
+    unit: { sprite: "bat", count: 3, hp: 70, dmg: 23, cd: 0.85, range: 18, speed: 32, size: 48, flying: true },
   },
   wolf: {
     id: "wolf", name: "Serigala", cost: 3, icon: "wolf", role: "Penyeruduk", good: "", bad: "",
     lore: "Pemburu berbulu kelabu yang menganggap garis depan musuh sebagai lintasan lari pagi. Begitu ia memacu kecepatan, taring pertamanya menerjang dengan tenaga ganda yang mengejutkan. Hadang sebelum ia sempat berancang-ancang, atau bersiaplah mundur selangkah!",
-    unit: { sprite: "wolf", count: 1, hp: 240, dmg: 38, cd: 0.95, range: 22, speed: 32, size: 68, charge: 2 },
+    unit: { sprite: "wolf", count: 1, hp: 280, dmg: 44, cd: 0.95, range: 22, speed: 32, size: 68, charge: 2 },
   },
   shroom: {
-    id: "shroom", name: "Jamur Meledak", cost: 3, icon: "shroom", role: "Meledak", good: "", bad: "",
+    id: "shroom", name: "Jamur Meledak", cost: 2, icon: "shroom", role: "Meledak", good: "", bad: "",
     lore: "Jamur rawa yang terlihat menggemaskan sampai kau sadar ia sedang menahan bersin sebesar meriam. Ia berjalan mendekat dengan polosnya, lalu meledak begitu saja di tengah kerumunan. Jangan pernah mengumpulkannya bersama pasukanmu dalam satu titik!",
-    unit: { sprite: "shroom", count: 1, hp: 170, dmg: 0, cd: 1, range: 20, speed: 30, size: 60, explode: { radius: 46, dmg: 180 } },
+    unit: { sprite: "shroom", count: 1, hp: 190, dmg: 0, cd: 1, range: 20, speed: 30, size: 60, explode: { radius: 46, dmg: 202 } },
   },
   troll: {
-    id: "troll", name: "Troll Rawa", cost: 5, icon: "troll", role: "Pulih sendiri", good: "", bad: "",
+    id: "troll", name: "Troll Rawa", cost: 6, icon: "troll", role: "Pulih sendiri", good: "", bad: "",
     lore: "Penjaga rawa bertubuh lumut yang punya bakat ajaib: luka goresnya menutup sendiri sambil ia menguap. Kalau dibiarkan bertarung terlalu lama, usahamu terasa seperti menimba air dengan saringan. Serang dengan cepat dan kompak agar tak memberinya waktu istirahat!",
-    unit: { sprite: "troll", count: 1, hp: 720, dmg: 78, cd: 1.5, range: 26, speed: 18, size: 96, splash: 24, regen: 18 },
+    unit: { sprite: "troll", count: 1, hp: 580, dmg: 56, cd: 1.5, range: 26, speed: 18, size: 96, splash: 24, regen: 18 },
   },
   necro: {
     id: "necro", name: "Pemanggil Arwah", cost: 5, icon: "necro", role: "Memanggil kerangka", good: "", bad: "",
     lore: "Penyihir gelap yang tak suka pergi sendirian ke mana pun—bahkan ke pertempuran. Setiap beberapa detik ia memanggil kerangka baru untuk menemani dan menghalangi jalanmu. Singkirkan sang pemanggil lebih dulu sebelum pesta tulangnya makin ramai!",
-    unit: { sprite: "necro", count: 1, hp: 240, dmg: 30, cd: 1.4, range: 90, speed: 17, size: 82, ranged: "dark", summon: 5.5 },
+    unit: { sprite: "necro", count: 1, hp: 285, dmg: 36, cd: 1.4, range: 90, speed: 17, size: 82, ranged: "dark", summon: 5.5 },
   },
   minion: {
     id: "minion", name: "Kerangka", cost: 1, icon: "skel", role: "Panggilan", good: "", bad: "",
     lore: "Prajurit tulang panggilan yang selalu bersemangat meski belum tentu ingat apa tugasnya. Ia memang rapuh dan murah meriah, tetapi cukup ampuh untuk mengalihkan pukulan musuh besar. Di balik suara gemeretaknya, ia cuma ingin jadi bagian dari tim.",
     unit: { sprite: "skel", count: 1, hp: 60, dmg: 18, cd: 1, range: 18, speed: 30, size: 46 },
+  },
+  loot: {
+    id: "loot", name: "Goblin Emas", cost: 0, icon: "goblin", role: "Buruan", good: "", bad: "",
+    lore: "Ia membawa karung emas dan tidak berniat berbagi.",
+    unit: { sprite: "goblin", count: 1, hp: 210, dmg: 0, cd: 1, range: 0, speed: 26, size: 62 },
   },
 };
 
@@ -271,7 +276,7 @@ export const HEROES: Record<HeroId, Hero> = {
 export const HERO_IDS = Object.keys(HEROES) as HeroId[];
 
 export interface Modifier {
-  id: "none" | "flood" | "glass" | "fury";
+  id: "none" | "flood" | "glass" | "fury" | "meteor" | "drought";
   name: string;
   desc: string;
 }
@@ -279,6 +284,8 @@ export const MODIFIERS: Record<Modifier["id"], Modifier> = {
   none: { id: "none", name: "Pertempuran Biasa", desc: "Tidak ada aturan khusus." },
   flood: { id: "flood", name: "Kristal Deras", desc: "Kristal kedua pihak terisi 40% lebih cepat." },
   glass: { id: "glass", name: "Benteng Retak", desc: "HP kedua benteng berkurang 35%." },
+  meteor: { id: "meteor", name: "Hujan Meteor", desc: "Meteor liar jatuh berkala dan melukai siapa saja." },
+  drought: { id: "drought", name: "Paceklik", desc: "Mulai dengan banyak kristal, tapi pengisiannya lambat." },
   fury: { id: "fury", name: "Bulan Merah", desc: "Semua pasukan bergerak dan menyerang lebih cepat." },
 };
 
@@ -301,6 +308,10 @@ export interface Opponent {
   chapter: number;
   duration: number;
   feats: { miners: boolean; stance: boolean; altar: boolean; crates: boolean };
+  /** detik saat gelombang serbuan datang */
+  surges: number[];
+  /** panglima mengamuk saat bentengnya tinggal separuh */
+  enrage: boolean;
 }
 
 export type LevelKind = "normal" | "rush" | "bounty" | "elite" | "boss";
@@ -370,12 +381,18 @@ export function getOpponent(level: number): Opponent {
   const isBoss = kind === "boss";
   const slot = (level - 1 - Math.floor((level - 1) / CHAPTER_SIZE)) % ROTATION.length;
   const c = isBoss ? BOSS : ROTATION[slot];
+  // Babak 4, 7, dan 8 punya aturan khusus yang bergiliran supaya tiap bab terasa beda
+  const rules: Modifier["id"][] = ["fury", "glass", "meteor", "drought"];
+  const chapterIdx = chapterOf(level) - 1;
   const special: Modifier["id"] =
-    kind === "rush" ? "flood" : level > 3 && (pos === 4 || pos === 8) ? (level % 2 ? "fury" : "glass") : "none";
+    kind === "rush" ? "flood"
+    : level > 3 && (pos === 4 || pos === 8) ? rules[(chapterIdx * 2 + (pos === 8 ? 1 : 0)) % 4]
+    : level > 10 && pos === 7 ? rules[(chapterIdx + 1) % 4]
+    : "none";
 
   // Kurva gigi gergaji: naik pelan, memuncak di Elit/Bos, lalu ada babak "napas".
-  const base = level === 1 ? 0.75 : level === 2 ? 0.92 : Math.min(2.05, 1.08 + Math.min(level - 3, 17) * 0.017 + Math.max(0, level - 20) * 0.012);
-  const wave = kind === "elite" ? 0.06 : kind === "bounty" ? -0.05 : pos === 1 && level > 1 ? -0.07 : isBoss ? -0.04 : 0;
+  const base = level === 1 ? 0.75 : level === 2 ? 0.95 : Math.min(2.4, 1.18 + Math.min(level - 3, 17) * 0.023 + Math.max(0, level - 20) * 0.008);
+  const wave = kind === "elite" ? 0.07 : kind === "bounty" ? -0.07 : pos === 1 && level > 1 ? -0.1 : isBoss ? (level === 10 ? -0.15 : -0.12) : 0;
   const hp = level === 1 ? 1500 : 1900 + Math.min(level, 40) * 55;
 
   return {
@@ -396,6 +413,8 @@ export function getOpponent(level: number): Opponent {
     castleHp: Math.round(hp * (kind === "rush" ? 0.65 : isBoss ? 1.05 : 1)),
     duration: kind === "rush" ? 110 : isBoss ? 180 : 150,
     feats: { miners: level >= 2, stance: level >= 2, altar: level >= 3, crates: level >= 4 || kind === "bounty" },
+    surges: level < 6 || kind === "rush" || kind === "bounty" ? [] : level < 12 ? [65] : [50, 105],
+    enrage: level >= 5 && kind !== "rush",
   };
 }
 

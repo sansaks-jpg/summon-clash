@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { BG, BG_WIDE } from "./game/assets";
 import { music, setAudio, uiClick, unlockAudio } from "./game/audio";
-import { applyResult, claimDaily, claimPending, loadSave, resetSave, storeSave, type Reward, type Save } from "./game/save";
+import { applyExtras, applyResult, applyTower, claimDaily, claimPending, claimQuest, fleeTower, loadSave, pickRelic, refreshQuests, resetSave, startTower, storeSave, type Reward, type Save } from "./game/save";
+import Quests from "./ui/Quests";
+import Tower from "./ui/Tower";
 import Battle, { type BattleSummary } from "./ui/Battle";
 import Deck from "./ui/Deck";
 import Guide, { GUIDE_STAGES } from "./ui/Guide";
@@ -16,7 +18,8 @@ import { StageContext, measureStage } from "./ui/stage";
 
 type Screen =
   | { name: Tab; focus?: CardId }
-  | { name: "battle"; key: number; level: number; practice?: boolean }
+  | { name: "battle"; key: number; level: number; practice?: boolean; tower?: boolean }
+  | { name: "tower" }
   | { name: "result"; summary: BattleSummary; reward: Reward };
 
 export default function App() {
@@ -25,6 +28,7 @@ export default function App() {
   const [claiming, setClaiming] = useState(false);
   const [guide, setGuide] = useState<number | null>(null);
   const [settings, setSettings] = useState(false);
+  const [quests, setQuests] = useState(false);
   const [stage, setStage] = useState(measureStage);
 
   useEffect(() => {
@@ -66,6 +70,11 @@ export default function App() {
     setSettings(false);
     go({ name: "battle", key: Date.now(), level: 1, practice: true });
   };
+  const climb = () => go({ name: "battle", key: Date.now(), level: save.level, tower: true });
+  const openTower = () => {
+    setSave(startTower);
+    go({ name: "tower" });
+  };
   const tab = (name: Tab, focus?: CardId) => go({ name, focus });
   const toggle = (k: "music" | "sound") => setSave((s) => ({ ...s, [k]: !s[k] }));
 
@@ -86,11 +95,18 @@ export default function App() {
               save={save}
               onPlay={() => play(save.level)}
               onTab={tab}
-              onDaily={() => setSave(claimDaily(save))}
+              onQuests={() => {
+                setSave(refreshQuests);
+                setQuests(true);
+              }}
+              onTower={openTower}
               onHelp={() => setGuide(0)}
               onSettings={() => setSettings(true)}
-              blocked={guide !== null || settings}
+              blocked={guide !== null || settings || quests}
             />
+          )}
+          {screen.name === "tower" && (
+            <Tower save={save} onFight={climb} onPick={(id) => setSave((s) => pickRelic(s, id))} onBack={() => tab("home")} />
           )}
           {screen.name === "map" && <MapScreen save={save} onPlay={play} onTab={tab} onHelp={() => setGuide(GUIDE_STAGES)} />}
           {screen.name === "cards" && <Deck save={save} focus={screen.focus} onChange={setSave} onTab={tab} />}
@@ -105,11 +121,20 @@ export default function App() {
               practice={screen.practice}
               onHelp={() => setGuide(1)}
               onTipSeen={(level) => setSave((s) => ({ ...s, tips: [...s.tips, level] }))}
+              tower={screen.tower}
               onRestart={() => (screen.practice ? practice() : play(screen.level))}
               onTutorialDone={() => setSave((s) => ({ ...s, tutorialDone: true }))}
-              onExit={() => tab("home")}
+              onExit={() => {
+                if (screen.tower) {
+                  setSave(fleeTower);
+                  go({ name: "tower" });
+                } else tab("home");
+              }}
               onEnd={(summary) => {
-                const { save: next, reward } = applyResult(save, summary.winner, summary.crowns, summary.level);
+                const stats = { ...summary, won: summary.winner === 1 };
+                // latihan ulang dari menu tidak memberi hadiah
+                const main = summary.tower ? applyTower(save, stats) : applyResult(save, summary.winner, summary.crowns, summary.level);
+                const { save: next, reward } = applyExtras(main.save, stats, summary.level, main.reward);
                 setSave({ ...next, tutorialDone: true });
                 setClaiming(false);
                 setScreen({ name: "result", summary, reward });
@@ -122,13 +147,16 @@ export default function App() {
               summary={screen.summary}
               reward={screen.reward}
               onClaim={() => setClaiming(true)}
-              onNext={() => play(save.level)}
-              onRetry={() => play(screen.summary.level)}
+              onNext={() => (screen.summary.tower ? go({ name: "tower" }) : play(save.level))}
+              onRetry={() => (screen.summary.tower ? openTower() : play(screen.summary.level))}
               onMap={() => tab("map")}
               onCards={() => tab("cards")}
             />
           )}
           {showRewards && <Rewards save={save} onClaim={(choice) => setSave(claimPending(save, choice))} />}
+          {quests && !showRewards && (
+            <Quests save={save} onClaim={(i) => setSave((s) => claimQuest(s, i))} onDaily={() => setSave(claimDaily)} onClose={() => setQuests(false)} />
+          )}
           {settings && (
             <Settings
               save={save}

@@ -254,6 +254,7 @@ function drawUnit(c: C2D, u: Unit, T: number) {
   ellipse(c, 0, 0, box * 0.26, box * 0.085);
   c.stroke();
 
+  if (u.card === "loot") glow(c, 0, -box * 0.3, box * 0.75, "#ffd23f", 0.6 + Math.sin(T * 8) * 0.2);
   if (u.elite) glow(c, 0, -box * 0.3, box * 0.6, "#ffcc3a", 0.35 + Math.sin(T * 6) * 0.1);
   if (u.buff > 0 || (u.s.charge && u.run > 1.2)) glow(c, 0, -box * 0.2, box * 0.5, u.buff > 0 ? "#ffb62b" : "#ffffff", 0.4);
 
@@ -304,6 +305,7 @@ function drawUnit(c: C2D, u: Unit, T: number) {
   c.restore();
 
   const top = -u.s.size * 0.93 - lift - (u.id % 3) * 3;
+  if (u.card === "loot") outlined(c, "$ HARTA", 0, top - 8 + Math.sin(T * 6) * 3, 14, "#ffdc55");
   if (u.elite) outlined(c, "★ ELIT", 0, top - 8 + Math.sin(T * 4) * 2, 13, "#ffdc55");
   if (u.hp < u.max) {
     const w = Math.max(24, u.s.size * 0.5);

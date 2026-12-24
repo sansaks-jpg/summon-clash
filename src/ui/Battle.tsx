@@ -4,6 +4,9 @@ import {
   ELITE_CHARGE, LANE_Y, MINER_BONUS, MINER_COST, STANCE_CD, collectCrate, createMatch, crownsFor, hireMiner,
   incomeMul, playCard, setStance, step, useUlti, type Lane, type Match, type Stance,
 } from "../game/engine";
+import { challengeFor } from "../game/meta";
+import { towerOpponent } from "../game/tower";
+import { RELICS } from "../game/relics";
 import { battleView, consumeEvents, createFx, draw, toScreenX, toScreenY, toWorld, updateFx, type Aim } from "../game/render";
 import { dimMusic, duck, music, sfx } from "../game/audio";
 import { playEvent } from "../game/battle-audio";
@@ -23,6 +26,10 @@ export interface BattleSummary {
   time: number;
   level: number;
   combo: number;
+  ulti: number;
+  loot: number;
+  played: number;
+  tower: boolean;
 }
 
 interface Props {
@@ -39,23 +46,30 @@ interface Props {
   onTipSeen: (level: number) => void;
   /** latihan diulang dari menu */
   practice?: boolean;
+  /** bertarung di Menara Abadi */
+  tower?: boolean;
 }
 
 // 0 pilih kartu, 1 pilih jalur, 2 tonton, 3 hadang, 4 tonton, 5 penjelasan, 6 selesai
 type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
-export default function Battle({ level, save, onToggle, onVolume, onTutorialDone, onEnd, onRestart, onSpeed, onExit, onHelp, onTipSeen, practice }: Props) {
+export default function Battle({ level, save, onToggle, onVolume, onTutorialDone, onEnd, onRestart, onSpeed, onExit, onHelp, onTipSeen, practice, tower }: Props) {
   const stage = useStage();
   const stageRef = useRef(stage);
   stageRef.current = stage;
   const { wide } = stage;
   const dockH = wide ? 178 : 222;
-  const tutorial = useRef(practice || (!save.tutorialDone && level === 1));
+  const tutorial = useRef(practice || (!tower && !save.tutorialDone && level === 1));
+  const [run] = useState(() => (tower ? save.tower : null));
   const [match] = useState<Match>(() => {
-    const m = createMatch(getOpponent(level), save.deck.slice(0, DECK_SIZE), save.levels, {
+    const deck = save.deck.slice(0, DECK_SIZE);
+    const avg = deck.reduce((n, c) => n + (save.levels[c] ?? 1), 0) / deck.length;
+    const m = createMatch(run ? towerOpponent(run.floor, avg) : getOpponent(level), deck, save.levels, {
+      relics: run?.relics,
+      hpFrac: run?.hp,
       ordered: tutorial.current,
       hero: save.hero,
-      assist: level === save.level ? save.fails : 0,
+      assist: !run && level === save.level ? save.fails : 0,
     });
     if (tutorial.current) m.aiEnabled = false;
     return m;
@@ -65,9 +79,10 @@ export default function Battle({ level, save, onToggle, onVolume, onTutorialDone
   const [sel, setSel] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [tut, setTut] = useState<Step>(tutorial.current ? 0 : 6);
+  const [taunt, setTaunt] = useState<{ text: string; k: number } | null>(null);
   const [banner, setBanner] = useState<{ text: string; sub: string; k: number } | null>(null);
   const [intro, setIntro] = useState(true);
-  const [tip, setTip] = useState(() => hasTip(level) && level === save.level && !save.tips.includes(level));
+  const [tip, setTip] = useState(() => !tower && hasTip(level) && level === save.level && !save.tips.includes(level));
   const tipRef = useRef(tip);
   tipRef.current = tip;
   const [confirm, setConfirm] = useState<"restart" | "exit" | null>(null);
@@ -148,6 +163,8 @@ export default function Battle({ level, save, onToggle, onVolume, onTutorialDone
         playEvent(e, match);
         if (e.type === "elite") setBanner({ text: "PASUKAN ELIT!", sub: `${CARDS[e.card].name} +45% kekuatan`, k: now });
         else if (e.type === "banner") setBanner({ text: e.text, sub: e.sub, k: now });
+        else if (e.type === "taunt") setTaunt({ text: e.text, k: now });
+        else if (e.type === "loot") setBanner({ text: "GOBLIN EMAS!", sub: "Tumbangkan sebelum ia kabur", k: now });
         else if (e.type === "end") setSel(null);
       }
       if (L.paused !== wasPaused) {
@@ -203,6 +220,10 @@ export default function Battle({ level, save, onToggle, onVolume, onTutorialDone
             time: Math.round(match.t),
             level: match.opp.level,
             combo: match.stats.combo,
+            ulti: match.stats.ulti,
+            loot: match.stats.loot,
+            played: match.stats.played,
+            tower: !!tower,
           });
         }
       }
@@ -367,6 +388,14 @@ export default function Battle({ level, save, onToggle, onVolume, onTutorialDone
   // penanda "Ketuk di sini" pada jalur yang diminta latihan
   const markLane = tut === 1 ? 0 : tut === 3 && picked ? 1 : null;
   const view = battleView(stage.w, stage.h, wide);
+  const challenge = !tower && !practice && !save.challenges.includes(level) ? challengeFor(level) : null;
+  // indikator langsung; syarat akhir (menang) tetap diperiksa di hasil
+  const challengeMet =
+    !!challenge &&
+    challenge.done({
+      won: true, crowns: 0, tower: false, kills: match.stats.kills, time: Math.round(match.t), combo: match.stats.combo,
+      ulti: match.stats.ulti, loot: match.stats.loot, played: match.stats.played, myLeft: Math.ceil((match.me.hp / match.me.max) * 100),
+    });
 
   const speedBtn = tut === 6 && (
     <button
@@ -529,7 +558,7 @@ export default function Battle({ level, save, onToggle, onVolume, onTutorialDone
           <div className={`num leading-none ${wide ? "text-3xl" : "text-2xl"} ${time <= 15 ? "text-[#ff7b66]" : ""}`}>
             {Math.floor(time / 60)}:{String(time % 60).padStart(2, "0")}
           </div>
-          <div className="font-display text-[13px] font-bold leading-tight text-gold">{match.overtime ? "Tambahan" : `Stage ${opp.level}`}</div>
+          <div className="font-display text-[13px] font-bold leading-tight text-gold">{match.overtime ? "Tambahan" : run ? `Lantai ${run.floor}` : `Stage ${opp.level}`}</div>
         </div>
         <Bar name={opp.name} hp={foe.hp} max={foe.max} color="#d0463a" castle={CASTLE_FOE} wide={wide} right />
       </div>
@@ -542,12 +571,30 @@ export default function Battle({ level, save, onToggle, onVolume, onTutorialDone
       <div className="pointer-events-none absolute left-2.5 flex flex-col items-start gap-1 font-display text-[15px] font-extrabold" style={{ top: wide ? 86 : 64 }}>
         {match.double && <span className="rounded-md border-2 border-ink bg-crystal px-2 text-white">Kristal 2x</span>}
         {opp.modifier.id !== "none" && <span className="rounded-md border-2 border-ink bg-gold px-2" title={opp.modifier.desc}>{opp.modifier.name}</span>}
+        {challenge && tut === 6 && match.winner === null && (
+          <span className={`max-w-[190px] rounded-md border-2 border-ink px-2 py-0.5 text-[12px] leading-tight ${challengeMet ? "bg-[#3f8f2a] text-white" : "bg-parch-light"}`}>
+            ★ {challenge.text}
+          </span>
+        )}
+        {run && run.relics.length > 0 && (
+          <span className="max-w-[190px] rounded-md border-2 border-ink bg-[#2c3552] px-2 py-0.5 text-[11px] leading-tight text-[#ffe39a]">
+            {[...new Set(run.relics)].map((id) => `${RELICS[id].name}${run.relics.filter((r) => r === id).length > 1 ? ` ×${run.relics.filter((r) => r === id).length}` : ""}`).join(" · ")}
+          </span>
+        )}
       </div>
 
       {banner && !intro && match.winner === null && tut === 6 && (
         <div key={banner.k} className="banner pointer-events-none absolute inset-x-0 top-[170px] text-center">
           <div className="outline-text font-display text-5xl font-extrabold">{banner.text}</div>
           <div className="mx-auto mt-1 w-fit rounded-md border-2 border-ink bg-parch-light px-3 text-[15px]">{banner.sub}</div>
+        </div>
+      )}
+      {taunt && !intro && match.winner === null && (
+        <div key={taunt.k} className="taunt pointer-events-none absolute right-2 z-10 flex max-w-[260px] items-center gap-1.5" style={{ top: wide ? 130 : 108 }}>
+          <div className="rounded-2xl rounded-tr-none border-2 border-ink bg-white px-3 py-1.5 font-display text-[15px] font-extrabold leading-tight">{taunt.text}</div>
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-ink bg-[#d0463a]">
+            <Portrait icon={opp.face} size={48} />
+          </div>
         </div>
       )}
       {match.winner !== null && (
@@ -619,7 +666,7 @@ export default function Battle({ level, save, onToggle, onVolume, onTutorialDone
 
       {intro && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center overflow-hidden bg-[#0d0a18]/70" onClick={() => setIntro(false)}>
-          <div className="ribbon pop mb-5 text-2xl">{chapterInfo(opp.chapter).name} · Stage {opp.level}</div>
+          <div className="ribbon pop mb-5 text-2xl">{run ? `Menara Abadi · Lantai ${run.floor}` : `${chapterInfo(opp.chapter).name} · Stage ${opp.level}`}</div>
           <div className="slide-l flex w-full items-center justify-center gap-3 border-y-4 border-ink bg-[linear-gradient(90deg,#173f74,#2b6fc4,#173f74)] py-2">
             <AnimSprite icon={hero.face} size={wide ? 140 : 96} />
             <div className="outline-text w-[190px] font-display text-4xl font-extrabold">Pasukanmu</div>
@@ -674,7 +721,7 @@ export default function Battle({ level, save, onToggle, onVolume, onTutorialDone
             <>
               <CloseButton onClick={() => setConfirm(null)} />
               <h2 className="font-display text-3xl font-extrabold">{confirm === "restart" ? "Ulangi stage?" : "Keluar?"}</h2>
-              <p className="mt-1 text-[15px]">Pertandingan yang sedang berjalan akan hilang.</p>
+              <p className="mt-1 text-[15px]">{tower ? "Lantai ini batal dan bentengmu terluka 10%." : "Pertandingan yang sedang berjalan akan hilang."}</p>
               <button className="btn btn-red mt-5 w-full py-2 text-xl" onClick={confirm === "restart" ? onRestart : onExit}>
                 {confirm === "restart" ? "Ya, ulangi" : "Ya, keluar"}
               </button>
@@ -693,8 +740,8 @@ export default function Battle({ level, save, onToggle, onVolume, onTutorialDone
               <button className="btn btn-green mt-3.5 w-full py-2 text-2xl" onClick={() => setPaused(false)}>
                 Lanjutkan
               </button>
-              <div className="mt-3 grid grid-cols-3 gap-2">
-                <button className="btn btn-parch py-1.5 text-[15px]" onClick={() => setConfirm("restart")}>Ulangi</button>
+              <div className={`mt-3 grid gap-2 ${tower ? "grid-cols-2" : "grid-cols-3"}`}>
+                {!tower && <button className="btn btn-parch py-1.5 text-[15px]" onClick={() => setConfirm("restart")}>Ulangi</button>}
                 <button className="btn btn-parch py-1.5 text-[15px]" onClick={onHelp}>Cara main</button>
                 <button className="btn btn-red py-1.5 text-[15px]" onClick={() => setConfirm("exit")}>Keluar</button>
               </div>

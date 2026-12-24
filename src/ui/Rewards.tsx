@@ -104,6 +104,7 @@ function Step({ p, save, onClaim }: { p: Pending; save: Save; onClaim: (choice?:
   return (
     <div className="relative flex w-full max-w-[460px] flex-col items-center text-center" onClick={advance}>
       <div className="outline-text pop font-display text-5xl font-extrabold !text-gold">{p.title}</div>
+      {p.lucky && <div className="pop mt-1 rounded-full border-2 border-ink bg-gold px-3 font-display text-lg font-extrabold text-ink">★ Naik tingkat! Isinya lebih banyak ★</div>}
       {!done && (
         <>
           <div className="mt-4 flex h-[190px] items-center justify-center">
