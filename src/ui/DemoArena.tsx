@@ -1,7 +1,8 @@
-// Arena latihan mini di layar kartu: memakai mesin & renderer yang sama dengan pertempuran asli.
+// Arena latihan mini di layar kartu: memakai mesin, renderer, & audio yang sama dengan pertempuran asli.
 import { useEffect, useRef, useState } from "react";
 import { CARDS, MODIFIERS, getOpponent, type CardId } from "../game/data";
 import { ELITE_CHARGE, createMatch, playCard, step, type Match } from "../game/engine";
+import { playEvent } from "../game/battle-audio";
 import { consumeEvents, createFx, draw, updateFx, type Aim, type View } from "../game/render";
 import { useStage } from "./stage";
 
@@ -26,13 +27,15 @@ function build(id: CardId, level: number, elite: boolean) {
     foe("orc", 0.3);
     cues.push([1.7, (mm) => {
       const foes = mm.units.filter((o) => o.side === -1);
-      cast(0, foes.length ? foes.reduce((n, o) => n + o.x, 0) / foes.length : 250)(mm);
+      cast(0, foes.length ? foes.reduce((n, o) => n + o.x, 0) / foes.length : 280)(mm);
     }]);
   } else if (u?.siege) {
+    // Pasukan pendobrak (seperti Golem) langsung berjalan menghantam benteng lawan sambil mengabaikan prajurit musuh
     cues.push([0.1, (mm) => {
       cast(0)(mm);
-      for (const o of mm.units) o.x = 250;
+      for (const o of mm.units) o.x = 270;
     }]);
+    foe("gobRunner", 0.6);
   } else if (u?.heal) {
     cues.push([0.05, cast(1)]);
     cues.push([0.9, cast(0)]);
@@ -70,9 +73,10 @@ export default function DemoArena({ id, level, width, height }: { id: CardId; le
   useEffect(() => {
     const cv = canvas.current!;
     const c = cv.getContext("2d")!;
-    const s = height / (width < 500 ? 175 : 205);
-    const view: View = { W: width, H: height, kx: width / 290, ky: s, s, cy: height * 0.82 + 48 * s, wide: false, demo: true };
-    const aim: Aim = { lane: null, x: 225, spellRadius: null, active: false, only: null };
+    const s = height / (width < 500 ? 180 : 210);
+    // Fokus kamera mencakup pertarungan tengah sekaligus benteng pertahanan lawan di sisi kanan
+    const view: View = { W: width, H: height, kx: width / 345, ky: s, s, cy: height * 0.82 + 48 * s, cx: 262, wide: false, demo: true };
+    const aim: Aim = { lane: null, x: 262, spellRadius: null, active: false, only: null };
     let { m, cues } = build(id, level, elite);
     let fx = createFx();
     const near = new Set<number>();
@@ -94,13 +98,17 @@ export default function DemoArena({ id, level, width, height }: { id: CardId; le
       for (const o of m.units) {
         if (near.has(o.id)) continue;
         near.add(o.id);
-        if (!o.s.siege) o.x += o.side === 1 ? 25 : -35;
+        if (!o.s.siege) o.x += o.side === 1 ? 30 : -30;
+      }
+      // Putar semua SFX pertempuran (suara musuh, pedang, panah, benteng, ledakan, dll.) saat preview
+      for (const e of m.events) {
+        if (e.type !== "end" && e.type !== "banner") playEvent(e, m);
       }
       consumeEvents(m, fx);
       m.events.length = 0;
       updateFx(fx, dt);
 
-      const busy = m.pending.length || cues.length || m.spells.length || m.units.some((o) => o.side === -1);
+      const busy = m.pending.length || cues.length || m.spells.length || m.units.some((o) => o.side === -1 || o.s.siege);
       quiet = busy ? 0 : quiet + dt;
       if (quiet > 2 || clock > 11 || m.winner !== null) {
         ({ m, cues } = build(id, level, elite));

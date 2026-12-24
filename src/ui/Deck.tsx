@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CARDS, DECK_SIZE, HEROES, HERO_IDS, PLAYER_CARDS, UNLOCK_AT, type CardId } from "../game/data";
 import { canUpgrade, cardCopies, cardLevel, heroUnlocked, isUnlocked, upgradableCount, type Save } from "../game/save";
 import { sfx } from "../game/audio";
-import { BAR, CardFace, CopyBar, Gold, Icon, NavBar, Portrait, RAIL, type Tab } from "./bits";
+import { BAR, CardFace, CopyBar, Gold, Icon, Modal, NavBar, Portrait, RAIL, type Tab } from "./bits";
 import CardDetail from "./CardDetail";
 import { useStage } from "./stage";
 
@@ -17,7 +17,12 @@ interface Props {
 export default function Deck({ save, focus, onChange, onTab }: Props) {
   const { wide } = useStage();
   const [open, setOpen] = useState<CardId | null>(focus ?? null);
-  const [swap, setSwap] = useState<CardId | null>(null);
+  /** kartu cadangan yang dipilih untuk segera ditukar via modal 1-ketukan */
+  const [picking, setPicking] = useState<CardId | null>(null);
+  /** dukungan drag & drop di PC untuk menukar/mengurutkan kartu langsung */
+  const [dragId, setDragId] = useState<CardId | null>(null);
+  const [overSlot, setOverSlot] = useState<CardId | null>(null);
+
   const avg = save.deck.reduce((n, id) => n + CARDS[id].cost, 0) / save.deck.length;
   const bench = PLAYER_CARDS.filter((id) => !save.deck.includes(id));
   // yang bisa di-upgrade dulu, lalu yang terbuka, terakhir yang terkunci
@@ -25,44 +30,105 @@ export default function Deck({ save, focus, onChange, onTab }: Props) {
   const hero = HEROES[save.hero];
 
   const tap = (id: CardId) => {
-    if (swap && save.deck.includes(id)) {
-      onChange({ ...save, deck: save.deck.map((d) => (d === id ? swap : d)) });
-      setSwap(null);
-      sfx("deploy");
-      return;
-    }
-    setSwap(null);
     sfx("open");
     setOpen(id);
   };
 
-  const use = (id: CardId) => {
-    sfx("select");
-    setOpen(null);
-    if (save.deck.length < DECK_SIZE) onChange({ ...save, deck: [...save.deck, id] });
-    else setSwap(id);
+  const quickEquip = (id: CardId) => {
+    if (save.deck.length < DECK_SIZE) {
+      sfx("deploy");
+      onChange({ ...save, deck: [...save.deck, id] });
+    } else {
+      sfx("open");
+      setPicking(id);
+    }
+  };
+
+  const swapCards = (incoming: CardId, targetInDeck: CardId) => {
+    if (incoming === targetInDeck) return;
+    sfx("deploy");
+    if (save.deck.includes(incoming)) {
+      // tukar posisi dua kartu yang sama-sama di pasukan
+      onChange({
+        ...save,
+        deck: save.deck.map((d) => (d === incoming ? targetInDeck : d === targetInDeck ? incoming : d)),
+      });
+    } else {
+      onChange({
+        ...save,
+        deck: save.deck.map((d) => (d === targetInDeck ? incoming : d)),
+      });
+    }
+    setPicking(null);
   };
 
   const tile = (id: CardId, inDeck: boolean, w = 92) => {
     const unlocked = isUnlocked(save, id);
+    const isDropTarget = inDeck && dragId !== null && dragId !== id && overSlot === id;
     return (
-      <button key={id} onClick={() => tap(id)} title={CARDS[id].name} className="group relative flex flex-col items-center gap-1">
-        <div className={`rounded-xl transition-transform duration-150 group-hover:-translate-y-1 ${swap && inDeck ? "ring-4 ring-gold" : ""}`}>
-          <CardFace id={id} w={w} level={cardLevel(save, id)} locked={!unlocked} />
-        </div>
-        <div style={{ width: w }}>
-          {unlocked ? (
-            <CopyBar have={cardCopies(save, id)} level={cardLevel(save, id)} />
-          ) : (
-            <div className="h-[18px] text-center font-display text-[11px] font-bold leading-[18px] text-white/75">Menang stage {UNLOCK_AT[id]}</div>
+      <div
+        key={id}
+        draggable={unlocked}
+        onDragStart={(e) => {
+          if (!unlocked) return;
+          setDragId(id);
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", id);
+        }}
+        onDragEnd={() => {
+          setDragId(null);
+          setOverSlot(null);
+        }}
+        onDragOver={(e) => {
+          if (!inDeck || !dragId || dragId === id) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          if (overSlot !== id) setOverSlot(id);
+        }}
+        onDragLeave={() => {
+          if (overSlot === id) setOverSlot(null);
+        }}
+        onDrop={(e) => {
+          if (!inDeck) return;
+          e.preventDefault();
+          const dropped = (dragId || e.dataTransfer.getData("text/plain")) as CardId;
+          setDragId(null);
+          setOverSlot(null);
+          if (dropped && isUnlocked(save, dropped)) swapCards(dropped, id);
+        }}
+        className={`relative flex flex-col items-center gap-1 transition-opacity ${dragId === id ? "opacity-50" : ""}`}
+      >
+        <button onClick={() => tap(id)} title={CARDS[id].name} className="group relative flex flex-col items-center gap-1">
+          <div
+            className={`rounded-xl transition-transform duration-150 group-hover:-translate-y-1 ${
+              isDropTarget ? "scale-105 ring-4 ring-gold" : inDeck && dragId && dragId !== id ? "ring-2 ring-gold/55" : ""
+            }`}
+          >
+            <CardFace id={id} w={w} level={cardLevel(save, id)} locked={!unlocked} />
+          </div>
+          <div style={{ width: w }}>
+            {unlocked ? (
+              <CopyBar have={cardCopies(save, id)} level={cardLevel(save, id)} />
+            ) : (
+              <div className="h-[18px] text-center font-display text-[11px] font-bold leading-[18px] text-white/75">Menang stage {UNLOCK_AT[id]}</div>
+            )}
+          </div>
+          {canUpgrade(save, id) && (
+            <span className="absolute -right-0.5 top-7 flex h-7 w-7 items-center justify-center rounded-full border-2 border-ink bg-parch-light shadow-sm">
+              <Icon name="up" size={18} />
+            </span>
           )}
-        </div>
-        {canUpgrade(save, id) && (
-          <span className="absolute -right-0.5 top-7 flex h-7 w-7 items-center justify-center rounded-full border-2 border-ink bg-parch-light shadow-sm">
-            <Icon name="up" size={18} />
-          </span>
+        </button>
+        {!inDeck && unlocked && (
+          <button
+            onClick={() => quickEquip(id)}
+            className="btn btn-blue mt-0.5 w-full py-0.5 text-[13px] leading-tight"
+            style={{ maxWidth: w }}
+          >
+            Pakai
+          </button>
         )}
-      </button>
+      </div>
     );
   };
 
@@ -107,18 +173,14 @@ export default function Deck({ save, focus, onChange, onTab }: Props) {
   const deck = (
     <section className="shrink-0">
       <div className="flex items-baseline justify-between text-white">
-        <h3 className={`font-display text-2xl font-extrabold ${swap ? "text-gold" : ""}`}>
-          {swap ? "Ketuk kartu yang diganti" : `Pasukan ${save.deck.length}/${DECK_SIZE}`}
+        <h3 className={`font-display text-2xl font-extrabold ${dragId ? "text-gold" : ""}`}>
+          {dragId ? "Lepas di kartu pasukan" : `Pasukan ${save.deck.length}/${DECK_SIZE}`}
         </h3>
-        {swap ? (
-          <button onClick={() => setSwap(null)} className="btn btn-parch px-3 py-0.5 text-base !text-ink">Batal</button>
-        ) : (
-          <span className="flex items-center gap-1 text-[14px]">
-            rata-rata <Icon name="gem" size={16} /> <b className="num text-base font-normal">{avg.toFixed(1)}</b>
-          </span>
-        )}
+        <span className="flex items-center gap-1 text-[14px]">
+          rata-rata <Icon name="gem" size={16} /> <b className="num text-base font-normal">{avg.toFixed(1)}</b>
+        </span>
       </div>
-      <div className="mt-1.5 grid grid-cols-3 justify-items-center gap-y-2.5 rounded-2xl border-[3px] border-ink bg-[#1d2848] py-2.5">
+      <div className={`mt-1.5 grid grid-cols-3 justify-items-center gap-y-2.5 rounded-2xl border-[3px] bg-[#1d2848] py-2.5 transition-colors ${dragId ? "border-gold" : "border-ink"}`}>
         {save.deck.map((id) => tile(id, true, deckW))}
         {Array.from({ length: DECK_SIZE - save.deck.length }, (_, i) => (
           <div
@@ -135,11 +197,14 @@ export default function Deck({ save, focus, onChange, onTab }: Props) {
 
   const collection = (
     <>
-      <h3 className="font-display text-2xl font-extrabold text-white">
-        Koleksi {PLAYER_CARDS.filter((c) => isUnlocked(save, c)).length}/{PLAYER_CARDS.length}
-      </h3>
+      <div className="flex items-baseline justify-between">
+        <h3 className="font-display text-2xl font-extrabold text-white">
+          Koleksi {PLAYER_CARDS.filter((c) => isUnlocked(save, c)).length}/{PLAYER_CARDS.length}
+        </h3>
+        {wide && <span className="text-xs text-white/70">Seret kartu ke Pasukan atau tekan Pakai</span>}
+      </div>
       <div className="mt-2 grid justify-items-center gap-y-3" style={{ gridTemplateColumns: wide ? "repeat(auto-fill, minmax(120px, 1fr))" : "repeat(4, 1fr)" }}>
-        {bench.map((id) => tile(id, false, wide ? 104 : 88))}
+        {bench.map((id) => tile(id, false, wide ? 104 : 84))}
       </div>
     </>
   );
@@ -172,7 +237,30 @@ export default function Deck({ save, focus, onChange, onTab }: Props) {
         </div>
       )}
 
-      {open && <CardDetail key={open} id={open} save={save} onChange={onChange} onClose={() => setOpen(null)} onUse={use} onOpen={setOpen} />}
+      {picking && (
+        <Modal onClose={() => setPicking(null)}>
+          <h3 className="font-display text-2xl font-extrabold">Tukar pasukan</h3>
+          <p className="mt-0.5 text-sm">Pilih kartu di pasukan untuk diganti dengan <b>{CARDS[picking].name}</b></p>
+          <div className="mt-3 grid grid-cols-3 justify-items-center gap-2.5">
+            {save.deck.map((d) => (
+              <button
+                key={d}
+                onClick={() => swapCards(picking, d)}
+                className="group flex flex-col items-center rounded-xl p-1 transition-transform hover:-translate-y-1 active:scale-95"
+              >
+                <div className="rounded-xl ring-2 ring-transparent transition group-hover:ring-gold">
+                  <CardFace id={d} w={82} level={cardLevel(save, d)} />
+                </div>
+              </button>
+            ))}
+          </div>
+          <button onClick={() => setPicking(null)} className="btn btn-parch mt-4 w-full py-2 text-lg">
+            Batal
+          </button>
+        </Modal>
+      )}
+
+      {open && <CardDetail key={open} id={open} save={save} onChange={onChange} onClose={() => setOpen(null)} onOpen={setOpen} />}
       {!open && <NavBar tab="cards" onTab={onTab} badge={upgradableCount(save)} />}
     </div>
   );

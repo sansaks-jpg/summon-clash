@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { CARDS, MAX_CARD_LEVEL, PLAYER_CARDS, RARITY, UNLOCK_AT, cardPower, copiesNeeded, rarityOf, upgradeCost, type CardId } from "../game/data";
+import { CARDS, DECK_SIZE, MAX_CARD_LEVEL, PLAYER_CARDS, RARITY, UNLOCK_AT, cardPower, copiesNeeded, rarityOf, upgradeCost, type CardId } from "../game/data";
 import { cardCopies, cardLevel, isUnlocked, upgradeCard, type Save } from "../game/save";
 import { sfx } from "../game/audio";
-import { CardFace, CloseButton, CopyBar, Cost, Icon, type IconName } from "./bits";
+import { CardFace, CopyBar, Cost, Icon, Modal, type IconName } from "./bits";
 import DemoArena from "./DemoArena";
 import { useStage } from "./stage";
 
@@ -11,7 +11,6 @@ interface Props {
   save: Save;
   onChange: (s: Save) => void;
   onClose: () => void;
-  onUse: (id: CardId) => void;
   onOpen: (id: CardId) => void;
 }
 
@@ -58,9 +57,10 @@ function powersOf(id: CardId): [string, string][] {
   return out;
 }
 
-export default function CardDetail({ id, save, onChange, onClose, onUse, onOpen }: Props) {
+export default function CardDetail({ id, save, onChange, onClose, onOpen }: Props) {
   const { w, wide } = useStage();
   const [preview, setPreview] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [burst, setBurst] = useState(0);
   const card = CARDS[id];
   const rarity = RARITY[rarityOf(id)];
@@ -73,10 +73,11 @@ export default function CardDetail({ id, save, onChange, onClose, onUse, onOpen 
   const need = copiesNeeded(lvl);
   const lack = have < need ? `Kurang ${need - have} salinan kartu` : save.gold < cost ? `Kurang ${cost - save.gold} emas` : "";
 
-  // tiap kartu "menyapa" dengan suaranya sendiri & reset preview saat ganti kartu
+  // tiap kartu "menyapa" dengan suaranya sendiri & reset state saat ganti kartu
   useEffect(() => {
     setPreview(false);
-    sfx(card.unit ? `voice_${card.unit.sprite}` : `${card.spell!.kind}_cast`, { delay: 200 });
+    setPicking(false);
+    sfx(card.unit ? `voice_${card.unit.sprite}` : `${card.spell!.kind}_cast`, { delay: 180 });
   }, [card]);
 
   const sibling = (d: number) => PLAYER_CARDS[(PLAYER_CARDS.indexOf(id) + d + PLAYER_CARDS.length) % PLAYER_CARDS.length];
@@ -89,10 +90,10 @@ export default function CardDetail({ id, save, onChange, onClose, onUse, onOpen 
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         sfx("click");
-        onClose();
-      }
-      else if (e.key === "ArrowLeft") go(-1);
-      else if (e.key === "ArrowRight") go(1);
+        if (picking) setPicking(false);
+        else onClose();
+      } else if (!picking && e.key === "ArrowLeft") go(-1);
+      else if (!picking && e.key === "ArrowRight") go(1);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -103,7 +104,6 @@ export default function CardDetail({ id, save, onChange, onClose, onUse, onOpen 
       sfx("error");
       return;
     }
-    // ketukan 1: tunjukkan apa yang bertambah. ketukan 2: upgrade sungguhan.
     if (!preview) {
       sfx("open");
       setPreview(true);
@@ -115,27 +115,48 @@ export default function CardDetail({ id, save, onChange, onClose, onUse, onOpen 
     setBurst((b) => b + 1);
   };
 
+  const equip = () => {
+    if (save.deck.length < DECK_SIZE) {
+      sfx("deploy");
+      onChange({ ...save, deck: [...save.deck, id] });
+    } else {
+      sfx("open");
+      setPicking(true);
+    }
+  };
+
+  const replaceSlot = (oldId: CardId) => {
+    sfx("deploy");
+    onChange({ ...save, deck: save.deck.map((d) => (d === oldId ? id : d)) });
+    setPicking(false);
+  };
+
   const panelW = 420;
   const demoW = wide ? w - panelW - 60 : 430;
-  const demoH = wide ? 470 : 236;
+  const demoH = wide ? 470 : 230;
 
+  // Header bersih: tanpa tombol back/close ganda di atas, status "Dipakai" rapi di samping rarity
   const header = (
     <header className="flex shrink-0 items-center gap-2.5 text-[#fff1cc]">
-      <button onClick={onClose} data-sfx="click" aria-label="Kembali" title="Kembali (Esc)" className="btn btn-night flex h-10 w-11 items-center justify-center">
-        <Icon name="left" />
-      </button>
-      <Cost value={card.cost} size={wide ? 40 : 32} />
+      <Cost value={card.cost} size={wide ? 40 : 34} />
       <div className="min-w-0 flex-1">
-        <h3 className={`truncate font-display font-extrabold leading-none ${wide ? "text-4xl" : "text-[28px]"}`}>{card.name}</h3>
-        <div className="mt-0.5 flex items-center gap-1.5 text-[13px]">
+        <div className="flex items-center gap-2">
+          <h3 className={`truncate font-display font-extrabold leading-none ${wide ? "text-4xl" : "text-[26px]"}`}>{card.name}</h3>
+          {inDeck && (
+            <span className="shrink-0 rounded-md border border-[#8fd36a] bg-[#214526] px-1.5 py-0.5 font-display text-[12px] font-bold leading-none text-[#b7f08f]">
+              Dipakai
+            </span>
+          )}
+        </div>
+        <div className="mt-1 flex items-center gap-1.5 text-[13px]">
           <span className="rounded-[4px] px-1.5 text-white" style={{ background: rarity.color }}>{rarity.name}</span>
           <span className="truncate text-[#c9d0ea]">{card.role}</span>
         </div>
       </div>
-      <div className="num rounded-md border-2 border-ink bg-[#202a4a] px-2.5 py-1 text-lg leading-none text-[#ffe39a] shadow-[inset_0_0_0_1px_#b98a35]">
+      <div className="num shrink-0 rounded-md border-2 border-ink bg-[#202a4a] px-2.5 py-1 text-lg leading-none text-[#ffe39a] shadow-[inset_0_0_0_1px_#b98a35]">
         Lv {lvl}{preview && !maxed && <span className="text-[#8dfa7a]"> → {lvl + 1}</span>}
       </div>
-      <div className="flex gap-1">
+      <div className="flex shrink-0 gap-1">
         <button onClick={() => go(-1)} aria-label="Kartu sebelumnya" className="btn btn-night flex h-10 w-9 items-center justify-center"><Icon name="left" size={14} /></button>
         <button onClick={() => go(1)} aria-label="Kartu berikutnya" className="btn btn-night flex h-10 w-9 items-center justify-center"><Icon name="right" size={14} /></button>
       </div>
@@ -145,12 +166,12 @@ export default function CardDetail({ id, save, onChange, onClose, onUse, onOpen 
   const matchup = card.good && (
     <div className="grid shrink-0 grid-cols-2 gap-2">
       <div className="rounded-lg border-2 border-ink bg-[#dcefc0] px-2.5 py-1.5 leading-tight">
-        <div className="flex items-center gap-1 font-display text-[17px] font-extrabold text-[#2c6b17]"><Icon name="up" size={18} /> Unggul lawan</div>
-        <div className="text-[14px]">{card.good}</div>
+        <div className="flex items-center gap-1 font-display text-[16px] font-extrabold text-[#2c6b17]"><Icon name="up" size={16} /> Unggul lawan</div>
+        <div className="text-[13px]">{card.good}</div>
       </div>
       <div className="rounded-lg border-2 border-ink bg-[#f4cfc0] px-2.5 py-1.5 leading-tight">
-        <div className="flex items-center gap-1 font-display text-[17px] font-extrabold text-blood"><Icon name="up" size={18} className="rotate-180 hue-rotate-[250deg]" /> Lemah lawan</div>
-        <div className="text-[14px]">{card.bad}</div>
+        <div className="flex items-center gap-1 font-display text-[16px] font-extrabold text-blood"><Icon name="up" size={16} className="rotate-180 hue-rotate-[250deg]" /> Lemah lawan</div>
+        <div className="text-[13px]">{card.bad}</div>
       </div>
     </div>
   );
@@ -200,73 +221,124 @@ export default function CardDetail({ id, save, onChange, onClose, onUse, onOpen 
     </section>
   );
 
+  const backBtn = (
+    <button
+      onClick={onClose}
+      data-sfx="click"
+      aria-label="Kembali"
+      title="Kembali (Esc)"
+      className="btn btn-night flex h-[54px] shrink-0 items-center justify-center gap-1.5 px-3.5 text-lg"
+    >
+      <Icon name="left" size={18} />
+      {wide && <span>Kembali</span>}
+    </button>
+  );
+
   const actions = !unlocked ? (
-    <div className="plate flex shrink-0 items-center justify-center gap-2 py-2.5 font-display text-xl font-bold">
-      <Icon name="lock" size={26} /> Terbuka setelah menang di stage {UNLOCK_AT[id]}
+    <div className="flex shrink-0 items-center gap-2 pb-1">
+      {backBtn}
+      <div className="plate flex h-[54px] flex-1 items-center justify-center gap-2 px-3 font-display text-lg font-bold leading-tight">
+        <Icon name="lock" size={22} /> Terbuka di stage {UNLOCK_AT[id]}
+      </div>
     </div>
   ) : (
     <div className="shrink-0">
       <div className="mb-2"><CopyBar have={have} level={lvl} /></div>
-      {lack && !maxed && <div className="mb-1 text-center text-[14px] text-[#ff9a88]">{lack}. Dapatkan dari stage dan peti.</div>}
-      <div className="flex gap-2 pb-1.5">
-        {!inDeck && <button onClick={() => onUse(id)} className="btn btn-blue px-5 py-2 text-xl">Pakai</button>}
-        {inDeck && <span className="flex items-center rounded-lg border-2 border-[#8fd36a] px-3 font-display text-[16px] font-bold text-[#b7f08f]">Dipakai</span>}
-        <button onClick={upgrade} disabled={maxed || !!lack} className={`btn shine flex min-h-[54px] flex-1 items-center justify-center gap-3 py-1 leading-tight ${preview ? "btn-green" : ""}`}>
-          <span className="flex items-center gap-1.5 text-[22px]">
-            {maxed ? "Level maksimal" : preview ? "Konfirmasi upgrade" : <><Icon name="up" size={24} /> Tingkatkan</>}
+      {lack && !maxed && <div className="mb-1 text-center text-[13px] text-[#ff9a88]">{lack}. Dapatkan dari stage dan peti.</div>}
+      <div className="flex items-center gap-2 pb-1">
+        {backBtn}
+        {!inDeck && !preview && (
+          <button onClick={equip} className="btn btn-blue flex h-[54px] shrink-0 items-center justify-center px-4 text-xl">
+            Pakai
+          </button>
+        )}
+        <button
+          onClick={upgrade}
+          disabled={maxed || !!lack}
+          className={`btn shine flex h-[54px] flex-1 items-center justify-center gap-2.5 px-3 py-1 leading-tight ${preview ? "btn-green" : ""}`}
+        >
+          <span className="flex items-center gap-1.5 text-[20px]">
+            {maxed ? "Level maksimal" : preview ? "Konfirmasi" : <><Icon name="up" size={22} /> Tingkatkan</>}
           </span>
-          {!maxed && <span className="num flex items-center gap-1 text-base"><Icon name="coin" size={20} /> {cost}</span>}
+          {!maxed && <span className="num flex items-center gap-1 text-base"><Icon name="coin" size={18} /> {cost}</span>}
         </button>
-        {preview && <button onClick={() => setPreview(false)} className="btn btn-parch px-3 text-base">Batal</button>}
+        {preview && (
+          <button onClick={() => setPreview(false)} className="btn btn-parch h-[54px] shrink-0 px-3 text-base">
+            Batal
+          </button>
+        )}
       </div>
     </div>
   );
 
   return (
     <div
-      className="pop absolute inset-0 z-30 flex items-center justify-center bg-[radial-gradient(circle_at_40%_30%,#33457a,#141a30_75%)]"
+      className="pop absolute inset-0 z-30 bg-[radial-gradient(circle_at_40%_30%,#33457a,#141a30_75%)]"
       onClick={() => {
         sfx("click");
         onClose();
       }}
     >
       <div className="relative h-full w-full" onClick={(e) => e.stopPropagation()}>
-        <CloseButton onClick={onClose} />
-      {wide ? (
-        <div className="flex h-full gap-5 p-5 pr-14">
-          <div className="flex min-w-0 flex-col gap-4" style={{ width: demoW }}>
-            {header}
-            <DemoArena id={id} level={lvl} width={demoW} height={demoH} />
-            <div className="flex gap-3">
-              <CardFace id={id} w={82} level={lvl} locked={!unlocked} />
-              <div className="flex min-w-0 flex-1 flex-col justify-center">{matchup}</div>
+        {wide ? (
+          <div className="flex h-full gap-5 p-5">
+            <div className="flex min-w-0 flex-col gap-4" style={{ width: demoW }}>
+              {header}
+              <DemoArena id={id} level={lvl} width={demoW} height={demoH} />
+              <div className="flex gap-3">
+                <CardFace id={id} w={82} level={lvl} locked={!unlocked} />
+                <div className="flex min-w-0 flex-1 flex-col justify-center">{matchup}</div>
+              </div>
+            </div>
+            <div className="flex min-h-0 flex-col gap-3" style={{ width: panelW }}>
+              {powers}
+              {stats}
+              <div className="mt-auto">{actions}</div>
             </div>
           </div>
-          <div className="flex min-h-0 flex-col gap-3" style={{ width: panelW }}>
-            {powers}
-            {stats}
-            <div className="mt-auto">{actions}</div>
+        ) : (
+          <div className="flex h-full flex-col gap-2.5 p-2.5">
+            {header}
+            <DemoArena id={id} level={lvl} width={demoW} height={demoH} />
+            <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
+              {matchup}
+              {powers}
+              {stats}
+            </div>
+            {actions}
           </div>
-        </div>
-      ) : (
-        <div className="flex h-full flex-col gap-2.5 p-2.5">
-          {header}
-          <DemoArena id={id} level={lvl} width={demoW} height={demoH} />
-          <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
-            {matchup}
-            {powers}
-            {stats}
-          </div>
-          {actions}
-        </div>
-      )}
+        )}
 
-      {burst > 0 && (
-        <div key={burst} className="banner pointer-events-none absolute inset-x-0 top-[120px] flex flex-col items-center">
-          <CardFace id={id} w={140} level={lvl} elite />
-          <div className="outline-text mt-2 font-display text-5xl font-extrabold !text-gold">Naik level!</div>
-        </div>
-      )}
+        {/* Modal tukar 1-ketukan saat menekan Pakai di dek penuh */}
+        {picking && (
+          <Modal onClose={() => setPicking(false)}>
+            <h3 className="font-display text-2xl font-extrabold">Tukar pasukan</h3>
+            <p className="mt-0.5 text-sm">Pilih kartu di pasukan untuk diganti dengan <b>{card.name}</b></p>
+            <div className="mt-3 grid grid-cols-3 justify-items-center gap-2.5">
+              {save.deck.map((d) => (
+                <button
+                  key={d}
+                  onClick={() => replaceSlot(d)}
+                  className="group flex flex-col items-center rounded-xl p-1 transition-transform hover:-translate-y-1 active:scale-95"
+                >
+                  <div className="rounded-xl ring-2 ring-transparent transition group-hover:ring-gold">
+                    <CardFace id={d} w={82} level={cardLevel(save, d)} />
+                  </div>
+                </button>
+              ))}
+            </div>
+            <button onClick={() => setPicking(false)} className="btn btn-parch mt-4 w-full py-2 text-lg">
+              Batal
+            </button>
+          </Modal>
+        )}
+
+        {burst > 0 && (
+          <div key={burst} className="banner pointer-events-none absolute inset-x-0 top-[120px] flex flex-col items-center">
+            <CardFace id={id} w={140} level={lvl} elite />
+            <div className="outline-text mt-2 font-display text-5xl font-extrabold !text-gold">Naik level!</div>
+          </div>
+        )}
       </div>
     </div>
   );

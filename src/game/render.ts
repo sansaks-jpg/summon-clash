@@ -7,14 +7,14 @@ import { CARDS, HEROES, chapterInfo, type Sprite } from "./data";
 import { ALTAR, BACK_X, CASTLE_X, HOLD_X, LANE_Y, unitY, type Crate, type Lane, type Match, type Shot, type Unit } from "./engine";
 
 /** layar = (W/2 + (x-225)*kx, cy + (y-414)*ky). `s` = skala gambar (tidak gepeng). */
-export interface View { W: number; H: number; kx: number; ky: number; s: number; cy: number; wide: boolean; demo?: boolean }
+export interface View { W: number; H: number; kx: number; ky: number; s: number; cy: number; cx?: number; wide: boolean; demo?: boolean }
 
 export function battleView(W: number, H: number, wide: boolean): View {
   if (!wide) return { W, H, kx: 1, ky: 1, s: 1, cy: 414 + (H - 800) / 2, wide };
   return { W, H, kx: Math.min(2.75, (W - 90) / 450), ky: 1.55, s: 1.55, cy: 360, wide };
 }
 
-export const toScreenX = (v: View, x: number) => v.W / 2 + (x - 225) * v.kx;
+export const toScreenX = (v: View, x: number) => v.W / 2 + (x - (v.cx ?? 225)) * v.kx;
 export const toScreenY = (v: View, y: number) => v.cy + (y - 414) * v.ky;
 export const toWorld = (v: View, sx: number, sy: number) => ({ x: (sx - v.W / 2) / v.kx + 225, y: (sy - v.cy) / v.ky + 414 });
 
@@ -73,7 +73,8 @@ export function consumeEvents(m: Match, fx: Fx) {
         burst(fx, e.x, e.y - 24, e.side === 1 ? "#9fd2ff" : "#b695e8", 12, 100);
         break;
       case "castle":
-        burst(fx, CASTLE_X[e.side] + e.side * 34, 405 + Math.random() * 40, "#a99a8a", 5, 90);
+        burst(fx, CASTLE_X[e.side] + e.side * 34, 405 + Math.random() * 40, "#a99a8a", 6, 95);
+        fx.texts.push({ x: CASTLE_X[e.side] + e.side * 28, y: 392, t: 0, text: String(Math.round(e.dmg)), col: e.side === -1 ? "#ffd968" : "#ff8a75", size: 17 });
         if (e.side === 1) { fx.flash.me = 0.25; fx.shake = Math.max(fx.shake, 4); }
         else fx.flash.foe = 0.25;
         break;
@@ -341,7 +342,7 @@ function drawCastle(c: C2D, v: View, side: 1 | -1, ratio: number, flash: number,
   if (!im) return;
   const w = side === 1 ? 118 : 128;
   const h = (w * im.naturalHeight) / im.naturalWidth;
-  at(c, v, side === 1 ? 56 : 389, 450, () => {
+  at(c, v, side === 1 ? 56 : 389, v.demo ? 390 : 450, () => {
     c.fillStyle = "rgba(40,24,12,.3)";
     ellipse(c, 0, 0, w * 0.52, 16);
     c.fill();
@@ -358,7 +359,7 @@ function drawCastle(c: C2D, v: View, side: 1 | -1, ratio: number, flash: number,
         if (ratio < 0.25 && i < 3) glow(c, px, -h * 0.4, 14 + Math.sin(T * 20 + i) * 3, "#ff7a1f", 0.8);
       }
     }
-  }, v.wide ? v.s * 1.2 : 1);
+  }, v.wide ? v.s * 1.2 : v.demo ? v.s * 0.92 : 1);
 }
 
 function sparkle(c: C2D, x: number, y: number, k: number) {
@@ -756,7 +757,7 @@ export function draw(c: C2D, m: Match, fx: Fx, aim: Aim, T: number, v: View) {
   if (!v.demo) {
     drawCastle(c, v, 1, m.me.hp / m.me.max, fx.flash.me, T);
     drawCastle(c, v, -1, m.foe.hp / m.foe.max, fx.flash.foe, T);
-  } else if (m.units.some((u) => u.side === 1 && u.s.siege)) {
+  } else {
     drawCastle(c, v, -1, m.foe.hp / m.foe.max, fx.flash.foe, T);
   }
 
