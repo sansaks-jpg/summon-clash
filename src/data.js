@@ -186,8 +186,8 @@
     },
     ES: {
       id: 'ES', name: 'ES', count: 2, col: '#3b9be8', bg: '#d9efff', icon: 'ice',
-      short: '+20% Slow & +15% Mana',
-      desc: '2+ kartu ES: musuh melambat lebih dalam & isi Mana lebih cepat.',
+      short: '+20% Slow & +15% Eliksir',
+      desc: '2+ kartu ES: musuh melambat lebih dalam & isi Eliksir lebih cepat.',
       apply: (b) => { b.buff.slow = Math.min(0.60, b.buff.slow + 0.20); b.buff.mana += 0.15; }
     },
     HOKI: {
@@ -209,11 +209,11 @@
     // API (3)
     { id: 'atk',     synergy: 'API',  name: 'Tebasan Api',      desc: '+35% Serangan semua pasukan',    rarity: 1, apply: (b) => { b.buff.atk += 0.35; } },
     { id: 'crit',    synergy: 'API',  name: 'Pukulan Kritis',   desc: '+16% peluang Crit (Damage x2)',  rarity: 1, apply: (b) => { b.buff.crit += 0.16; } },
-    { id: 'rage',    synergy: 'API',  name: 'Amukan Naga',      desc: '+22% Kec. Serang & +20% Rage',   rarity: 2, apply: (b) => { b.buff.atkSpd = (b.buff.atkSpd || 0) + 0.22; b.ult = Math.min(100, (b.ult || 0) + 20); } },
+    { id: 'rage',    synergy: 'API',  name: 'Amukan Naga',      desc: '+22% Kec. Serang & +20% Petir',  rarity: 2, apply: (b) => { b.buff.atkSpd = (b.buff.atkSpd || 0) + 0.22; b.ult = Math.min(100, (b.ult || 0) + 20); } },
     // ES (3)
     { id: 'frost',   synergy: 'ES',   name: 'Aura Beku',        desc: 'Musuh 30% lebih lambat',         rarity: 0, apply: (b) => { b.buff.slow = Math.min(0.55, b.buff.slow + 0.30); } },
-    { id: 'mana',    synergy: 'ES',   name: 'Mata Air Mana',    desc: '+30% kecepatan isi Mana',        rarity: 1, apply: (b) => { b.buff.mana += 0.30; } },
-    { id: 'glacier', synergy: 'ES',   name: 'Badai Kristal',    desc: '+40% isi Rage & +15% Mana',      rarity: 2, apply: (b) => { b.ult = Math.min(100, (b.ult || 0) + 40); b.buff.mana += 0.15; } },
+    { id: 'mana',    synergy: 'ES',   name: 'Mata Air Eliksir', desc: '+30% kecepatan isi Eliksir',     rarity: 1, apply: (b) => { b.buff.mana += 0.30; } },
+    { id: 'glacier', synergy: 'ES',   name: 'Badai Kristal',    desc: '+40% isi Petir & +15% Eliksir',  rarity: 2, apply: (b) => { b.ult = Math.min(100, (b.ult || 0) + 40); b.buff.mana += 0.15; } },
     // HOKI (3)
     { id: 'twin',    synergy: 'HOKI', name: 'Summon Kembar',    desc: '+25% peluang keluar 2 pasukan',  rarity: 2, apply: (b) => { b.buff.twin += 0.25; } },
     { id: 'luck',    synergy: 'HOKI', name: 'Hoki Dewa',        desc: '+12% peluang Epik & Mitos',      rarity: 2, apply: (b) => { b.buff.luck += 12; } },

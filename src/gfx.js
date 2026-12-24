@@ -669,7 +669,8 @@
       const pngKey = resolveIconPngKey(name);
       const png = imgs[pngKey] || imgs['icon_' + name];
       if (png && png.width && png.height) {
-        const scImg = Math.min(size / png.width, size / png.height);
+        const drawSize = size * 1.12;
+        const scImg = Math.min(drawSize / png.width, drawSize / png.height);
         const dw = png.width * scImg;
         const dh = png.height * scImg;
         ctx.save();

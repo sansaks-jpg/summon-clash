@@ -156,16 +156,15 @@
         let frameIdx = 0;
         if (useSheet) {
           if (isAtk) {
-            const denom = u.attackAnimT !== undefined ? 0.52 : 0.24;
+            const denom = u.attackAnimT !== undefined ? 0.56 : 0.24;
             const prog = 1 - Math.min(1, atkAnim / denom);
             frameIdx = 4 + Math.min(3, Math.floor(prog * 4));
           } else {
-            const ph = (u.animPhase !== undefined) ? u.animPhase : (u.walk || 0);
-            frameIdx = Math.floor(ph * 6.5) % 4;
+            frameIdx = Math.floor((u.animPhase || 0) * 4.8) % 4;
           }
         }
         const bob = useSheet ? 0 : Math.abs(Math.sin((u.walk || 0) * 6.5)) * 4.5;
-        const lunge = isAtk ? (u.side === 1 ? 4 : -4) * Math.sin(Math.min(1, atkAnim / (useSheet ? 0.52 : 0.24)) * Math.PI) : 0;
+        const lunge = isAtk ? (u.side === 1 ? 4 : -4) * Math.sin(Math.min(1, atkAnim / (useSheet ? 0.56 : 0.24)) * Math.PI) : 0;
         const tilt = useSheet ? 0 : (isAtk ? (u.side === 1 ? 0.14 : -0.14) : Math.sin((u.walk || 0) * 6.5) * 0.04);
         const h = (def.size || 52) * 0.96;
         const facing = u.side === 1 ? 'right' : 'left';
@@ -217,22 +216,20 @@
     const h = 32;
 
     // Gold pill
-    G.drawWoodPanel(ctx, 10, y, 102, h, 14, { rivets: false, shadowY: 2.5, lw: 2.4 });
-    G.drawIcon(ctx, 'coin', 26, y + h / 2, 18);
-    G.txt(ctx, _fmt(S.gold || 0), 40, y + h / 2 + 0.5, 13.5, '#FFE89B', 'left', true, 900);
+    G.drawWoodPanel(ctx, 10, y, 106, h, 14, { rivets: false, shadowY: 2.5, lw: 2.4 });
+    G.drawIcon(ctx, 'coin', 27, y + h / 2, 22);
+    G.txt(ctx, _fmt(S.gold || 0), 43, y + h / 2 + 0.5, 13.5, '#FFE89B', 'left', true, 900);
 
     // Gem pill
-    G.drawWoodPanel(ctx, 118, y, 78, h, 14, { rivets: false, shadowY: 2.5, lw: 2.4 });
-    G.drawIcon(ctx, 'gem', 134, y + h / 2, 17, '#E052B8');
-    G.txt(ctx, _fmt(S.gems || 0), 148, y + h / 2 + 0.5, 13.5, '#FFD6F2', 'left', true, 900);
+    G.drawWoodPanel(ctx, 122, y, 82, h, 14, { rivets: false, shadowY: 2.5, lw: 2.4 });
+    G.drawIcon(ctx, 'gem', 139, y + h / 2, 22, '#E052B8');
+    G.txt(ctx, _fmt(S.gems || 0), 155, y + h / 2 + 0.5, 13.5, '#FFD6F2', 'left', true, 900);
 
-    // Sound quick toggle (toggles sfx + bgm together)
+    // Sound quick toggle (warm #5E3D24 inner wood fill + 22px icon)
     const set = S.settings || { sfx: true, bgm: true };
     const anyAudio = (set.sfx !== false) || (set.bgm !== false);
-    G.drawTactileBtn(ctx, W - 92, y - 1, 36, 30, {
+    G.drawTactileBtn(ctx, W - 92, y - 1, 36, 32, {
       style: anyAudio ? 'wood' : 'gray',
-      icon: anyAudio ? 'soundOn' : 'soundOff',
-      iconSize: 18,
       r: 10,
       lip: 3.5,
       id: 'menu_sound_btn',
@@ -251,12 +248,14 @@
         }
       }
     });
+    if (anyAudio) {
+      G.box(ctx, W - 89, y + 2, 30, 26, 7, '#5E3D24', 0);
+    }
+    G.drawIcon(ctx, anyAudio ? 'soundOn' : 'soundOff', W - 74, y + 15, 22, '#FFF5DC');
 
-    // Settings gear button
-    G.drawTactileBtn(ctx, W - 48, y - 1, 36, 30, {
+    // Settings gear button (warm #5E3D24 inner wood fill + 22px icon)
+    G.drawTactileBtn(ctx, W - 48, y - 1, 36, 32, {
       style: 'wood',
-      icon: 'gear',
-      iconSize: 18,
       r: 10,
       lip: 3.5,
       id: 'menu_settings_btn',
@@ -267,6 +266,8 @@
         _resetConfirmT = 0;
       }
     });
+    G.box(ctx, W - 45, y + 2, 30, 26, 7, '#5E3D24', 0);
+    G.drawIcon(ctx, 'gear', W - 30, y + 15, 22, '#FFF5DC');
   }
 
   // ===================== 3) Handcrafted Medieval Title Crest =====================
@@ -291,8 +292,8 @@
     ctx.arc(0, 0, 108, 0, Math.PI * 2);
     ctx.fill();
 
-    // Small decorative crown perched atop crest
-    G.drawIcon(ctx, 'crown', 0, -44, 30, '#FFD447');
+    // Decorative crown perched atop crest (32px crisp)
+    G.drawIcon(ctx, 'crown', 0, -45, 32, '#FFD447');
 
     // Warm carved emblem backing behind 'SUMMON'
     G.poly(ctx, [
@@ -373,11 +374,9 @@
       G.drawIcon(ctx, earned ? 'star' : 'starEmpty', cardX + 23 + s * 22, cardY + 76, 19, earned ? '#FFD447' : '#A89474');
     }
 
-    // Target power or locked requirement
+    // Locked requirement (omit redundant Target Daya clutter)
     if (locked) {
       G.txt(ctx, `Selesaikan Babak ${idx}`, cardX + 94, cardY + 76.5, 10, '#9A3A30', 'left', false, 800);
-    } else {
-      G.txt(ctx, `Target Daya: ${st.recPow || 1.0}x`, cardX + 94, cardY + 76.5, 10, '#6B4C2A', 'left', false, 800);
     }
 
     // Chapter sprite preview inside inked medallion
@@ -487,15 +486,15 @@
       G.txt(ctx, String(def.cost || def.elixir || 2), sx + slotW - 5, slotY + slotH - 4.5, 8.5, '#FFFDF5', 'center', false, 900);
     }
 
-    // Right-side Avg Elixir + DEK badge
+    // Right-side Avg Elixir + UBAH DEK badge (clean spacing so crystal never touches 'U')
     const avg = typeof State().avgElixir === 'function' ? State().avgElixir(deck) : 0;
-    const badgeW = 68;
+    const badgeW = 70;
     const badgeX = stripX + stripW - badgeW - 6;
     const badgeY = stripY + 6;
     G.box(ctx, badgeX, badgeY, badgeW, 32, 8, '#3B2314', 1.6, '#C89B4B');
-    G.drawIcon(ctx, 'elixir', badgeX + 14, badgeY + 16, 15, '#D47AFF');
-    G.txt(ctx, avg.toFixed(1), badgeX + 26, badgeY + 12, 12.5, '#FFE8FF', 'left', true, 900);
-    G.txt(ctx, 'UBAH DEK', badgeX + badgeW / 2, badgeY + 25, 7.2, '#FFE078', 'center', false, 800);
+    G.drawIcon(ctx, 'elixir', badgeX + 19, badgeY + 11, 18, '#D47AFF');
+    G.txt(ctx, avg.toFixed(1), badgeX + 33, badgeY + 11.5, 12, '#FFE8FF', 'left', true, 900);
+    G.txt(ctx, 'UBAH DEK', badgeX + badgeW / 2, badgeY + 25.5, 7.2, '#FFE078', 'center', false, 800);
 
     // Whole strip is clickable -> opens Deck Builder ('roster')
     G.registerBtn(stripX, stripY, stripW, stripH, () => {
@@ -548,12 +547,9 @@
         pulse: true,
         glow: 'rgba(255, 206, 68, 0.45)',
         icon: 'play',
-        iconSize: 23,
+        iconSize: 26,
         label: 'MAINKAN!',
-        sub: 'GRATIS • 5 GELOMBANG',
-        size: 21,
-        subSize: 10.5,
-        subColor: '#3A2108',
+        size: 22,
         r: 16,
         lip: 5,
         id: 'menu_play_btn',
@@ -582,7 +578,7 @@
     G.drawTactileBtn(ctx, leftX, pillY, pillW, pillH, {
       style: claimable ? 'amber' : 'parchment',
       icon: 'gift',
-      iconSize: 18,
+      iconSize: 22,
       label: 'HARIAN',
       size: 13.5,
       r: 12,
@@ -606,7 +602,7 @@
     G.drawTactileBtn(ctx, rightX, pillY, pillW, pillH, {
       style: 'blue',
       icon: 'share',
-      iconSize: 17,
+      iconSize: 22,
       label: 'BAGIKAN',
       size: 13.5,
       r: 12,
@@ -723,7 +719,7 @@
 
     // Compact crimson-outlined warning pill for Reset Progress (2-tap confirm)
     const confirming = _resetConfirmT > 0 && T <= _resetConfirmT;
-    const resetW = confirming ? 216 : 148;
+    const resetW = confirming ? 192 : 148;
     const resetH = 30;
     const resetX = px + (pw - resetW) / 2;
     const resetY = ry + 20;
@@ -732,7 +728,7 @@
         _sfxClick();
         _resetConfirmT = (rt.T || 0) + 4.0;
         if (typeof FX().toast === 'function') {
-          FX().toast('Ketuk sekali lagi untuk reset progres!', '#FF9E94');
+          FX().toast('Ketuk lagi untuk reset!', '#FF9E94');
         }
         return;
       }
@@ -743,14 +739,14 @@
       if (typeof A.syncSettings === 'function') A.syncSettings();
       if (typeof A.play === 'function') A.play('click');
       if (typeof FX().toast === 'function') {
-        FX().toast('Progres permainan direset', '#FFE078');
+        FX().toast('Progres direset', '#FFE078');
       }
     };
     if (confirming) {
       G.drawTactileBtn(ctx, resetX, resetY, resetW, resetH, {
         style: 'red',
-        label: 'YAKIN RESET? (KETUK LAGI)',
-        size: 11,
+        label: 'YAKIN RESET?',
+        size: 11.5,
         r: 15,
         lip: 2.5,
         id: 'settings_reset_btn',
@@ -808,9 +804,9 @@
 
     G.drawRibbon(ctx, W / 2, py - 14, 214, 36, 'HADIAH HARIAN', '#D97B18', '#FFFDF5');
 
-    // Subtitle
+    // Concise day indicator
     const displayDay = claimable ? (curIdx + 1) : Math.max(1, curIdx === 0 ? 7 : curIdx);
-    G.txt(ctx, `Login Beruntun · Hari ke-${displayDay} / 7`, W / 2, py + 46, 12.5, '#6B4426', 'center', false, 800);
+    G.txt(ctx, `Hari ${displayDay} / 7`, W / 2, py + 46, 12.5, '#6B4426', 'center', false, 800);
 
     // 7 Parchment Day Tiles
     // Row 1: Days 1-4 (4 tiles)
@@ -857,33 +853,33 @@
         ctx.beginPath();
         ctx.arc(d7Cx, ty + 47, 26, 0, Math.PI * 2);
         ctx.fill();
-        G.drawIcon(ctx, 'crown', d7Cx, ty + 46, 26, '#FFD447');
+        G.drawIcon(ctx, 'crown', d7Cx, ty + 46, 30, '#FFD447');
 
         // Two symmetric reward chips evenly centered below the crown
-        const chipW = 66;
+        const chipW = 68;
         const chipH = 24;
-        const chipGap = 8;
+        const chipGap = 6;
         const chipY = ty + 70;
         const leftChipX = d7Cx - chipW - chipGap / 2;
         const rightChipX = d7Cx + chipGap / 2;
 
         G.box(ctx, leftChipX, chipY, chipW, chipH, 8, '#FFF3CC', 1.6, '#A87624');
-        G.drawIcon(ctx, 'coin', leftChipX + 14, chipY + chipH / 2, 14);
-        G.txt(ctx, `+${rw.gold}`, leftChipX + 25, chipY + chipH / 2 + 0.5, 11.5, _INK(), 'left', false, 900);
+        G.drawIcon(ctx, 'coin', leftChipX + 14, chipY + chipH / 2, 17);
+        G.txt(ctx, `+${rw.gold}`, leftChipX + 26, chipY + chipH / 2 + 0.5, 11.5, _INK(), 'left', false, 900);
 
         G.box(ctx, rightChipX, chipY, chipW, chipH, 8, '#FCE8F7', 1.6, '#9B4D88');
-        G.drawIcon(ctx, 'gem', rightChipX + 14, chipY + chipH / 2, 13.5, '#E052B8');
-        G.txt(ctx, `+${rw.gems}`, rightChipX + 25, chipY + chipH / 2 + 0.5, 11.5, _INK(), 'left', false, 900);
+        G.drawIcon(ctx, 'gem', rightChipX + 14, chipY + chipH / 2, 16.5, '#E052B8');
+        G.txt(ctx, `+${rw.gems}`, rightChipX + 26, chipY + chipH / 2 + 0.5, 11.5, _INK(), 'left', false, 900);
       } else {
-        G.drawIcon(ctx, 'coin', tx + 22, ty + 49, 17);
+        G.drawIcon(ctx, 'coin', tx + 21, ty + 49, 20);
         G.txt(ctx, `+${rw.gold}`, tx + 35, ty + 49.5, 11.5, _INK(), 'left', false, 900);
-        G.drawIcon(ctx, 'gem', tx + 22, ty + 75, 16, '#E052B8');
+        G.drawIcon(ctx, 'gem', tx + 21, ty + 75, 19, '#E052B8');
         G.txt(ctx, `+${rw.gems}`, tx + 35, ty + 75.5, 11.5, _INK(), 'left', false, 900);
       }
 
       if (claimed) {
         G.circ(ctx, tx + tw - 12, ty + th - 12, 11, '#43B85A', 1.8, _INK());
-        G.drawIcon(ctx, 'check', tx + tw - 12, ty + th - 12, 13, '#FFFDF5');
+        G.drawIcon(ctx, 'check', tx + tw - 12, ty + th - 12, 15, '#FFFDF5');
       } else if (isToday) {
         const pulse = 0.7 + 0.3 * Math.sin((rt.T || 0) * 6);
         ctx.save();
@@ -901,7 +897,7 @@
         pulse: true,
         glow: 'rgba(255, 206, 68, 0.45)',
         icon: 'gift',
-        iconSize: 20,
+        iconSize: 22,
         label: 'KLAIM HADIAH!',
         size: 16,
         r: 13,
@@ -941,9 +937,9 @@
         style: 'gray',
         disabled: true,
         icon: 'check',
-        iconSize: 18,
-        label: 'SUDAH DIKLAIM HARI INI',
-        size: 13,
+        iconSize: 20,
+        label: 'SUDAH DIKLAIM',
+        size: 13.5,
         r: 12,
         lip: 3.5
       });
@@ -1000,4 +996,4 @@
     drawModals,
     isDailyClaimable
   };
-})(typeof globalThis !== 'undefined' ? globalThis : window);
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : {}));

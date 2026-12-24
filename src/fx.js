@@ -485,32 +485,29 @@
     },
 
     pillar(x, y, color, label) {
+      const motes = [];
+      for (let i = 0; i < 8; i++) {
+        motes.push({
+          dx: (Math.random() - 0.5) * 44,
+          sway: 6 + Math.random() * 8,
+          freq: 2.2 + Math.random() * 1.8,
+          phase: Math.random() * Math.PI * 2,
+          startY: 4 + Math.random() * 18,
+          rise: 72 + Math.random() * 92,
+          r: 2.2 + Math.random() * 2.4,
+          delay: Math.random() * 0.24,
+          warm: i % 2 === 0
+        });
+      }
       _push(this.fx, {
         type: 'pillar',
         x, y,
         col: color || '#F5B222',
         label: label || '',
-        t: 0.88,
-        max: 0.88
+        motes,
+        t: 1.15,
+        max: 1.15
       });
-      // Orbiting diamond sparkles on summon pillar
-      for (let i = 0; i < 6; i++) {
-        _push(this.fx, {
-          type: 'p',
-          shape: 'spark',
-          x: x + (Math.random() - 0.5) * 34,
-          y: y - 10 - Math.random() * 48,
-          vx: (Math.random() - 0.5) * 40,
-          vy: -65 - Math.random() * 55,
-          g: 40,
-          t: 0.55 + Math.random() * 0.22,
-          max: 0.72,
-          col: '#FFFDF0',
-          r: 3.4 + Math.random() * 1.8,
-          rot: Math.random() * Math.PI,
-          vr: 6
-        });
-      }
     },
 
     // Jagged comic thunderbolt pillar + ground scorch crack ring
@@ -924,49 +921,146 @@
           ctx.stroke();
           ctx.restore();
         } else if (f.type === 'pillar') {
-          const a = Math.max(0, f.t / f.max);
-          const halfW = 28 * (0.45 + 0.55 * a);
-          const topY = 32;
+          const life = Math.max(0, Math.min(1, f.t / f.max));
+          const p = 1 - life;
+          // Quick silky swell-in (first 15%), long gentle feathered dissolve-out (last 85%)
+          const env = p < 0.15
+            ? 1 - Math.pow(1 - p / 0.15, 2.5)
+            : Math.pow(1 - (p - 0.15) / 0.85, 1.45);
+
+          // Safe hex-to-RGB parse for rgba() feathering
+          const rawHex = String(f.col || '#F5B222').trim();
+          let cr = 245, cg = 178, cb = 34;
+          if (/^#([0-9a-f]{3})$/i.test(rawHex)) {
+            cr = parseInt(rawHex[1] + rawHex[1], 16);
+            cg = parseInt(rawHex[2] + rawHex[2], 16);
+            cb = parseInt(rawHex[3] + rawHex[3], 16);
+          } else if (/^#([0-9a-f]{6})$/i.test(rawHex)) {
+            cr = parseInt(rawHex.slice(1, 3), 16);
+            cg = parseInt(rawHex.slice(3, 5), 16);
+            cb = parseInt(rawHex.slice(5, 7), 16);
+          }
+          const rgba = (alpha) => `rgba(${cr},${cg},${cb},${Math.max(0, alpha).toFixed(3)})`;
+
+          const beamH = 195 + Math.sin(Math.min(1, p * 1.4) * Math.PI * 0.5) * 18;
+          const outerW = 62 * (0.82 + env * 0.28);
+          const curtainHalfW = 46 * (0.8 + env * 0.25);
+
           ctx.save();
-          // Tapered inked sun-beam cone
-          ctx.globalAlpha = a * 0.52;
-          ctx.beginPath();
-          ctx.moveTo(f.x - halfW * 0.62, topY);
-          ctx.lineTo(f.x + halfW * 0.62, topY);
-          ctx.lineTo(f.x + halfW * 1.15, f.y);
-          ctx.lineTo(f.x - halfW * 1.15, f.y);
-          ctx.closePath();
-          ctx.fillStyle = f.col;
-          ctx.fill();
 
-          // Crisp vertical ivory core ray
-          ctx.globalAlpha = a * 0.72;
+          // 1. Soft stretched radial outer aura bloom (feathers to 0 on all sides)
+          ctx.save();
+          ctx.translate(f.x, f.y - beamH * 0.44);
+          ctx.scale(1, (beamH * 0.58) / outerW);
+          const bloomG = ctx.createRadialGradient(0, 0, outerW * 0.08, 0, 0, outerW);
+          bloomG.addColorStop(0, rgba(env * 0.34));
+          bloomG.addColorStop(0.42, rgba(env * 0.20));
+          bloomG.addColorStop(0.75, rgba(env * 0.06));
+          bloomG.addColorStop(1, rgba(0));
+          ctx.fillStyle = bloomG;
           ctx.beginPath();
-          ctx.moveTo(f.x - halfW * 0.22, topY);
-          ctx.lineTo(f.x + halfW * 0.22, topY);
-          ctx.lineTo(f.x + halfW * 0.42, f.y);
-          ctx.lineTo(f.x - halfW * 0.42, f.y);
-          ctx.closePath();
-          ctx.fillStyle = '#FFFFFF';
+          ctx.arc(0, 0, outerW, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
 
-          // Ground inked magic seal ellipse
-          const rx = 32 * (1.2 - a * 0.28);
-          const ry = 10.5 * (1.2 - a * 0.28);
-          ctx.globalAlpha = a * 0.9;
+          // 2. Seamless soft feathered light curtain (stretched radial gradient — zero seams or hard edges)
+          ctx.save();
+          ctx.translate(f.x, f.y - beamH * 0.42);
+          ctx.scale(1, (beamH * 0.52) / curtainHalfW);
+          const curtainG = ctx.createRadialGradient(0, 0, curtainHalfW * 0.04, 0, 0, curtainHalfW);
+          curtainG.addColorStop(0, rgba(env * 0.44));
+          curtainG.addColorStop(0.28, rgba(env * 0.30));
+          curtainG.addColorStop(0.60, rgba(env * 0.11));
+          curtainG.addColorStop(1, rgba(0));
+          ctx.fillStyle = curtainG;
           ctx.beginPath();
-          ctx.ellipse(f.x, f.y, rx, ry, 0, 0, Math.PI * 2);
-          ctx.lineWidth = 4.6;
-          ctx.strokeStyle = ink;
-          ctx.stroke();
-          ctx.lineWidth = 2.4;
-          ctx.strokeStyle = f.col;
-          ctx.stroke();
+          ctx.arc(0, 0, curtainHalfW, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // 3. Soft warm-white feathered inner core ray (stretched radial gradient, no hard edges)
+          ctx.save();
+          const coreW = 24 * (0.75 + env * 0.35);
+          ctx.translate(f.x, f.y - beamH * 0.38);
+          ctx.scale(1, (beamH * 0.48) / coreW);
+          const coreG = ctx.createRadialGradient(0, 0, coreW * 0.05, 0, 0, coreW);
+          coreG.addColorStop(0, `rgba(255,252,238,${(env * 0.52).toFixed(3)})`);
+          coreG.addColorStop(0.38, rgba(env * 0.24));
+          coreG.addColorStop(1, rgba(0));
+          ctx.fillStyle = coreG;
+          ctx.beginPath();
+          ctx.arc(0, 0, coreW, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // 4. Soft feathered radial glow pool on the ground (zero dark ink border)
+          ctx.save();
+          const poolR = 54 * (0.72 + p * 0.48);
+          ctx.translate(f.x, f.y);
+          ctx.scale(1, 0.34);
+          const poolG = ctx.createRadialGradient(0, 0, poolR * 0.04, 0, 0, poolR);
+          poolG.addColorStop(0, `rgba(255,250,232,${(env * 0.62).toFixed(3)})`);
+          poolG.addColorStop(0.32, rgba(env * 0.42));
+          poolG.addColorStop(0.68, rgba(env * 0.14));
+          poolG.addColorStop(1, rgba(0));
+          ctx.fillStyle = poolG;
+          ctx.beginPath();
+          ctx.arc(0, 0, poolR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // 5. Gentle expanding soft shimmer ring (no ink stroke)
+          const ringP = Math.min(1, p * 1.15);
+          const ringEase = 1 - Math.pow(1 - ringP, 2.2);
+          const ringEnv = Math.sin(ringP * Math.PI) * env;
+          if (ringEnv > 0.01) {
+            const rx = 20 + ringEase * 44;
+            const ry = rx * 0.32;
+            ctx.beginPath();
+            ctx.ellipse(f.x, f.y, rx, ry, 0, 0, Math.PI * 2);
+            ctx.lineWidth = 4.5 * (1 - ringEase * 0.55);
+            ctx.strokeStyle = rgba(ringEnv * 0.38);
+            ctx.stroke();
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = `rgba(255,252,240,${(ringEnv * 0.62).toFixed(3)})`;
+            ctx.stroke();
+          }
+
+          // 6. Delicate rising luminous motes/glints with gentle sway & smooth fade
+          const motes = f.motes || [];
+          for (let i = 0; i < motes.length; i++) {
+            const m = motes[i];
+            const span = Math.max(0.2, 1 - m.delay);
+            const mp = (p - m.delay) / span;
+            if (mp <= 0 || mp >= 1) continue;
+            const mEase = 1 - Math.pow(1 - mp, 1.6);
+            const mAlpha = Math.sin(mp * Math.PI) * (0.68 + 0.32 * env);
+            const mx = f.x + m.dx + Math.sin(mp * m.freq + m.phase) * m.sway;
+            const my = f.y - m.startY - mEase * m.rise;
+            const mr = m.r * (0.75 + 0.45 * Math.sin(mp * Math.PI));
+
+            const mg = ctx.createRadialGradient(mx, my, 0, mx, my, mr * 2.8);
+            if (m.warm) {
+              mg.addColorStop(0, `rgba(255,253,242,${(mAlpha * 0.95).toFixed(3)})`);
+              mg.addColorStop(0.4, rgba(mAlpha * 0.48));
+            } else {
+              mg.addColorStop(0, `rgba(255,255,255,${(mAlpha * 0.92).toFixed(3)})`);
+              mg.addColorStop(0.42, rgba(mAlpha * 0.36));
+            }
+            mg.addColorStop(1, rgba(0));
+            ctx.fillStyle = mg;
+            ctx.beginPath();
+            ctx.arc(mx, my, mr * 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
           ctx.restore();
 
           if (f.label) {
-            ctx.globalAlpha = Math.min(1, a * 1.8);
-            _outlined(ctx, f.label, f.x, f.y - 74 - (1 - a) * 26, 15, f.col, 4);
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, env * 1.45);
+            _outlined(ctx, f.label, f.x, f.y - 74 - p * 28, 15, f.col, 4);
+            ctx.restore();
           }
         } else if (f.type === 'bolt') {
           const a = Math.max(0, f.t / f.max);

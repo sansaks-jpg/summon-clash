@@ -344,7 +344,7 @@
     // Player Castle HP bar
     G.drawProgressBar(ctx, PX - barW / 2 + 8, barY, barW, barH, pRatio,
       pRatio < 0.35 ? '#DC443A' : '#43B85A', '#2B1B11', { lw: 2 });
-    G.drawIcon(ctx, 'castle', PX - barW / 2 + 4, barY + barH / 2, 15, '#87C9FF');
+    G.drawIcon(ctx, 'castle', PX - barW / 2 + 2, barY + barH / 2, 22, '#87C9FF');
     G.outlined(ctx, fmt(B.pHp), PX + 8, barY - 9, 10.5, pRatio < 0.35 ? '#FF9A91' : '#D9FFE0', 2.8);
 
     // Enemy Castle HP bar (with 66%/33% gold notch markers on Boss wave)
@@ -354,7 +354,7 @@
       tickColor: '#FFE078',
       tickW: 2
     });
-    G.drawIcon(ctx, 'castle', EX + barW / 2 - 4, barY + barH / 2, 15, '#FF8F85');
+    G.drawIcon(ctx, 'castle', EX + barW / 2 - 2, barY + barH / 2, 22, '#FF8F85');
     G.outlined(ctx, fmt(B.eHp), EX - 8, barY - 9, 10.5, '#FFD6CF', 2.8);
 
     // 3) Boss Telegraph Rings (drawn underneath units for ground readability)
@@ -383,11 +383,10 @@
       const atkAnim = (u.attackAnimT !== undefined) ? u.attackAnimT : 0;
       if (useSheet) {
         if (atkAnim > 0) {
-          const progress = 1 - Math.min(1, atkAnim / 0.52);
+          const progress = 1 - Math.min(1, atkAnim / 0.56);
           frameIdx = 4 + Math.min(3, Math.floor(progress * 4));
         } else {
-          const ph = (u.animPhase !== undefined) ? u.animPhase : (u.walk || 0);
-          frameIdx = Math.floor(ph * 6.5) % 4;
+          frameIdx = Math.floor((u.animPhase || 0) * 4.8) % 4;
         }
       }
 
@@ -404,7 +403,7 @@
       const walkBob = (useSheet || u.dying > 0) ? 0 : Math.abs(Math.sin((u.walk || 0) * 9.5)) * (isDragon ? 4 : 5.5);
       const hover = isDragon ? (useSheet ? (8 + Math.sin(T * 4 + u.x * 0.05) * 2.5) : (10 + Math.sin(T * 5 + u.x * 0.05) * 3.5)) : 0;
       const lunge = useSheet
-        ? (atkAnim > 0 ? Math.sin(Math.min(1, atkAnim / 0.52) * Math.PI) * 3.5 * u.side : 0)
+        ? (atkAnim > 0 ? Math.sin(Math.min(1, atkAnim / 0.56) * Math.PI) * 3.5 * u.side : 0)
         : (u.atkT > 0 ? Math.sin((u.atkT / 0.26) * Math.PI) * 9 * u.side : 0);
       const tilt = u.dying > 0
         ? (1 - u.dying / 0.28) * 1.45 * -u.side
@@ -484,14 +483,14 @@
     const totalGold = (S.gold || 0) + (B.goldRun || 0);
     const bump = B.goldBump > 0 ? 1 + Math.sin((B.goldBump / 0.16) * Math.PI) * 0.1 : 1;
     ctx.save();
-    ctx.translate(58, topY + 16);
+    ctx.translate(62, topY + 16);
     ctx.scale(bump, bump);
-    ctx.translate(-58, -(topY + 16));
-    G.drawWoodPanel(ctx, 10, topY, 96, 32, 16, { dark: true, rivets: false, planks: false, lw: 2.4, shadowY: 2 });
-    G.drawIcon(ctx, 'coin', 24, topY + 16, 17);
-    G.txt(ctx, fmt(totalGold), 38, topY + 15.5, 13, '#FFE078', 'left', true, 900);
+    ctx.translate(-62, -(topY + 16));
+    G.drawWoodPanel(ctx, 10, topY, 104, 32, 16, { dark: true, rivets: false, planks: false, lw: 2.4, shadowY: 2 });
+    G.drawIcon(ctx, 'coin', 26, topY + 16, 22);
+    G.txt(ctx, fmt(totalGold), 41, topY + 15.5, 13, '#FFE078', 'left', true, 900);
     if (B.goldRun > 0) {
-      G.txt(ctx, '+' + fmt(B.goldRun), 100, topY + 16, 9, '#86E89B', 'right', true, 800);
+      G.txt(ctx, '+' + fmt(B.goldRun), 108, topY + 16, 9, '#86E89B', 'right', true, 800);
     }
     ctx.restore();
 
@@ -502,11 +501,9 @@
     const waveLabel = isBoss ? 'BOS!' : `Gelombang ${Math.max(1, B.waveIdx)}/${totalWaves}`;
     G.drawRibbon(ctx, W / 2 - 2, topY + 2, 126, 28, waveLabel, isBoss ? '#DC443A' : '#6B4426', '#FFFDF5');
 
-    // 3) Quick Sound Toggle
-    G.drawTactileBtn(ctx, W - 82, topY, 32, 32, {
+    // 3) Quick Sound Toggle (brightened #5E3D24 inner wood fill + 22px icon)
+    G.drawTactileBtn(ctx, W - 84, topY, 34, 32, {
       style: anyAudio ? 'wood' : 'gray',
-      icon: anyAudio ? 'soundOn' : 'soundOff',
-      iconSize: 16,
       r: 10,
       lip: 3,
       cb: modalOpen ? null : () => {
@@ -521,12 +518,14 @@
         if (next) playSfx('click');
       }
     });
+    if (anyAudio) {
+      G.box(ctx, W - 81, topY + 3, 28, 26, 7, '#5E3D24', 0);
+    }
+    G.drawIcon(ctx, anyAudio ? 'soundOn' : 'soundOff', W - 67, topY + 16, 22, '#FFF5DC');
 
-    // 4) Pause Button
+    // 4) Pause Button (brightened #5E3D24 inner wood fill + 22px icon)
     G.drawTactileBtn(ctx, W - 44, topY, 34, 32, {
       style: 'wood',
-      icon: 'pause',
-      iconSize: 16,
       r: 10,
       lip: 3,
       cb: modalOpen ? null : () => {
@@ -534,6 +533,8 @@
         St.RT.paused = true;
       }
     });
+    G.box(ctx, W - 41, topY + 3, 28, 26, 7, '#5E3D24', 0);
+    G.drawIcon(ctx, 'pause', W - 27, topY + 16, 22, '#FFF5DC');
 
     // 5) Sub-HUD Row: Active Synergy Badges (left) + Combo Pill (right)
     const subY = topY + 38;
@@ -586,13 +587,14 @@
       const adY = subY + (hasBossBar ? 44 : 26);
 
       // Left: x1.5 Speed Pill
-      G.drawTactileBtn(ctx, 10, adY, 76, 24, {
+      G.drawTactileBtn(ctx, 10, adY, 84, 28, {
         style: B.speedOn ? 'green' : 'blue',
         label: B.speedOn ? 'x1.5 ON' : 'x1.5',
         icon: B.speedOn ? 'play' : 'video',
-        iconSize: 12,
+        iconSize: 20,
+        iconGap: 5,
         size: 10.5,
-        r: 12,
+        r: 14,
         lip: 2.5,
         cb: () => {
           playSfx('click');
@@ -609,13 +611,14 @@
 
       // Right: +4 Eliksir Pill (one-time per battle)
       if (!B.manaAdUsed) {
-        G.drawTactileBtn(ctx, W - 98, adY, 88, 24, {
+        G.drawTactileBtn(ctx, W - 114, adY, 104, 28, {
           style: 'purple',
           label: '+4 Eliksir',
           icon: 'video',
-          iconSize: 12,
-          size: 10,
-          r: 12,
+          iconSize: 20,
+          iconGap: 5,
+          size: 10.5,
+          r: 14,
           lip: 2.5,
           cb: () => {
             playSfx('click');
@@ -692,8 +695,14 @@
       ctx.stroke();
     }
 
-    // Crisp lightning bolt icon
-    G.drawIcon(ctx, 'bolt', 0, -4, ready ? 22 : 17, ready ? '#FFFDF5' : '#B7C8F5');
+    // Clean dark circular backing behind bolt so it stays crisp at 0%-24% charge
+    ctx.fillStyle = ready ? 'rgba(66, 36, 8, 0.38)' : 'rgba(16, 20, 34, 0.62)';
+    ctx.beginPath();
+    ctx.arc(0, -4, r * 0.68, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp lightning bolt icon (30px even while charging)
+    G.drawIcon(ctx, 'bolt', 0, -5, 30, ready ? '#FFFDF5' : '#D2E2FF');
     // Label / %
     G.outlined(ctx, ready ? 'PETIR!' : `${ultPct}%`, 0, r - 8, ready ? 9.5 : 8.5,
       ready ? '#FFFDF5' : '#DCE4FA', 2.4, ink);
@@ -967,7 +976,7 @@
 
     const top = Math.max(58, 48 + safeTop());
     G.drawRibbon(ctx, W / 2, top, 250, 38, 'GELOMBANG BERES!', '#F5B222', '#FFFDF5');
-    G.outlined(ctx, 'Pilih 1 Buff - 2 Kartu sama = Sinergi!', W / 2, top + 54, 12.5, '#F6E9C9', 2.8, ink);
+    G.outlined(ctx, 'Pilih 1 Buff', W / 2, top + 52, 13, '#F6E9C9', 2.8, ink);
 
     const cards = B.draft || [];
     const draftSynCounts = {};
@@ -1000,9 +1009,10 @@
         shadowY: 4
       });
 
-      // Synergy icon medallion on left
+      // Synergy icon medallion on left (subtle warm dark inner rim + 35px rich painted icon)
       G.circ(ctx, cardX + 38, cy + cardH / 2, 24, syn.col || '#F5B222', 2.4, ink);
-      G.drawIcon(ctx, syn.icon || 'star', cardX + 38, cy + cardH / 2, 24, '#FFFDF5');
+      G.circ(ctx, cardX + 38, cy + cardH / 2, 20.5, 'rgba(36,24,16,0.22)', 1.5, 'rgba(36,24,16,0.38)');
+      G.drawIcon(ctx, syn.icon || 'star', cardX + 38, cy + cardH / 2, 35, '#FFFDF5');
 
       // Synergy tag pill
       G.box(ctx, cardX + 72, cy + 16, 62, 19, 9.5, syn.col || '#F5B222', 1.8, ink);
@@ -1011,11 +1021,11 @@
       // Crisp gold 'SINERGI!' / 'PASANGAN!' corner badge
       if (hasComboHook) {
         const badgeTxt = completesOwned ? 'SINERGI!' : 'PASANGAN!';
-        const bw = completesOwned ? 74 : 84;
+        const bw = completesOwned ? 82 : 92;
         const bx = cardX + cardW - bw - 10;
-        G.box(ctx, bx, cy - 8, bw, 19, 9.5, '#FFD447', 1.9, ink);
-        G.drawIcon(ctx, 'star', bx + 11, cy + 1.5, 10, '#FFFDF5');
-        G.txt(ctx, badgeTxt, bx + bw / 2 + 5, cy + 2, 8.8, '#3A2108', 'center', false, 900);
+        G.box(ctx, bx, cy - 8, bw, 20, 10, '#FFD447', 1.9, ink);
+        G.drawIcon(ctx, 'star', bx + 12, cy + 2, 15, '#FFFDF5');
+        G.txt(ctx, badgeTxt, bx + bw / 2 + 8, cy + 2.5, 8.8, '#3A2108', 'center', false, 900);
       }
 
       // Title + wrapped Indonesian description
@@ -1045,12 +1055,10 @@
     G.drawTactileBtn(ctx, 40, allBtnY, W - 80, 50, {
       style: 'gold',
       icon: 'video',
-      iconSize: 18,
+      iconSize: 24,
+      iconGap: 8,
       label: 'AMBIL SEMUA (IKLAN)',
-      sub: 'Aktifkan 3 Kartu Sekaligus!',
-      subColor: '#3A2108',
-      size: 14,
-      subSize: 10.5,
+      size: 14.5,
       r: 14,
       lip: 5,
       pulse: true,
@@ -1232,10 +1240,7 @@
         style: 'gold',
         icon: 'video',
         label: 'KLAIM x2 EMAS (IKLAN)',
-        sub: `+${fmt((B.rewardGold || 0) * 2)} Emas & +${fmt(B.rewardGems || 0)} Permata`,
-        subColor: '#3A2108',
-        size: 13.5,
-        subSize: 10,
+        size: 14,
         r: 13,
         lip: 5,
         pulse: true,
@@ -1313,9 +1318,7 @@
           style: 'blue',
           icon: 'video',
           label: 'BANGKIT +55% HP (IKLAN)',
-          sub: 'Sapu Musuh Dekat & Lanjut Tarung!',
-          size: 13.5,
-          subSize: 10,
+          size: 14,
           r: 13,
           lip: 5,
           pulse: true,
@@ -1372,6 +1375,12 @@
     const stages = D.STAGES || [];
     const st = stages[Math.min(stages.length - 1, Math.max(0, B.stageIdx || 0))] || {};
     const modalOpen = isModalOpen(B);
+
+    // Suppress FX banners whenever B.state !== 'battle' or paused so banners never bleed over modals
+    const fxObj = FX();
+    if ((modalOpen || B.state !== 'battle') && fxObj && Array.isArray(fxObj.banners)) {
+      fxObj.banners.length = 0;
+    }
 
     // Subtle screen shake offset from SummonFX
     const sh = (typeof FX().getShakeOffset === 'function') ? FX().getShakeOffset() : { x: 0, y: 0 };

@@ -334,7 +334,6 @@
 
     if (def.rarity >= 3) {
       fxPillar(x, y, rc.col, 'MITOS!');
-      fxBanner('MITOS! ' + def.name.toUpperCase(), 'Kekuatan Legenda!', rc.col, 1.75);
       fxShake(9);
       fxFreeze(0.08);
       fxConfetti(x, y - 30, 18);
@@ -343,7 +342,6 @@
       recordStat('mythicPulled', 1);
     } else if (def.rarity === 2) {
       fxPillar(x, y, rc.col, 'EPIK!');
-      fxBanner('EPIK! ' + def.name.toUpperCase(), '', rc.col, 1.45);
       fxShake(5);
       fxFreeze(0.045);
       vib('medium');
@@ -468,11 +466,8 @@
     spawnAlly(def, 1, PLAYER_SPAWN_X + (Math.random() - 0.5) * 8, spawnY);
 
     // Advance FTUE step smoothly without locking cards
-    if (B.isFtue) {
-      if (B.ftueStep < 3) B.ftueStep++;
-      if (B.summonCount === 1) {
-        fxFloat(PLAYER_SPAWN_X + 12, ly - 52, 'KERJA BAGUS!', '#ffe078', 15, true);
-      }
+    if (B.isFtue && B.ftueStep < 3) {
+      B.ftueStep++;
     }
 
     // Twin card proc from draft buff
@@ -1133,7 +1128,7 @@
             }
           }
           u.atkT = 0.32;
-          u.attackAnimT = 0.52;
+          u.attackAnimT = 0.56;
           u.cd = u.def.cd;
         }
         continue;
@@ -1160,7 +1155,7 @@
       u.cd -= dt * slowFactor * hasteFactor;
 
       if (tgt && best <= u.def.range) {
-        u.animPhase = (u.animPhase || 0) + dt * 1.2;
+        u.animPhase = (u.animPhase || 0) + dt * 0.45;
         if (u.cd <= 0) {
           // Boss telegraphs AoE slam on every 3rd attack!
           if (u.def.boss) {
@@ -1174,7 +1169,7 @@
           }
           u.cd = u.def.cd;
           u.atkT = 0.26;
-          u.attackAnimT = 0.52;
+          u.attackAnimT = 0.56;
           const starM = u.side === 1 ? (STAR_STAT_MULT[u.star || 1] || 1.0) : 1.0;
           const baseDmg = u.side === 1
             ? u.def.dmg * unitPow(u.def) * (1 + B.buff.atk) * starM
@@ -1196,11 +1191,11 @@
           }
         }
       } else if (dB <= u.def.range) {
-        u.animPhase = (u.animPhase || 0) + dt * 1.2;
+        u.animPhase = (u.animPhase || 0) + dt * 0.45;
         if (u.cd <= 0) {
           u.cd = u.def.cd;
           u.atkT = 0.26;
-          u.attackAnimT = 0.52;
+          u.attackAnimT = 0.56;
           const starM = u.side === 1 ? (STAR_STAT_MULT[u.star || 1] || 1.0) : 1.0;
           const dmg = u.side === 1
             ? u.def.dmg * unitPow(u.def) * (1 + B.buff.atk) * starM
@@ -1223,7 +1218,7 @@
         u.x += u.side * u.def.spd * slowFactor * dt;
         const prevSin = Math.sin(u.walk * 9.5);
         u.walk += dt * slowFactor;
-        u.animPhase = (u.animPhase || 0) + dt * slowFactor * 3.8;
+        u.animPhase = (u.animPhase || 0) + dt * slowFactor * ((u.def && u.def.spd ? u.def.spd : 24) / 22);
         const curSin = Math.sin(u.walk * 9.5);
         if (u.def.id !== 'dragon' && prevSin > 0 && curSin <= 0) {
           fxBurst(u.x - u.side * 8, u.y, '#d9c29c', 1, 20);
@@ -1375,7 +1370,7 @@
 
     for (const u of d.units) {
       u.walk += dt;
-      u.animPhase = (u.animPhase || 0) + dt * 3.0;
+      u.animPhase = (u.animPhase || 0) + dt * ((u.def && u.def.spd ? u.def.spd : 24) / 24);
       u.atkT = Math.max(0, u.atkT - dt);
       u.attackAnimT = Math.max(0, (u.attackAnimT || 0) - dt);
       u.hurtT = Math.max(0, (u.hurtT || 0) - dt);
@@ -1385,7 +1380,7 @@
       if (u.cd <= 0) {
         u.cd = 1.2 + Math.random() * 0.9;
         u.atkT = 0.24;
-        u.attackAnimT = 0.52;
+        u.attackAnimT = 0.56;
       }
     }
   }
