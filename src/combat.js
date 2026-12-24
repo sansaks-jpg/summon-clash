@@ -634,6 +634,9 @@
       fxBanner(`GELOMBANG ${B.waveIdx} / ${B.waves.length}`, '', '#ffe078', 1.5);
     }
 
+    if (w && w.isBoss) {
+      if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') g.SummonAudio.playBgm('boss');
+    }
     if (w.isBoss && B.doubleElixir) {
       fxBanner('BOSS DATANG!', '2x ELIKSIR AKTIF!', '#ff5947', 2.4);
       fxShake(8);
@@ -771,6 +774,9 @@
       persist();
     }
     if (typeof FX().reset === 'function') FX().reset();
+    if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') {
+      g.SummonAudio.playBgm('battle', { restart: true });
+    }
     startNextWave();
     return St.B;
   }
@@ -791,6 +797,7 @@
     const st = stages[Math.min(stages.length - 1, B.stageIdx || S.stage || 0)] || { reward: 85, gems: 15 };
     B.rewardGold = Math.round((B.goldRun + (win ? st.reward : 12)) * (1 + B.buff.gold));
 
+    const bgmMuted = !!(S.settings && S.settings.bgm === false);
     let stars = 0;
     if (win) {
       stars = 1;
@@ -812,11 +819,17 @@
         S.maxStage = best + 1;
       }
       fxConfetti(screenW() / 2, 220, 36);
-      sfx('victory');
+      if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') {
+        g.SummonAudio.playBgm('victory', { loop: false, restart: true });
+      }
+      if (bgmMuted) sfx('victory');
     } else {
       B.starsEarned = 0;
       B.rewardGems = 0;
-      sfx('defeat');
+      if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') {
+        g.SummonAudio.playBgm('defeat', { loop: false, restart: true });
+      }
+      if (bgmMuted) sfx('defeat');
     }
     persist();
     vib(win ? 'heavy' : 'medium');
@@ -848,6 +861,11 @@
     fxBanner('BANGKIT!', '55% HP Kastil Pulih!', '#6ec4ff', 1.8);
     fxShake(8);
     sfx('fever');
+    const curWave = B.waves && B.waves[Math.max(0, B.waveIdx - 1)];
+    const isBossWave = !!(curWave && curWave.isBoss) || !!(B.bossRef && B.bossRef.hp > 0 && !B.bossRef.dead);
+    if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') {
+      g.SummonAudio.playBgm(isBossWave ? 'boss' : 'battle');
+    }
     vib('heavy');
     return true;
   }
@@ -862,6 +880,9 @@
     S.gems = (S.gems || 0) + gemGain;
     persist();
     sfx(gemGain > 0 ? 'gem' : 'coin');
+    if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') {
+      g.SummonAudio.playBgm('menu');
+    }
     return { gold: goldGain, gems: gemGain };
   }
 

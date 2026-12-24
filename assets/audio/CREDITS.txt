@@ -1,32 +1,52 @@
 SUMMON CLASH — AUDIO CREDITS
 =============================
 
+Dynamic Background Music (BGM) — Real Orchestral / Medieval Fantasy Tracks:
+---------------------------------------------------------------------------
+1. assets/audio/bgm_menu.mp3 (28.03s, trimmed & mastered excerpt)
+   - Original Title: "Town Theme" (town_theme.ogg)
+   - Composer: remaxim
+   - Source: https://opengameart.org/content/town-theme
+     (GitHub mirror: https://github.com/flareteam/flare-game/blob/master/mods/fantasycore/music/town_theme.ogg)
+   - License: CC-BY-SA 3.0
+
+2. assets/audio/bgm_battle.mp3 (30.04s, trimmed & mastered excerpt)
+   - Original Title: "Battle Theme" (battle_theme.ogg)
+   - Composer: remaxim
+   - Source: https://opengameart.org/content/battle-theme
+     (GitHub mirror: https://github.com/flareteam/flare-game/blob/master/mods/fantasycore/music/battle_theme.ogg)
+   - License: CC-BY-SA 3.0
+
+3. assets/audio/bgm_boss.mp3 (28.03s, trimmed & mastered excerpt)
+   - Original Title: "Boss Theme" (boss_theme.ogg)
+   - Composer: remaxim
+   - Source: https://opengameart.org/content/boss-theme
+     (GitHub mirror: https://github.com/flareteam/flare-game/blob/master/mods/fantasycore/music/boss_theme.ogg)
+   - License: CC-BY-SA 3.0
+
+4. assets/audio/bgm_victory.mp3 (8.65s, padded tail & mastered)
+   - Original Title: "Victory Sting" (victory-sting.ogg)
+   - Composer: congusbongus
+   - Source: https://opengameart.org/content/victory-sting
+     (GitHub mirror: https://github.com/BrycePearce/archive-defender/blob/main/src/game/assets/sfx/victory-sting.ogg)
+   - License: CC0 1.0 Universal (Public Domain Dedication)
+
+5. assets/audio/bgm_defeat.mp3 (12.04s, trimmed & mastered excerpt)
+   - Original Title: "Osare Song 1 / Unrest Theme" (unrest_theme.ogg)
+   - Composer: Brandon Morris (Augmentality)
+   - Source: https://opengameart.org/content/osare-song-1
+     (GitHub mirror: https://github.com/flareteam/flare-game/blob/master/mods/fantasycore/music/unrest_theme.ogg)
+   - License: CC-BY-SA 3.0
+
+(Legacy track assets/audio/bgm_adventure.mp3 kept temporarily until src/audio.js switches over to the 5 dynamic tracks above.)
+
 Sound Effects (SFX):
+--------------------
 - Source: Kenney.nl (https://kenney.nl/assets)
 - License: CC0 1.0 Universal (Public Domain Dedication)
 - Files:
-  sfx_click.mp3
-  sfx_card.mp3
-  sfx_summon_common.mp3
-  sfx_summon_rare.mp3
-  sfx_summon_epic.mp3
-  sfx_summon_mythic.mp3
-  sfx_hit.mp3
-  sfx_crit.mp3
-  sfx_slash.mp3
-  sfx_arrow.mp3
-  sfx_fire.mp3
-  sfx_ice.mp3
-  sfx_coin.mp3
-  sfx_gem.mp3
-  sfx_altar.mp3
-  sfx_evolve.mp3
-  sfx_fever.mp3
-  sfx_boss.mp3
-  sfx_victory.mp3
-  sfx_defeat.mp3
-
-Background Music (BGM):
-- File: bgm_adventure.mp3
-- Description: Original seamless medieval fantasy adventure loop created for Summon Clash.
-- Attribution: Original project asset (free for use within Summon Clash).
+  sfx_click.mp3, sfx_card.mp3, sfx_summon_common.mp3, sfx_summon_rare.mp3,
+  sfx_summon_epic.mp3, sfx_summon_mythic.mp3, sfx_hit.mp3, sfx_crit.mp3,
+  sfx_slash.mp3, sfx_arrow.mp3, sfx_fire.mp3, sfx_ice.mp3, sfx_coin.mp3,
+  sfx_gem.mp3, sfx_altar.mp3, sfx_evolve.mp3, sfx_fever.mp3, sfx_boss.mp3,
+  sfx_victory.mp3, sfx_defeat.mp3

@@ -132,8 +132,20 @@
     const A = Audio();
     if (typeof A.unlock === 'function') A.unlock();
     const s = State().S;
-    if ((!s || !s.settings || s.settings.bgm !== false) && typeof A.startBgm === 'function') {
-      A.startBgm();
+    if (!s || !s.settings || s.settings.bgm !== false) {
+      if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') {
+        const r = rt();
+        const sc = r && r.screen;
+        if (!sc || sc === 'menu' || sc === 'castle' || sc === 'roster' || sc === 'codex' || sc === 'shop' || sc === 'perks') {
+          g.SummonAudio.playBgm('menu');
+        } else if (sc === 'battle' && r.B && r.B.state === 'battle') {
+          const curWave = r.B.waves && r.B.waves[Math.max(0, r.B.waveIdx - 1)];
+          const isBoss = !!(curWave && curWave.isBoss) || !!(r.B.bossRef && r.B.bossRef.hp > 0 && !r.B.bossRef.dead);
+          g.SummonAudio.playBgm(isBoss ? 'boss' : 'battle');
+        }
+      } else if (typeof A.startBgm === 'function') {
+        A.startBgm();
+      }
     }
   }
 
@@ -345,7 +357,8 @@
     ).then(() => {
       if (Combat().initMenuDiorama) Combat().initMenuDiorama();
       r.screen = 'menu';
-      if (Audio().startBgm) Audio().startBgm();
+      if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') g.SummonAudio.playBgm('menu');
+      else if (Audio().startBgm) Audio().startBgm();
       _lastTs = 0;
       const raf = g.requestAnimationFrame || ((fn) => setTimeout(() => fn(Date.now()), 16));
       raf(tick);
@@ -377,6 +390,12 @@
     getAudioStatus() {
       return Audio().getStatus ? Audio().getStatus() : {};
     },
+    playBgm(track) {
+      if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') g.SummonAudio.playBgm(track);
+    },
+    startNextWave() {
+      if (Combat().startNextWave) Combat().startNextWave();
+    },
     toggleDeckUnit(id) {
       return State().toggleDeckUnit ? State().toggleDeckUnit(id) : null;
     },
@@ -388,6 +407,9 @@
       r.settingsOpen = false;
       r.dailyOpen = false;
       r.paused = false;
+      if (sc === 'menu' || sc === 'castle' || sc === 'roster' || sc === 'codex' || sc === 'shop' || sc === 'perks') {
+        if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') g.SummonAudio.playBgm('menu');
+      }
     },
     startBattle(idx) { if (Combat().startBattle) Combat().startBattle(idx != null ? idx : (State().S.stage || 0)); },
     doSummon() { if (Combat().doSummon) Combat().doSummon(); },

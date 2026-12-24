@@ -1135,6 +1135,7 @@
         playSfx('click');
         St.RT.paused = false;
         St.RT.screen = 'menu';
+        if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') g.SummonAudio.playBgm('menu');
         if (typeof Combat().initMenuDiorama === 'function') Combat().initMenuDiorama();
       }
     });

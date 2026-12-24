@@ -1273,7 +1273,7 @@
 
 /* === src/audio.js === */
 /* =========================================================================
-   SUMMON CLASH — Triple-Backend MP3 Audio Engine
+   SUMMON CLASH — Triple-Backend Dynamic Music & MP3 Audio Engine
    1) TikTok Mini Games Native Runtime: SummonPlatform.createInnerAudioContext
    2) HTTP/HTTPS Web (Cloudflare Pages): WebAudio fetch() + decodeAudioData()
       with synchronous AudioContext.resume() inside first user gesture
@@ -1286,9 +1286,27 @@
 
   const g = typeof globalThis !== 'undefined' ? globalThis : root;
 
-  const BGM_SRC = 'assets/audio/bgm_adventure.mp3';
-  const BGM_VOL_WEB = 0.36;
-  const BGM_VOL_TT = 0.38;
+  const DEFAULT_BGM_TRACK = 'menu';
+  const BGM_CROSSFADE_SEC = 0.30; // 300ms linear crossfade on WebAudio
+
+  const BGM_TRACKS = {
+    menu:    { src: 'assets/audio/bgm_menu.mp3',    loop: true,  vol: 0.36 },
+    battle:  { src: 'assets/audio/bgm_battle.mp3',  loop: true,  vol: 0.34 },
+    boss:    { src: 'assets/audio/bgm_boss.mp3',    loop: true,  vol: 0.38 },
+    victory: { src: 'assets/audio/bgm_victory.mp3', loop: false, vol: 0.50 },
+    defeat:  { src: 'assets/audio/bgm_defeat.mp3',  loop: false, vol: 0.48 }
+  };
+
+  // Combat SFX that get subtle organic playbackRate jitter (0.94..1.06)
+  const PITCH_JITTER_SFX = {
+    hit: true,
+    slash: true,
+    arrow: true,
+    fire: true,
+    ice: true,
+    coin: true,
+    crit: true
+  };
 
   // SFX catalog: src, gain (0.65-0.95), fallback HTMLAudio pool size, throttle ms
   const SFX_DEF = {
@@ -1316,6 +1334,15 @@
 
   function _clamp01(n) {
     return n < 0 ? 0 : n > 1 ? 1 : n;
+  }
+
+  function _normalizeTrackKey(trackKey) {
+    if (typeof trackKey === 'string' && BGM_TRACKS[trackKey]) return trackKey;
+    return DEFAULT_BGM_TRACK;
+  }
+
+  function _bgmBufKey(trackKey) {
+    return '__bgm_' + trackKey + '__';
   }
 
   function _isTikTok() {
@@ -1352,18 +1379,25 @@
     _loading: {},
     _decodeFailed: false,
     _bgmSrcNode: null,
+    _bgmTrackGain: null,
 
     _bgmEl: null,
+    _bgmEls: {},
     _pools: {},
     _poolIdx: {},
 
     _bgmWanted: true, // Default ON so first tap immediately starts BGM when settings.bgm is true
     _bgmPlaying: false,
+    _currentBgmTrack: null,
+    _desiredTrack: DEFAULT_BGM_TRACK,
+    _desiredLoop: BGM_TRACKS[DEFAULT_BGM_TRACK].loop,
+
     _lastPlay: {},
     _hidden: false,
     _unlocked: false,
     _lastError: null,
     _preloadStarted: false,
+    _primed: false,
 
     _recordError(tag, err) {
       const msg = err && err.message ? err.message : String(err || 'unknown error');
@@ -1378,8 +1412,9 @@
       };
     },
 
-    _bgmVol() {
-      return _isTikTok() ? BGM_VOL_TT : BGM_VOL_WEB;
+    _trackVol(trackKey) {
+      const def = BGM_TRACKS[_normalizeTrackKey(trackKey)];
+      return def ? def.vol : 0.36;
     },
 
     _selectBackend() {
@@ -1406,8 +1441,9 @@
         const master = ac.createGain();
         master.gain.value = 1.0;
 
+        // Per-track volume & crossfade ramps live on _bgmTrackGain; _bgmGain acts as bus mute/unmute
         const bgmGain = ac.createGain();
-        bgmGain.gain.value = this._bgmVol();
+        bgmGain.gain.value = 1.0;
         bgmGain.connect(master);
 
         const sfxGain = ac.createGain();
@@ -1464,7 +1500,7 @@
       }
     },
 
-    _decodeUrl(key, src) {
+    _decodeUrl(key, src, bgmTrackKey) {
       if (this._buffers[key]) return Promise.resolve(this._buffers[key]);
       if (this._loading[key]) return this._loading[key];
       const ac = this._ensureWebAudioGraph();
@@ -1490,20 +1526,28 @@
         .then((buf) => {
           this._buffers[key] = buf;
           delete this._loading[key];
-          if (key === '__bgm__' && this._unlocked && this._bgmWanted && !this._hidden && this._getSettings().bgm && !this._bgmPlaying) {
-            this._startBgmWebAudio();
+          if (
+            bgmTrackKey &&
+            bgmTrackKey === this._desiredTrack &&
+            this._unlocked &&
+            this._bgmWanted &&
+            !this._hidden &&
+            this._getSettings().bgm &&
+            !(this._bgmPlaying && this._currentBgmTrack === bgmTrackKey)
+          ) {
+            this._startBgmWebAudio(this._desiredTrack, this._desiredLoop);
           }
           return buf;
         })
         .catch((e) => {
           delete this._loading[key];
           this._recordError(`decode_${key}`, e);
-          // On BGM fetch failure (e.g. CORS / file://), gracefully fall back to HTMLAudioElement
-          if (key === '__bgm__' && _hasHtmlAudio()) {
+          // On active desired BGM fetch failure (e.g. CORS / file://), gracefully fall back to HTMLAudioElement
+          if (bgmTrackKey && bgmTrackKey === this._desiredTrack && _hasHtmlAudio()) {
             this._decodeFailed = true;
             this._backend = 'htmlaudio';
             if (this._unlocked && this._bgmWanted && !this._hidden && this._getSettings().bgm) {
-              this._playBgmFallbackEl();
+              this._playBgmFallbackEl(this._desiredTrack, this._desiredLoop);
             }
           }
           return null;
@@ -1516,27 +1560,131 @@
     _preloadAllWebAudio() {
       if (this._preloadStarted) return;
       this._preloadStarted = true;
-      this._decodeUrl('__bgm__', BGM_SRC);
-      const keys = Object.keys(SFX_DEF);
-      for (let i = 0; i < keys.length; i++) {
-        const k = keys[i];
+
+      // Prioritize currently desired BGM track first
+      const desired = _normalizeTrackKey(this._desiredTrack);
+      this._decodeUrl(_bgmBufKey(desired), BGM_TRACKS[desired].src, desired);
+
+      // Decode remaining BGM tracks non-blockingly
+      const bgmKeys = Object.keys(BGM_TRACKS);
+      for (let i = 0; i < bgmKeys.length; i++) {
+        const tk = bgmKeys[i];
+        if (tk !== desired) {
+          this._decodeUrl(_bgmBufKey(tk), BGM_TRACKS[tk].src, tk);
+        }
+      }
+
+      // Decode all 20 SFX non-blockingly
+      const sfxKeys = Object.keys(SFX_DEF);
+      for (let i = 0; i < sfxKeys.length; i++) {
+        const k = sfxKeys[i];
         this._decodeUrl(k, SFX_DEF[k].src);
       }
     },
 
-    _startBgmWebAudio() {
+    _fadeOutAndStopNode(srcNode, gainNode, fadeSec) {
+      if (!srcNode) return;
       const ac = this._ac;
-      const buf = this._buffers.__bgm__;
+      const canRamp = !!(
+        ac &&
+        gainNode &&
+        gainNode.gain &&
+        typeof ac.currentTime === 'number' &&
+        typeof gainNode.gain.setValueAtTime === 'function' &&
+        typeof gainNode.gain.linearRampToValueAtTime === 'function' &&
+        fadeSec > 0
+      );
+
+      if (canRamp) {
+        try {
+          const now = ac.currentTime;
+          const cur = typeof gainNode.gain.value === 'number' ? gainNode.gain.value : 0;
+          if (typeof gainNode.gain.cancelScheduledValues === 'function') {
+            gainNode.gain.cancelScheduledValues(now);
+          }
+          gainNode.gain.setValueAtTime(cur, now);
+          gainNode.gain.linearRampToValueAtTime(0, now + fadeSec);
+          if (typeof srcNode.stop === 'function') {
+            srcNode.stop(now + fadeSec + 0.02);
+          }
+        } catch (e) {
+          try { srcNode.stop(0); } catch (err) {}
+        }
+        const cleanup = () => {
+          try { srcNode.disconnect(); } catch (e) {}
+          try { gainNode.disconnect(); } catch (e) {}
+        };
+        if (typeof g.setTimeout === 'function') {
+          g.setTimeout(cleanup, Math.ceil((fadeSec + 0.06) * 1000));
+        } else {
+          cleanup();
+        }
+      } else {
+        try { srcNode.stop(0); } catch (e) {}
+        try { srcNode.disconnect(); } catch (e) {}
+        if (gainNode) {
+          try { gainNode.disconnect(); } catch (e) {}
+        }
+      }
+    },
+
+    _startBgmWebAudio(trackKey, loop) {
+      const ac = this._ac;
+      const key = _normalizeTrackKey(trackKey);
+      const buf = this._buffers[_bgmBufKey(key)];
       if (!ac || !buf || !this._bgmGain) return;
-      this._stopBgmWebAudio();
+
+      const prevSrc = this._bgmSrcNode;
+      const prevGain = this._bgmTrackGain;
+      const shouldCrossfade = !!prevSrc;
+
+      if (prevSrc) {
+        this._fadeOutAndStopNode(prevSrc, prevGain, BGM_CROSSFADE_SEC);
+        this._bgmSrcNode = null;
+        this._bgmTrackGain = null;
+      }
+
       try {
         const src = ac.createBufferSource();
+        const trackGain = ac.createGain();
+        const targetVol = this._trackVol(key);
+        const busOn = this._getSettings().bgm && !this._hidden && this._bgmWanted;
+
         src.buffer = buf;
-        src.loop = true;
-        src.connect(this._bgmGain);
-        this._bgmGain.gain.value = this._getSettings().bgm && !this._hidden ? this._bgmVol() : 0;
+        src.loop = !!loop;
+        this._bgmGain.gain.value = busOn ? 1.0 : 0;
+
+        const canRamp = !!(
+          shouldCrossfade &&
+          trackGain.gain &&
+          typeof ac.currentTime === 'number' &&
+          typeof trackGain.gain.setValueAtTime === 'function' &&
+          typeof trackGain.gain.linearRampToValueAtTime === 'function'
+        );
+
+        if (canRamp) {
+          const now = ac.currentTime;
+          trackGain.gain.setValueAtTime(0, now);
+          trackGain.gain.linearRampToValueAtTime(targetVol, now + BGM_CROSSFADE_SEC);
+        } else {
+          trackGain.gain.value = targetVol;
+        }
+
+        src.onended = () => {
+          if (this._bgmSrcNode === src && !src.loop) {
+            this._bgmPlaying = false;
+            this._bgmSrcNode = null;
+            this._bgmTrackGain = null;
+          }
+        };
+
+        src.connect(trackGain);
+        trackGain.connect(this._bgmGain);
         src.start(0);
+
         this._bgmSrcNode = src;
+        this._bgmTrackGain = trackGain;
+        this._currentBgmTrack = key;
         this._bgmPlaying = true;
       } catch (e) {
         this._bgmPlaying = false;
@@ -1544,13 +1692,24 @@
       }
     },
 
-    _stopBgmWebAudio() {
+    _stopBgmWebAudio(fade) {
       if (this._bgmSrcNode) {
-        try { this._bgmSrcNode.stop(0); } catch (e) {}
-        try { this._bgmSrcNode.disconnect(); } catch (e) {}
+        const prevSrc = this._bgmSrcNode;
+        const prevGain = this._bgmTrackGain;
         this._bgmSrcNode = null;
+        this._bgmTrackGain = null;
+        if (fade) {
+          this._fadeOutAndStopNode(prevSrc, prevGain, BGM_CROSSFADE_SEC);
+        } else {
+          try { prevSrc.stop(0); } catch (e) {}
+          try { prevSrc.disconnect(); } catch (e) {}
+          if (prevGain) {
+            try { prevGain.disconnect(); } catch (e) {}
+          }
+        }
       }
       this._bgmPlaying = false;
+      this._currentBgmTrack = null;
     },
 
     _playSfxWebAudio(name, def, vol, pitch) {
@@ -1613,10 +1772,32 @@
       return null;
     },
 
-    _ensureFallbackBgm() {
-      if (this._bgmEl) return this._bgmEl;
-      this._bgmEl = this._createFallbackCtx(BGM_SRC, true, this._bgmVol());
-      return this._bgmEl;
+    _ensureFallbackBgm(trackKey) {
+      const key = _normalizeTrackKey(trackKey || this._desiredTrack);
+      if (this._bgmEls[key]) return this._bgmEls[key];
+      const def = BGM_TRACKS[key];
+      const ctx = this._createFallbackCtx(def.src, def.loop, def.vol);
+      if (ctx) {
+        if (ctx.kind === 'tt' && typeof ctx.el.onEnded === 'function') {
+          try {
+            ctx.el.onEnded(() => {
+              if (this._bgmEl === ctx && !ctx.el.loop) {
+                this._bgmPlaying = false;
+              }
+            });
+          } catch (e) {}
+        } else if (ctx.kind === 'web') {
+          try {
+            ctx.el.onended = () => {
+              if (this._bgmEl === ctx && !ctx.el.loop) {
+                this._bgmPlaying = false;
+              }
+            };
+          } catch (e) {}
+        }
+        this._bgmEls[key] = ctx;
+      }
+      return ctx;
     },
 
     _ensurePool(name) {
@@ -1633,14 +1814,49 @@
       return pool;
     },
 
-    _playBgmFallbackEl() {
+    _playBgmFallbackEl(trackKey, loop, restart) {
       if (!this._unlocked || this._hidden || !this._getSettings().bgm) return;
-      const bgm = this._ensureFallbackBgm();
-      if (!bgm || !bgm.el) return;
+      const key = _normalizeTrackKey(trackKey || this._desiredTrack);
+      const def = BGM_TRACKS[key];
+      const useLoop = typeof loop === 'boolean' ? loop : def.loop;
+
+      // Cleanly stop previous fallback BGM if switching tracks or restarting
+      if (this._bgmEl && this._bgmEl.el && (this._currentBgmTrack !== key || restart)) {
+        try {
+          if (this._bgmEl.kind === 'tt' && typeof this._bgmEl.el.stop === 'function') {
+            this._bgmEl.el.stop();
+          } else if (typeof this._bgmEl.el.pause === 'function') {
+            this._bgmEl.el.pause();
+          }
+          if (this._bgmEl.kind === 'tt' && typeof this._bgmEl.el.seek === 'function') {
+            try { this._bgmEl.el.seek(0); } catch (e) {}
+          } else {
+            try { if (this._bgmEl.el.currentTime > 0) this._bgmEl.el.currentTime = 0; } catch (e) {}
+          }
+        } catch (e) {
+          this._recordError('bgm_fb_stop', e);
+        }
+      }
+
+      const bgm = this._ensureFallbackBgm(key);
+      if (!bgm || !bgm.el) {
+        this._bgmPlaying = false;
+        return;
+      }
+
+      this._bgmEl = bgm;
       try {
-        bgm.el.volume = this._bgmVol();
-        bgm.el.loop = true;
+        bgm.el.volume = _clamp01(def.vol);
+        bgm.el.loop = !!useLoop;
+        if (restart) {
+          if (bgm.kind === 'tt' && typeof bgm.el.seek === 'function') {
+            try { bgm.el.seek(0); } catch (e) {}
+          } else {
+            try { bgm.el.currentTime = 0; } catch (e) {}
+          }
+        }
         const p = bgm.el.play();
+        this._currentBgmTrack = key;
         this._bgmPlaying = true;
         if (p && typeof p.catch === 'function') {
           p.catch((e) => {
@@ -1654,9 +1870,10 @@
       }
     },
 
-    _pauseBgmFallbackEl() {
+    _pauseBgmFallbackEl(clearTrack) {
       if (!this._bgmEl || !this._bgmEl.el) {
         this._bgmPlaying = false;
+        if (clearTrack) this._currentBgmTrack = null;
         return;
       }
       try {
@@ -1665,6 +1882,7 @@
         this._recordError('bgm_html_pause', e);
       }
       this._bgmPlaying = false;
+      if (clearTrack) this._currentBgmTrack = null;
     },
 
     _playSfxFallback(name, def, vol, pitch) {
@@ -1719,17 +1937,20 @@
           this._preloadAllWebAudio();
           this.syncSettings();
           if (this._bgmWanted && !this._hidden && this._getSettings().bgm && !this._bgmPlaying) {
-            if (this._buffers.__bgm__) this._startBgmWebAudio();
+            const desired = _normalizeTrackKey(this._desiredTrack);
+            if (this._buffers[_bgmBufKey(desired)]) {
+              this._startBgmWebAudio(desired, this._desiredLoop);
+            }
           }
           return;
         }
       }
 
       // TikTok or HTMLAudioElement fallback
-      this._ensureFallbackBgm();
+      this._ensureFallbackBgm(this._desiredTrack);
       this.syncSettings();
       if (this._bgmWanted && !this._hidden && this._getSettings().bgm && !this._bgmPlaying) {
-        this._playBgmFallbackEl();
+        this._playBgmFallbackEl(this._desiredTrack, this._desiredLoop, false);
       }
     },
 
@@ -1753,7 +1974,7 @@
       }
 
       if (this._hidden) {
-        this._pauseBgmFallbackEl();
+        this._pauseBgmFallbackEl(false);
       } else {
         this.syncSettings();
       }
@@ -1765,48 +1986,74 @@
 
       if (backend === 'webaudio') {
         if (this._bgmGain) {
-          this._bgmGain.gain.value = (st.bgm && !this._hidden && this._bgmWanted) ? this._bgmVol() : 0;
+          this._bgmGain.gain.value = (st.bgm && !this._hidden && this._bgmWanted) ? 1.0 : 0;
         }
         if (this._sfxGain) {
           this._sfxGain.gain.value = (st.sfx && !this._hidden) ? 1.0 : 0;
         }
         if (!st.bgm || !this._bgmWanted || this._hidden) {
-          this._stopBgmWebAudio();
-        } else if (this._unlocked && !this._bgmPlaying && this._buffers.__bgm__) {
-          this._startBgmWebAudio();
+          this._stopBgmWebAudio(false);
+        } else if (this._unlocked && !this._bgmPlaying) {
+          const desired = _normalizeTrackKey(this._desiredTrack);
+          if (this._buffers[_bgmBufKey(desired)]) {
+            this._startBgmWebAudio(desired, this._desiredLoop);
+          }
         }
         return;
       }
 
       if (this._hidden || !st.bgm || !this._bgmWanted) {
-        this._pauseBgmFallbackEl();
+        this._pauseBgmFallbackEl(false);
       } else if (this._unlocked && !this._bgmPlaying) {
-        this._playBgmFallbackEl();
-      } else if (this._bgmEl && this._bgmEl.el) {
-        try { this._bgmEl.el.volume = this._bgmVol(); } catch (e) {}
+        this._playBgmFallbackEl(this._desiredTrack, this._desiredLoop, false);
+      } else if (this._bgmEl && this._bgmEl.el && this._currentBgmTrack) {
+        try { this._bgmEl.el.volume = _clamp01(this._trackVol(this._currentBgmTrack)); } catch (e) {}
       }
     },
 
-    startBgm() {
+    playBgm(trackKey, opts) {
+      const key = _normalizeTrackKey(trackKey);
+      const def = BGM_TRACKS[key];
+      const restart = !!(opts && opts.restart);
+      const loop = (opts && typeof opts.loop === 'boolean') ? opts.loop : def.loop;
+
       this._bgmWanted = true;
+
+      // Seamless continuity when the same track is already active and playing
+      if (this._currentBgmTrack === key && this._bgmPlaying && !restart) {
+        this._desiredTrack = key;
+        this._desiredLoop = loop;
+        return;
+      }
+
+      this._desiredTrack = key;
+      this._desiredLoop = loop;
+
       if (!this._unlocked || this._hidden || !this._getSettings().bgm) return;
+
       const backend = this._selectBackend();
       if (backend === 'webaudio') {
         this._resumeWebAudioSync();
-        if (!this._buffers.__bgm__) {
-          this._decodeUrl('__bgm__', BGM_SRC);
-        } else if (!this._bgmPlaying) {
-          this._startBgmWebAudio();
+        const bufKey = _bgmBufKey(key);
+        if (!this._buffers[bufKey]) {
+          this._decodeUrl(bufKey, def.src, key);
+        } else {
+          this._startBgmWebAudio(key, loop);
         }
-      } else if (!this._bgmPlaying) {
-        this._playBgmFallbackEl();
+        return;
       }
+
+      this._playBgmFallbackEl(key, loop, restart);
+    },
+
+    startBgm(trackKey) {
+      this.playBgm(trackKey || this._desiredTrack || DEFAULT_BGM_TRACK);
     },
 
     stopBgm() {
       this._bgmWanted = false;
-      if (this._selectBackend() === 'webaudio') this._stopBgmWebAudio();
-      else this._pauseBgmFallbackEl();
+      if (this._selectBackend() === 'webaudio') this._stopBgmWebAudio(false);
+      else this._pauseBgmFallbackEl(true);
     },
 
     play(name, opt) {
@@ -1819,7 +2066,13 @@
 
       const volScale = opt && typeof opt.vol === 'number' ? opt.vol : 1;
       const vol = _clamp01(def.vol * volScale);
-      const pitch = opt && typeof opt.pitch === 'number' ? opt.pitch : 1;
+
+      let pitch = 1;
+      if (opt && typeof opt.pitch === 'number') {
+        pitch = opt.pitch;
+      } else if (PITCH_JITTER_SFX[name]) {
+        pitch = 0.94 + Math.random() * 0.12;
+      }
 
       const backend = this._selectBackend();
       if (backend === 'webaudio') {
@@ -1839,6 +2092,8 @@
         hidden: this._hidden,
         bgmWanted: this._bgmWanted,
         bgmPlaying: this._bgmPlaying,
+        currentBgmTrack: this._currentBgmTrack,
+        desiredBgmTrack: this._desiredTrack,
         acState: this._ac ? this._ac.state : null,
         decodedCount: Object.keys(this._buffers).length,
         settings: this._getSettings(),
@@ -4443,6 +4698,9 @@
       fxBanner(`GELOMBANG ${B.waveIdx} / ${B.waves.length}`, '', '#ffe078', 1.5);
     }
 
+    if (w && w.isBoss) {
+      if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') g.SummonAudio.playBgm('boss');
+    }
     if (w.isBoss && B.doubleElixir) {
       fxBanner('BOSS DATANG!', '2x ELIKSIR AKTIF!', '#ff5947', 2.4);
       fxShake(8);
@@ -4580,6 +4838,9 @@
       persist();
     }
     if (typeof FX().reset === 'function') FX().reset();
+    if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') {
+      g.SummonAudio.playBgm('battle', { restart: true });
+    }
     startNextWave();
     return St.B;
   }
@@ -4600,6 +4861,7 @@
     const st = stages[Math.min(stages.length - 1, B.stageIdx || S.stage || 0)] || { reward: 85, gems: 15 };
     B.rewardGold = Math.round((B.goldRun + (win ? st.reward : 12)) * (1 + B.buff.gold));
 
+    const bgmMuted = !!(S.settings && S.settings.bgm === false);
     let stars = 0;
     if (win) {
       stars = 1;
@@ -4621,11 +4883,17 @@
         S.maxStage = best + 1;
       }
       fxConfetti(screenW() / 2, 220, 36);
-      sfx('victory');
+      if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') {
+        g.SummonAudio.playBgm('victory', { loop: false, restart: true });
+      }
+      if (bgmMuted) sfx('victory');
     } else {
       B.starsEarned = 0;
       B.rewardGems = 0;
-      sfx('defeat');
+      if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') {
+        g.SummonAudio.playBgm('defeat', { loop: false, restart: true });
+      }
+      if (bgmMuted) sfx('defeat');
     }
     persist();
     vib(win ? 'heavy' : 'medium');
@@ -4657,6 +4925,11 @@
     fxBanner('BANGKIT!', '55% HP Kastil Pulih!', '#6ec4ff', 1.8);
     fxShake(8);
     sfx('fever');
+    const curWave = B.waves && B.waves[Math.max(0, B.waveIdx - 1)];
+    const isBossWave = !!(curWave && curWave.isBoss) || !!(B.bossRef && B.bossRef.hp > 0 && !B.bossRef.dead);
+    if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') {
+      g.SummonAudio.playBgm(isBossWave ? 'boss' : 'battle');
+    }
     vib('heavy');
     return true;
   }
@@ -4671,6 +4944,9 @@
     S.gems = (S.gems || 0) + gemGain;
     persist();
     sfx(gemGain > 0 ? 'gem' : 'coin');
+    if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') {
+      g.SummonAudio.playBgm('menu');
+    }
     return { gold: goldGain, gems: gemGain };
   }
 
@@ -7349,6 +7625,7 @@
         playSfx('click');
         St.RT.paused = false;
         St.RT.screen = 'menu';
+        if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') g.SummonAudio.playBgm('menu');
         if (typeof Combat().initMenuDiorama === 'function') Combat().initMenuDiorama();
       }
     });
@@ -8970,8 +9247,20 @@
     const A = Audio();
     if (typeof A.unlock === 'function') A.unlock();
     const s = State().S;
-    if ((!s || !s.settings || s.settings.bgm !== false) && typeof A.startBgm === 'function') {
-      A.startBgm();
+    if (!s || !s.settings || s.settings.bgm !== false) {
+      if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') {
+        const r = rt();
+        const sc = r && r.screen;
+        if (!sc || sc === 'menu' || sc === 'castle' || sc === 'roster' || sc === 'codex' || sc === 'shop' || sc === 'perks') {
+          g.SummonAudio.playBgm('menu');
+        } else if (sc === 'battle' && r.B && r.B.state === 'battle') {
+          const curWave = r.B.waves && r.B.waves[Math.max(0, r.B.waveIdx - 1)];
+          const isBoss = !!(curWave && curWave.isBoss) || !!(r.B.bossRef && r.B.bossRef.hp > 0 && !r.B.bossRef.dead);
+          g.SummonAudio.playBgm(isBoss ? 'boss' : 'battle');
+        }
+      } else if (typeof A.startBgm === 'function') {
+        A.startBgm();
+      }
     }
   }
 
@@ -9183,7 +9472,8 @@
     ).then(() => {
       if (Combat().initMenuDiorama) Combat().initMenuDiorama();
       r.screen = 'menu';
-      if (Audio().startBgm) Audio().startBgm();
+      if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') g.SummonAudio.playBgm('menu');
+      else if (Audio().startBgm) Audio().startBgm();
       _lastTs = 0;
       const raf = g.requestAnimationFrame || ((fn) => setTimeout(() => fn(Date.now()), 16));
       raf(tick);
@@ -9215,6 +9505,12 @@
     getAudioStatus() {
       return Audio().getStatus ? Audio().getStatus() : {};
     },
+    playBgm(track) {
+      if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') g.SummonAudio.playBgm(track);
+    },
+    startNextWave() {
+      if (Combat().startNextWave) Combat().startNextWave();
+    },
     toggleDeckUnit(id) {
       return State().toggleDeckUnit ? State().toggleDeckUnit(id) : null;
     },
@@ -9226,6 +9522,9 @@
       r.settingsOpen = false;
       r.dailyOpen = false;
       r.paused = false;
+      if (sc === 'menu' || sc === 'castle' || sc === 'roster' || sc === 'codex' || sc === 'shop' || sc === 'perks') {
+        if (g.SummonAudio && typeof g.SummonAudio.playBgm === 'function') g.SummonAudio.playBgm('menu');
+      }
     },
     startBattle(idx) { if (Combat().startBattle) Combat().startBattle(idx != null ? idx : (State().S.stage || 0)); },
     doSummon() { if (Combat().doSummon) Combat().doSummon(); },
