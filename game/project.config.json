@@ -1,8 +1,0 @@
-{
-  "projectname": "summon-clash",
-  "appid": "REPLACE_WITH_YOUR_TIKTOK_CLIENT_KEY",
-  "setting": {
-    "es6": true,
-    "minified": false
-  }
-}

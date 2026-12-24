@@ -1,0 +1,95 @@
+@import "@fontsource/lilita-one/latin-400.css";
+@import "@fontsource/nunito/latin-700.css";
+@import "@fontsource/nunito/latin-900.css";
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Lilita One", "Trebuchet MS", sans-serif;
+  --font-body: "Nunito", "Trebuchet MS", sans-serif;
+  --color-ink: #2a1a10;
+  --color-wood: #7a4d2a;
+  --color-wood-dark: #4a2d18;
+  --color-parch: #f3e2b8;
+  --color-parch-light: #fcf3da;
+  --color-gold: #f7ba2f;
+  --color-royal: #2f86e0;
+  --color-blood: #d8453a;
+  --color-leaf: #58ad3c;
+  --color-elixir: #c643d6;
+}
+
+html, body, #root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #241810;
+  overscroll-behavior: none;
+}
+body {
+  font-family: var(--font-body);
+  font-weight: 700;
+  color: var(--color-ink);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+@layer base {
+  button { cursor: pointer; font: inherit; }
+  button:disabled { cursor: default; }
+}
+button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+img { -webkit-user-drag: none; }
+
+@layer components {
+/* tombol kayu timbul */
+.btn {
+  --face: var(--color-gold);
+  --lip: #a86a0c;
+  background: var(--face);
+  border: 3px solid var(--color-ink);
+  border-radius: 14px;
+  box-shadow: 0 6px 0 var(--lip), 0 9px 0 var(--color-ink), inset 0 3px 0 rgb(255 255 255 / 0.4);
+  font-family: var(--font-display);
+  letter-spacing: 0.02em;
+  transition: transform 0.06s, box-shadow 0.06s;
+}
+.btn:active:not(:disabled) {
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 var(--lip), 0 4px 0 var(--color-ink), inset 0 3px 0 rgb(255 255 255 / 0.4);
+}
+.btn:disabled { --face: #b9ab92; --lip: #7d715e; color: #5a4d3c; }
+.btn-blue { --face: #3d97ee; --lip: #1c5a9e; color: #fff; }
+.btn-red { --face: #e0554a; --lip: #932419; color: #fff; }
+.btn-green { --face: #66bd47; --lip: #35751f; color: #fff; }
+.btn-parch { --face: var(--color-parch-light); --lip: #bd9f66; }
+
+.panel {
+  background: var(--color-parch);
+  border: 3px solid var(--color-ink);
+  border-radius: 16px;
+  box-shadow: 0 5px 0 rgb(42 26 16 / 0.55), inset 0 0 0 3px var(--color-parch-light);
+}
+.wood {
+  background-color: var(--color-wood);
+  background-image: repeating-linear-gradient(0deg, transparent 0 30px, rgb(42 26 16 / 0.28) 30px 33px);
+}
+.outline-text {
+  color: #fff;
+  -webkit-text-stroke: 5px var(--color-ink);
+  paint-order: stroke fill;
+}
+}
+
+@keyframes pop { from { transform: scale(0.55); opacity: 0; } 70% { transform: scale(1.06); opacity: 1; } to { transform: scale(1); } }
+@keyframes bob { 50% { transform: translateY(-7px); } }
+@keyframes nudge { 50% { box-shadow: 0 0 0 7px rgb(255 226 90 / 0.9); } }
+@keyframes banner { 0% { transform: translateX(-60px); opacity: 0; } 12%, 85% { transform: none; opacity: 1; } 100% { transform: translateX(60px); opacity: 0; } }
+.pop { animation: pop 0.35s ease-out both; }
+.bob { animation: bob 1.6s ease-in-out infinite; }
+.nudge { animation: nudge 0.9s ease-in-out infinite; }
+.banner { animation: banner 2s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bob, .pop, .banner { animation-duration: 0.01ms; animation-iteration-count: 1; }
+  .banner { opacity: 1; }
+}
