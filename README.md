@@ -8,6 +8,11 @@ Game strategi kartu 2 jalur (React + Canvas). Build menghasilkan satu berkas `di
 - **Upgrade**: butuh salinan kartu + emas. Ketuk sekali untuk melihat kenaikan, ketuk lagi untuk upgrade.
 - **Di arena**: mainkan kartu yang sama 2x, yang ke-3 jadi ELIT; combo kill memberi kristal; jurus hero.
 
+## Tampilan
+- HP (potret 450x800) dan PC (lanskap, mengikuti rasio layar) diatur di `src/ui/stage.ts`.
+- Pintasan PC: 1-4 kartu, W/S jalur, Z/X/C komando, F penambang, Spasi jurus, Esc jeda, klik kanan batal; di detail kartu panah kiri/kanan.
+- `node scripts/clean-art.mjs` membersihkan serpihan antar-frame dan area putih pada PNG (jalankan setelah menambah gambar).
+
 ## Berkas penting
 - Aturan, kartu, hero, dan desain babak: `src/game/data.ts`
 - Progresi & hadiah: `src/game/save.ts`

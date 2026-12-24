@@ -27,7 +27,7 @@ function Step({ p, save, onClaim }: { p: Pending; save: Save; onClaim: (choice?:
     const hero = p.kind === "hero" ? HEROES[p.hero] : null;
     return (
       <div className="relative flex flex-col items-center text-center">
-        <div className="outline-text pop font-display text-4xl !text-gold">{card ? "KARTU BARU!" : "HERO BARU!"}</div>
+        <div className="outline-text pop font-display text-5xl font-extrabold !text-gold">{card ? "Kartu baru!" : "Hero baru!"}</div>
         <div className="pop mt-4" style={{ animationDelay: ".1s" }}>
           {p.kind === "unlock" ? (
             <CardFace id={p.card} w={170} />
@@ -62,8 +62,8 @@ function Step({ p, save, onClaim }: { p: Pending; save: Save; onClaim: (choice?:
   if (p.kind === "draft") {
     const sel = pick !== null ? p.options[pick] : null;
     return (
-      <div className="relative flex w-full flex-col items-center text-center">
-        <div className="outline-text pop font-display text-4xl !text-gold">PILIH 1 HADIAH</div>
+      <div className="relative flex w-full max-w-[460px] flex-col items-center text-center">
+        <div className="outline-text pop font-display text-5xl font-extrabold !text-gold">Pilih 1 hadiah</div>
         <p className="text-sm">Perkuat kartu andalanmu</p>
         <div className="mt-5 flex w-full justify-center gap-3">
           {p.options.map((d, i) => (
@@ -100,8 +100,8 @@ function Step({ p, save, onClaim }: { p: Pending; save: Save; onClaim: (choice?:
     setShown((n) => n + 1);
   };
   return (
-    <div className="relative flex w-full flex-col items-center text-center" onClick={advance}>
-      <div className="outline-text pop font-display text-4xl !text-gold">{p.title}</div>
+    <div className="relative flex w-full max-w-[460px] flex-col items-center text-center" onClick={advance}>
+      <div className="outline-text pop font-display text-5xl font-extrabold !text-gold">{p.title}</div>
       {!done && (
         <>
           <div className="mt-4 flex h-[190px] items-center justify-center">

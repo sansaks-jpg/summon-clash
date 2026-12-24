@@ -4,10 +4,12 @@ import {
   ELITE_CHARGE, LANE_Y, MINER_BONUS, MINER_COST, STANCE_CD, collectCrate, createMatch, crownsFor, finish, hireMiner,
   incomeMul, playCard, setStance, step, useUlti, type Lane, type Match, type Stance,
 } from "../game/engine";
-import { consumeEvents, createFx, draw, updateFx, type Aim } from "../game/render";
+import { battleView, consumeEvents, createFx, draw, toWorld, updateFx, type Aim } from "../game/render";
 import { music, sfx } from "../game/audio";
 import type { Save } from "../game/save";
-import { AnimSprite, CardFace, Icon, Modal, Portrait, Toggle } from "./bits";
+import { CASTLE_FOE, CASTLE_ME } from "../game/assets";
+import { AnimSprite, CardFace, Cost, Icon, Modal, Portrait, Toggle } from "./bits";
+import { useStage } from "./stage";
 
 export interface BattleSummary {
   winner: number;
@@ -24,8 +26,6 @@ export interface BattleSummary {
 interface Props {
   level: number;
   save: Save;
-  /** skala panggung, untuk menerjemahkan koordinat sentuhan */
-  scale: () => number;
   onToggle: (k: "music" | "sound") => void;
   onTutorialDone: () => void;
   onEnd: (s: BattleSummary) => void;
@@ -37,7 +37,12 @@ interface Props {
 // 0 pilih kartu, 1 pilih jalur, 2 tonton, 3 hadang, 4 tonton, 5 penjelasan, 6 selesai
 type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
-export default function Battle({ level, save, scale, onToggle, onTutorialDone, onEnd, onRestart, onSpeed, onExit }: Props) {
+export default function Battle({ level, save, onToggle, onTutorialDone, onEnd, onRestart, onSpeed, onExit }: Props) {
+  const stage = useStage();
+  const stageRef = useRef(stage);
+  stageRef.current = stage;
+  const { wide } = stage;
+  const dockH = wide ? 178 : 222;
   const tutorial = useRef(!save.tutorialDone && level === 1);
   const [match] = useState<Match>(() => {
     const m = createMatch(getOpponent(level), save.deck.slice(0, DECK_SIZE), save.levels, {
@@ -85,7 +90,6 @@ export default function Battle({ level, save, scale, onToggle, onTutorialDone, o
     const c = cv.getContext("2d")!;
     let raf = 0;
     let prev = performance.now();
-    let acc = 0;
     let uiT = 0;
     let endT = 0;
     let ended = false;
@@ -102,10 +106,12 @@ export default function Battle({ level, save, scale, onToggle, onTutorialDone, o
       const running = !L.paused && !frozenByTutorial && !introRef.current;
 
       if (running) {
-        acc += dt * (L.tut === 6 ? speedRef.current : 1);
-        while (acc >= 1 / 40) {
-          step(match, 1 / 40);
-          acc -= 1 / 40;
+        // simulasi mengikuti tiap frame layar (sub-langkah maks. 1/40 dtk) supaya gerak tidak tersendat
+        let rest = dt * (L.tut === 6 ? speedRef.current : 1);
+        while (rest > 0.0001) {
+          const h = Math.min(rest, 1 / 40);
+          step(match, h);
+          rest -= h;
         }
         if (L.tut === 2) {
           L.timer += dt;
@@ -158,17 +164,18 @@ export default function Battle({ level, save, scale, onToggle, onTutorialDone, o
         drawT += dt;
       }
 
-      const k = Math.min(2, window.devicePixelRatio * scale() || 1);
-      if (cv.width !== Math.round(450 * k)) {
-        cv.width = Math.round(450 * k);
-        cv.height = Math.round(800 * k);
+      const st = stageRef.current;
+      const k = Math.min(2, window.devicePixelRatio * st.zoom || 1);
+      if (cv.width !== Math.round(st.w * k) || cv.height !== Math.round(st.h * k)) {
+        cv.width = Math.round(st.w * k);
+        cv.height = Math.round(st.h * k);
       }
       c.setTransform(k, 0, 0, k, 0, 0);
       const card = L.sel !== null ? CARDS[match.me.hand[L.sel]] : null;
       aim.current.active = !!card && match.winner === null;
       aim.current.spellRadius = card?.spell?.radius ?? null;
       aim.current.only = L.tut === 1 ? 0 : L.tut === 3 ? 1 : null;
-      draw(c, match, fx, aim.current, drawT);
+      draw(c, match, fx, aim.current, drawT, battleView(st.w, st.h, st.wide));
 
       uiT += dt;
       if (uiT > 0.08) {
@@ -200,7 +207,7 @@ export default function Battle({ level, save, scale, onToggle, onTutorialDone, o
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", hide);
     };
-  }, [match, fx, scale]);
+  }, [match, fx]);
 
   // ---------- input ----------
   const choose = useCallback(
@@ -237,10 +244,12 @@ export default function Battle({ level, save, scale, onToggle, onTutorialDone, o
   );
 
   const toField = (cx: number, cy: number) => {
+    const st = stageRef.current;
     const r = root.current!.getBoundingClientRect();
-    const x = (cx - r.left) / scale();
-    const y = (cy - r.top) / scale();
-    return { x, y, lane: (y < 405 ? 0 : 1) as Lane, inside: y > 190 && y < 565 };
+    const sy = (cy - r.top) / st.zoom;
+    const p = toWorld(battleView(st.w, st.h, st.wide), (cx - r.left) / st.zoom, sy);
+    const overDock = sy > st.h - (st.wide ? 178 : 222);
+    return { x: p.x, y: p.y, lane: (p.y < 405 ? 0 : 1) as Lane, inside: !overDock && p.y > 190 && p.y < 580 };
   };
 
   const track = (cx: number, cy: number) => {
@@ -331,231 +340,266 @@ export default function Battle({ level, save, scale, onToggle, onTutorialDone, o
     tut === 3 ? "Goblin menyerbu jalur BAWAH! Pilih Trio Kucing, lalu ketuk jalur bawah." :
     null;
 
+  const speedBtn = tut === 6 && (
+    <button
+      onClick={() => onSpeed(save.speed === 1 ? 1.5 : save.speed === 1.5 ? 2 : 1)}
+      aria-label="Kecepatan permainan"
+      title="Kecepatan permainan"
+      className={`btn num flex h-9 w-12 items-center justify-center text-base ${save.speed > 1 ? "" : "btn-night"}`}
+    >
+      {save.speed}x
+    </button>
+  );
+
+  const heroBtn = (size: number) => (
+    <button
+      onClick={roar}
+      disabled={tut !== 6 || !rageReady}
+      className="group flex flex-col items-center"
+      title={`${hero.skill}: ${hero.desc} (Spasi)`}
+      aria-label={`${hero.skill}, amarah ${Math.floor(match.rage)} persen`}
+    >
+      <span
+        className={`relative flex items-center justify-center rounded-full border-2 border-ink p-[5px] shadow-[0_5px_10px_rgba(0,0,0,0.45)] transition-transform group-enabled:group-hover:scale-105 ${rageReady ? "ring-4 ring-gold" : ""}`}
+        style={{ width: size, height: size, background: `conic-gradient(${hero.color} ${match.rage * 3.6}deg, #221a2c 0deg)` }}
+      >
+        {rageReady && <span className="ground-ring absolute inset-0 rounded-full border-4 border-gold" />}
+        <span className={`flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-ink bg-parch ${rageReady ? "" : "grayscale-[.7]"}`}>
+          <Portrait icon={hero.face} size={size * 0.9} />
+        </span>
+      </span>
+      <span className="-mt-3 whitespace-nowrap rounded-[5px] border-2 border-ink px-2 font-display text-[14px] font-extrabold leading-5 text-[#fff1cc]" style={{ background: rageReady ? "#a32f24" : "#202a4a", position: "relative" }}>
+        {rageReady ? hero.skill : `Amarah ${Math.floor(match.rage)}%`}
+      </span>
+    </button>
+  );
+
+  const minerBtn = opp.feats.miners && (
+    <button
+      onClick={recruit}
+      disabled={tut !== 6 || minerCost === undefined || me.crystal < minerCost}
+      className="btn btn-parch flex h-12 items-center gap-1.5 pl-1 pr-2.5 text-left leading-none"
+      title="Rekrut penambang (F)"
+      aria-label="Rekrut penambang"
+    >
+      <Portrait icon="miner" size={40} />
+      <span className="text-[14px]">
+        Penambang {me.miners}/{MINER_COST.length}
+        <span className="num mt-0.5 flex items-center gap-0.5 text-[12px]">
+          {minerCost === undefined ? "Penuh" : <><Icon name="gem" size={13} />{minerCost} · +{MINER_BONUS * 100}%</>}
+        </span>
+      </span>
+    </button>
+  );
+
+  const stances = opp.feats.stance && (
+    <div className={`plate flex gap-1 !rounded-[12px] p-1 ${wide ? "w-[140px] flex-col" : "w-full"}`}>
+      {([["charge", "Serbu", "sword", "btn-red", "C"], ["hold", "Tahan", "shield", "btn-blue", "X"], ["back", "Mundur", "left", "btn-green", "Z"]] as const).map(([id, label, icon, color, key]) => {
+        const active = match.stance === id;
+        return (
+          <button
+            key={id}
+            onClick={() => command(id)}
+            disabled={tut !== 6}
+            aria-pressed={active}
+            title={`${label} (${key})`}
+            className={`relative flex flex-1 items-center justify-center gap-1.5 overflow-hidden rounded-lg font-display text-[18px] font-extrabold leading-none ${wide ? "h-[46px]" : "h-9"} ${active ? `btn ${color} !shadow-none` : "text-[#c9d0ea] hover:bg-white/10"}`}
+          >
+            <Icon name={icon} size={20} />
+            {label}
+            {wide && <kbd className="num absolute right-1.5 text-[10px] opacity-60">{key}</kbd>}
+            {!active && match.stanceCd > 0 && <span className="absolute inset-y-0 left-0 bg-black/45" style={{ width: `${(match.stanceCd / STANCE_CD) * 100}%` }} />}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const cardW = wide ? 92 : 86;
+  const hand = (
+    <div className="flex items-end justify-center gap-1.5">
+      <div className="mr-1 flex flex-col items-center">
+        <span className="font-display text-[13px] font-bold leading-none text-parch">Berikutnya</span>
+        <div className="mt-1.5">
+          <CardFace id={next ?? me.hand[0]} w={wide ? 56 : 50} />
+        </div>
+      </div>
+      {me.hand.map((id, i) => {
+        const card = CARDS[id];
+        const ready = me.crystal >= card.cost;
+        const charge = match.charge[id] ?? 0;
+        const elite = charge >= ELITE_CHARGE;
+        const on = sel === i;
+        return (
+          <button
+            key={`${i}-${id}`}
+            onPointerDown={cardDown(i)}
+            aria-label={`${card.name}, ${card.cost} kristal`}
+            aria-pressed={on}
+            className={`rise relative touch-none rounded-lg transition-transform duration-150 ${on ? "-translate-y-4 drop-shadow-[0_0_10px_#ffd45a]" : "hover:-translate-y-1.5"}`}
+          >
+            <CardFace id={id} w={cardW} elite={elite} />
+            {/* tirai biru turun seiring kristal terkumpul */}
+            {!ready && (
+              <span className="pointer-events-none absolute inset-x-[5%] bottom-[3%] top-[4%] overflow-hidden rounded-md">
+                <span className="absolute inset-x-0 top-0 border-b-2 border-[#5fe9f2] bg-[#0c1124]/65" style={{ height: `${(1 - me.crystal / card.cost) * 100}%` }} />
+              </span>
+            )}
+            <span className="absolute -top-1.5 right-0 flex gap-1" title="Menuju kartu Elit">
+              {elite ? (
+                <span className="rounded-[4px] border-2 border-ink bg-gold px-1 font-display text-[12px] font-extrabold leading-4">ELIT</span>
+              ) : (
+                Array.from({ length: ELITE_CHARGE }, (_, k) => (
+                  <span key={k} className={`h-2.5 w-2.5 rotate-45 border-[1.5px] border-ink ${k < charge ? "bg-gold" : "bg-[#221a2c]"}`} />
+                ))
+              )}
+            </span>
+            {wide && <kbd className="num absolute -left-0.5 bottom-6 rounded border border-ink bg-[#202a4a] px-1.5 text-[11px] text-[#ffe39a]">{i + 1}</kbd>}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const crystalBar = (
+    <div className="flex w-full items-center gap-2">
+      <Cost value={Math.floor(me.crystal)} size={28} />
+      <div className="flex h-[18px] flex-1 gap-[2px] rounded-md border-2 border-ink bg-[#0d1a20] p-px shadow-[0_0_0_1.5px_#b98a35]">
+        {Array.from({ length: 10 }, (_, i) => (
+          <div key={i} className="h-full flex-1 overflow-hidden rounded-[2px] bg-[#123a43]">
+            <div className="h-full bg-[linear-gradient(#7ff4f8,#1fb4c2_55%,#127f94)]" style={{ width: `${Math.max(0, Math.min(1, me.crystal - i)) * 100}%` }} />
+          </div>
+        ))}
+      </div>
+      <span className="num w-9 text-right text-sm text-parch-light">x{income.toFixed(1)}</span>
+    </div>
+  );
+
   return (
-    <div ref={root} className="relative h-full w-full touch-none overflow-hidden" onPointerMove={(e) => track(e.clientX, e.clientY)}>
-      <canvas ref={canvas} className="absolute inset-0 h-full w-full" onPointerDown={fieldDown} />
+    <div
+      ref={root}
+      className="relative h-full w-full touch-none overflow-hidden"
+      onPointerMove={(e) => track(e.clientX, e.clientY)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setSel(null);
+      }}
+    >
+      <canvas ref={canvas} className={`absolute inset-0 h-full w-full ${selCard ? "cursor-crosshair" : ""}`} onPointerDown={fieldDown} />
 
       {/* HUD atas */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-2.5">
-        <Bar name="Kamu" hp={me.hp} max={me.max} color="#3d97ee" />
-        <div className="panel w-[86px] shrink-0 !rounded-xl py-1 text-center">
-          <div className={`font-display text-2xl leading-none ${time <= 15 ? "text-blood" : ""}`}>
-            {Math.floor(time / 60)}:{String(time % 60).padStart(2, "0")}
+      <div className={`pointer-events-none absolute inset-x-0 top-0 flex items-start justify-center ${wide ? "gap-5 px-5 pt-3" : "gap-1.5 p-2"}`}>
+        <Bar name="Kamu" hp={me.hp} max={me.max} color="#2f86e0" castle={CASTLE_ME} wide={wide} />
+        <div className="flex shrink-0 flex-col items-center">
+          <div className={`plate flex flex-col items-center py-1 ${wide ? "w-[110px]" : "w-[76px]"}`}>
+            <div className={`num leading-none ${wide ? "text-3xl" : "text-2xl"} ${time <= 15 ? "text-[#ff7b66]" : ""}`}>
+              {Math.floor(time / 60)}:{String(time % 60).padStart(2, "0")}
+            </div>
+            <div className="font-display text-[13px] font-bold leading-tight text-gold">{match.overtime ? "Penentuan" : `Babak ${opp.level}`}</div>
           </div>
-          <div className="text-[10px] leading-tight">{match.overtime ? "penentuan" : `babak ${opp.level}`}</div>
+          <div className="pointer-events-auto mt-2 flex gap-2">
+            {speedBtn}
+            <button onClick={() => setPaused(true)} aria-label="Jeda" title="Jeda (Esc)" className="btn btn-night flex h-9 w-12 items-center justify-center">
+              <Icon name="pause" size={18} />
+            </button>
+          </div>
         </div>
-        <Bar name={opp.name} hp={foe.hp} max={foe.max} color="#e0554a" right />
+        <Bar name={opp.name} hp={foe.hp} max={foe.max} color="#d0463a" castle={CASTLE_FOE} wide={wide} right />
       </div>
-      <button onClick={() => setPaused(true)} aria-label="Jeda" className="btn btn-parch absolute left-1/2 top-[74px] flex h-10 w-11 -translate-x-1/2 items-center justify-center !rounded-xl">
-        <Icon name="pause" size={18} />
-      </button>
-      {tut === 6 && (
-        <button
-          onClick={() => onSpeed(save.speed === 1 ? 1.5 : save.speed === 1.5 ? 2 : 1)}
-          aria-label="Kecepatan permainan"
-          className={`btn absolute left-3 top-[74px] h-10 w-14 !rounded-xl text-lg ${save.speed > 1 ? "" : "btn-parch"}`}
-        >
-          {save.speed}x »
-        </button>
-      )}
-      <div className="pointer-events-none absolute right-3 top-[72px] flex flex-col items-end gap-1 font-display text-sm">
-        {match.double && <span className="rounded-lg border-2 border-ink bg-crystal px-2 text-white">Kristal 2x</span>}
-        {opp.modifier.id !== "none" && <span className="rounded-lg border-2 border-ink bg-gold px-2">{opp.modifier.name}</span>}
+      <div className="pointer-events-none absolute right-3 flex flex-col items-end gap-1 font-display text-[15px] font-extrabold" style={{ top: wide ? 82 : 66 }}>
+        {match.double && <span className="rounded-md border-2 border-ink bg-crystal px-2 text-white">Kristal 2x</span>}
+        {opp.modifier.id !== "none" && <span className="rounded-md border-2 border-ink bg-gold px-2" title={opp.modifier.desc}>{opp.modifier.name}</span>}
       </div>
 
       {banner && !intro && match.winner === null && tut === 6 && (
         <div key={banner.k} className="banner pointer-events-none absolute inset-x-0 top-[170px] text-center">
-          <div className="outline-text font-display text-5xl">{banner.text}</div>
-          <div className="mx-auto mt-1 w-fit rounded-lg border-2 border-ink bg-parch-light px-3 text-sm">{banner.sub}</div>
+          <div className="outline-text font-display text-5xl font-extrabold">{banner.text}</div>
+          <div className="mx-auto mt-1 w-fit rounded-md border-2 border-ink bg-parch-light px-3 text-[15px]">{banner.sub}</div>
         </div>
       )}
       {match.winner !== null && (
         <div className="pointer-events-none absolute inset-x-0 top-[180px] text-center">
-          <div className={`outline-text pop font-display text-7xl ${match.winner === 1 ? "!text-gold" : ""}`}>
-            {match.winner === 1 ? "MENANG!" : match.winner === 0 ? "SERI" : "KALAH"}
+          <div className={`outline-text pop font-display text-8xl font-extrabold ${match.winner === 1 ? "!text-gold" : ""}`}>
+            {match.winner === 1 ? "Menang!" : match.winner === 0 ? "Seri" : "Kalah"}
           </div>
-        </div>
-      )}
-
-      {intro && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center overflow-hidden bg-ink/60" onClick={() => setIntro(false)}>
-          <div className="outline-text pop mb-3 font-display text-2xl">
-            {chapterInfo(opp.chapter).name} · Babak {opp.level}
-          </div>
-          <div className="slide-l flex w-full items-center gap-3 border-y-4 border-ink bg-royal py-2 pl-6">
-            <AnimSprite icon={hero.face} size={96} />
-            <div className="outline-text font-display text-3xl">Pasukanmu</div>
-          </div>
-          <div className="outline-text pop z-10 -my-3 font-display text-6xl !text-gold" style={{ animationDelay: ".3s" }}>VS</div>
-          <div className="slide-r flex w-full items-center justify-end gap-3 border-y-4 border-ink bg-blood py-2 pr-6">
-            <div className="text-right">
-              <div className="outline-text font-display text-3xl">{opp.name}</div>
-              <div className="font-display text-white">{opp.title}</div>
-            </div>
-            <AnimSprite icon={opp.face} size={96} flip />
-          </div>
-          <div className="pop mt-4 rounded-xl border-[3px] border-ink px-4 py-1 font-display text-xl text-white" style={{ background: KINDS[opp.kind].color, animationDelay: ".45s" }}>
-            {KINDS[opp.kind].name}
-          </div>
-          {fresh && tut === 6 && (
-            <div className="panel pop mt-3 px-4 py-2 text-center" style={{ animationDelay: ".7s" }}>
-              <div className="font-display text-blood">FITUR BARU</div>
-              <div className="font-display text-lg">{fresh}</div>
-            </div>
-          )}
         </div>
       )}
 
       {hint && !intro && (
-        <div className="panel pop pointer-events-none absolute inset-x-6 top-[180px] px-4 py-3 text-center font-display text-xl leading-tight">{hint}</div>
+        <div className="panel pop pointer-events-none absolute left-1/2 top-[150px] w-[min(400px,88%)] -translate-x-1/2 px-4 py-3 text-center font-display text-[22px] font-bold leading-tight">{hint}</div>
       )}
 
       {/* petunjuk kartu terpilih */}
-      {selCard && match.winner === null && (
-        <div className="panel pointer-events-none absolute inset-x-8 top-[122px] !rounded-xl px-3 py-1.5 text-center text-[13px] leading-snug">
-          <b className="font-display text-base font-normal">{selCard.name}</b> · {selCard.role}
+      {selCard && !hint && match.winner === null && (
+        <div className="panel pointer-events-none absolute left-1/2 w-[min(400px,86%)] -translate-x-1/2 px-3 py-1.5 text-center text-[14px] leading-snug" style={wide ? { bottom: dockH + 26 } : { top: 128 }}>
+          <b className="font-display text-lg font-extrabold">{selCard.name}</b> · {selCard.role}
           <br />
-          {me.crystal < selCard.cost ? (
-            <span className="text-blood">Kristal belum cukup</span>
-          ) : (
-            <span>Ketuk jalur. Unggulan: {selCard.good}</span>
-          )}
+          {me.crystal < selCard.cost ? <span className="text-blood">Kristal belum cukup</span> : <span>{wide ? "Klik jalur (atau W / S)" : "Ketuk jalur"}. Unggul lawan: {selCard.good}</span>}
         </div>
       )}
 
-      {/* ekonomi & jurus */}
-      {opp.feats.miners && (
-        <button
-          onClick={recruit}
-          disabled={tut !== 6 || minerCost === undefined || me.crystal < minerCost}
-          className="btn btn-parch absolute bottom-[244px] left-2 flex h-12 w-[134px] items-center gap-1.5 !rounded-xl px-2 text-left leading-none"
-          aria-label="Rekrut penambang"
-        >
-          <Portrait icon="miner" size={38} />
-          <span className="text-[13px]">
-            Penambang {me.miners}/{MINER_COST.length}
-            <span className="mt-0.5 flex items-center gap-0.5 text-[12px]">
-              {minerCost === undefined ? "Penuh" : <><Icon name="gem" size={13} />{minerCost} · +{MINER_BONUS * 100}%</>}
-            </span>
-          </span>
-        </button>
-      )}
-      <button
-        onClick={roar}
-        disabled={tut !== 6 || !rageReady}
-        className="absolute bottom-[240px] right-2.5 flex flex-col items-center"
-        aria-label={`${hero.skill}, amarah ${Math.floor(match.rage)} persen`}
-      >
-        <span
-          className={`relative flex h-[76px] w-[76px] items-center justify-center rounded-full border-[3px] border-ink p-[6px] ${rageReady ? "ring-4 ring-gold" : ""}`}
-          style={{ background: `conic-gradient(${hero.color} ${match.rage * 3.6}deg, #3a2c3f 0deg)` }}
-        >
-          <span className={`flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-ink bg-parch ${rageReady ? "" : "grayscale-[.7]"}`}>
-            <Portrait icon={hero.face} size={66} />
-          </span>
-        </span>
-        <span className="-mt-2.5 whitespace-nowrap rounded-full border-2 border-ink px-2 font-display text-[12px] text-white" style={{ background: rageReady ? "#d8453a" : "#3a2c3f" }}>
-          {rageReady ? `${hero.skill}!` : `${Math.floor(match.rage)}%`}
-        </span>
-      </button>
-
       {/* dok komando */}
-      <div className="wood absolute inset-x-0 bottom-0 h-[234px] border-t-4 border-ink px-2.5 pt-2">
-        <div className="flex items-center gap-2">
-          <div className="flex flex-1 gap-1.5">
-            {!opp.feats.stance && (
-              <div className="flex h-11 flex-1 items-center justify-center font-display text-base text-parch-light">
-                Seret kartu ke jalur untuk menyerang
-              </div>
-            )}
-            {opp.feats.stance && ([["back", "Mundur", "shield", "btn-green"], ["hold", "Tahan", "shield", "btn-blue"], ["charge", "Serbu", "sword", "btn-red"]] as const).map(([id, label, icon, color]) => {
-              const active = match.stance === id;
-              return (
-                <button
-                  key={id}
-                  onClick={() => command(id)}
-                  disabled={tut !== 6}
-                  aria-pressed={active}
-                  className={`btn relative flex h-11 flex-1 items-center justify-center gap-1 overflow-hidden text-[17px] ${active ? `${color} ring-4 ring-gold` : "btn-parch"}`}
-                >
-                  <Icon name={icon} size={17} />
-                  {label}
-                  {!active && match.stanceCd > 0 && (
-                    <span className="absolute inset-y-0 left-0 bg-ink/45" style={{ width: `${(match.stanceCd / STANCE_CD) * 100}%` }} />
-                  )}
-                </button>
-              );
-            })}
+      {wide ? (
+        <div className="wood absolute inset-x-0 bottom-0 flex items-center justify-center gap-8 px-4" style={{ height: dockH }}>
+          <div className="flex w-[200px] flex-col items-center gap-3">
+            {heroBtn(92)}
+            {minerBtn}
           </div>
-          {next && (
-            <div className="flex flex-col items-center text-[10px] leading-none text-parch-light">
-              <div className={`flex h-9 w-10 items-center justify-center overflow-hidden rounded-lg border-[3px] border-ink ${CARDS[next].spell ? "bg-[#e7a36a]" : "bg-[#9ccbe9]"}`}>
-                <Portrait icon={CARDS[next].icon} size={36} />
-              </div>
-              berikut
+          <div className="flex flex-col items-center gap-1.5 pt-1.5">
+            {hand}
+            <div className="w-[480px]">{crystalBar}</div>
+          </div>
+          <div className="flex w-[200px] justify-center">
+            {stances || <p className="text-center font-display text-lg font-bold leading-tight text-parch">Seret atau klik kartu, lalu pilih jalur</p>}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="absolute left-2" style={{ bottom: dockH + 8 }}>{minerBtn}</div>
+          <div className="absolute right-2" style={{ bottom: dockH + 4 }}>{heroBtn(72)}</div>
+          <div className="wood absolute inset-x-0 bottom-0 flex flex-col items-center justify-between px-2.5 pb-1.5 pt-2" style={{ height: dockH }}>
+            {stances || <p className="flex h-11 items-center font-display text-lg font-bold text-parch">Seret kartu ke jalur untuk menyerang</p>}
+            {hand}
+            {crystalBar}
+          </div>
+        </>
+      )}
+
+      {intro && (
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center overflow-hidden bg-[#0d0a18]/70" onClick={() => setIntro(false)}>
+          <div className="ribbon pop mb-5 text-2xl">{chapterInfo(opp.chapter).name} · Babak {opp.level}</div>
+          <div className="slide-l flex w-full items-center justify-center gap-3 border-y-4 border-ink bg-[linear-gradient(90deg,#173f74,#2b6fc4,#173f74)] py-2">
+            <AnimSprite icon={hero.face} size={wide ? 140 : 96} />
+            <div className="outline-text w-[190px] font-display text-4xl font-extrabold">Pasukanmu</div>
+          </div>
+          <div className="outline-text pop z-10 -my-3 font-display text-6xl font-extrabold !text-gold" style={{ animationDelay: ".3s" }}>VS</div>
+          <div className="slide-r flex w-full items-center justify-center gap-3 border-y-4 border-ink bg-[linear-gradient(90deg,#6b1b16,#b93a2e,#6b1b16)] py-2">
+            <div className="w-[190px] text-right">
+              <div className="outline-text font-display text-4xl font-extrabold">{opp.name}</div>
+              <div className="font-display text-lg font-bold text-white">{opp.title}</div>
+            </div>
+            <AnimSprite icon={opp.face} size={wide ? 140 : 96} />
+          </div>
+          <div className="pop mt-5 rounded-lg border-2 border-ink px-5 py-1 font-display text-xl font-extrabold text-white" style={{ background: KINDS[opp.kind].color, animationDelay: ".45s" }}>
+            {KINDS[opp.kind].name}
+          </div>
+          {fresh && tut === 6 && (
+            <div className="panel pop mt-3 px-5 py-2 text-center" style={{ animationDelay: ".7s" }}>
+              <div className="font-display font-extrabold text-blood">Fitur baru</div>
+              <div className="font-display text-xl font-bold">{fresh}</div>
             </div>
           )}
         </div>
-
-        <div className="mt-2.5 flex justify-center gap-3 px-1">
-          {me.hand.map((id, i) => {
-            const card = CARDS[id];
-            const ready = me.crystal >= card.cost;
-            const charge = match.charge[id] ?? 0;
-            const elite = charge >= ELITE_CHARGE;
-            const guide = (tut === 0 && id === "cat") || (tut === 3 && id === "trio" && sel !== i);
-            return (
-              <button
-                key={`${i}-${id}`}
-                onPointerDown={cardDown(i)}
-                onClick={(e) => e.detail === 0 && choose(i)}
-                className={`pop relative touch-none rounded-xl transition-transform ${sel === i ? "-translate-y-3 ring-4 ring-gold" : ""} ${guide ? "-translate-y-2 ring-4 ring-gold" : ""}`}
-                aria-label={`${card.name}, ${card.cost} kristal`}
-              >
-                <CardFace id={id} w={90} level={save.levels[id] ?? 1} dim={!ready} elite={elite && ready} />
-                <div className="pointer-events-none absolute -bottom-2.5 inset-x-0 flex items-center justify-center gap-1">
-                  {elite ? (
-                    <span className="rounded-full border-2 border-ink bg-gold px-2 font-display text-[11px] leading-tight">★ ELIT!</span>
-                  ) : (
-                    Array.from({ length: ELITE_CHARGE }, (_, k) => (
-                      <span key={k} className={`h-2.5 w-2.5 rotate-45 border-2 border-ink ${k < charge ? "bg-gold" : "bg-[#2b2036]"}`} />
-                    ))
-                  )}
-                </div>
-                {!ready && (
-                  <div className="absolute inset-x-1 bottom-6 h-1.5 overflow-hidden rounded bg-ink/70">
-                    <div className="h-full bg-crystal" style={{ width: `${(me.crystal / card.cost) * 100}%` }} />
-                  </div>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mt-3 flex items-center gap-1.5">
-          <div className="relative flex h-9 w-9 items-center justify-center">
-            <Icon name="gem" size={38} className="absolute" />
-            <span className="outline-text relative font-display text-lg">{Math.floor(me.crystal)}</span>
-          </div>
-          <div className="flex h-5 flex-1 gap-0.5 rounded-lg border-[3px] border-ink bg-ink p-px">
-            {Array.from({ length: 10 }, (_, i) => (
-              <div key={i} className="h-full flex-1 overflow-hidden rounded-[3px] bg-[#123f46]">
-                <div className="h-full bg-[#2fd0dc]" style={{ width: `${Math.max(0, Math.min(1, me.crystal - i)) * 100}%` }} />
-              </div>
-            ))}
-          </div>
-          <span className="w-10 text-right font-display text-sm text-parch-light">x{income.toFixed(1)}</span>
-        </div>
-      </div>
+      )}
 
       {tut === 5 && (
         <Modal>
-          <h2 className="font-display text-3xl">Kamu sudah bisa!</h2>
-          <ul className="mt-3 space-y-2 text-left text-[14px] leading-snug">
+          <h2 className="font-display text-3xl font-extrabold">Kamu sudah bisa!</h2>
+          <ul className="mt-3 space-y-2 text-left text-[15px] leading-snug">
             <li><b>Menang:</b> hancurkan benteng lawan.</li>
-            <li><b>★ Kartu Elit:</b> mainkan kartu yang sama 2x, yang ke-3 jadi jauh lebih kuat.</li>
+            <li><b>Kartu Elit:</b> mainkan kartu yang sama 2x, yang ke-3 jadi jauh lebih kuat.</li>
             <li><b>Combo:</b> tumbangkan musuh beruntun untuk bonus kristal.</li>
-            <li><b>Jurus Hero</b> (bulatan kanan) terbuka saat amarah penuh.</li>
+            <li><b>Jurus Hero</b> (bulatan potret) terbuka saat amarah penuh.</li>
           </ul>
           <button
             className="btn mt-5 w-full py-2 text-2xl"
@@ -572,16 +616,15 @@ export default function Battle({ level, save, scale, onToggle, onTutorialDone, o
 
       {paused && match.winner === null && (
         <Modal>
-          <h2 className="font-display text-3xl">Jeda</h2>
-          <p className="mt-1 text-sm">{opp.tip}</p>
+          <h2 className="font-display text-3xl font-extrabold">Jeda</h2>
+          <p className="mt-1 text-[15px]">{opp.tip}</p>
+          {wide && <p className="mt-2 text-[13px] opacity-75">1-4 pilih kartu · W/S jalur · Z/X/C komando · F penambang · Spasi jurus · klik kanan batal</p>}
           <div className="mt-3 flex justify-center gap-3">
             <Toggle icon="note" label="Musik" on={save.music} onClick={() => onToggle("music")} />
             <Toggle icon="speaker" label="Efek suara" on={save.sound} onClick={() => onToggle("sound")} />
           </div>
           <button className="btn btn-green mt-4 w-full py-2 text-2xl" onClick={() => setPaused(false)}>Lanjutkan</button>
-          {tut === 6 && (
-            <button className="btn btn-parch mt-4 w-full py-2 text-lg" onClick={onExit}>Keluar ke menu</button>
-          )}
+          {tut === 6 && <button className="btn btn-parch mt-4 w-full py-2 text-lg" onClick={onExit}>Keluar ke menu</button>}
           {tut === 6 ? (
             <button
               className="btn btn-red mt-4 w-full py-2 text-lg"
@@ -601,13 +644,19 @@ export default function Battle({ level, save, scale, onToggle, onTutorialDone, o
   );
 }
 
-function Bar({ name, hp, max, color, right }: { name: string; hp: number; max: number; color: string; right?: boolean }) {
+function Bar({ name, hp, max, color, castle, right, wide }: { name: string; hp: number; max: number; color: string; castle: string; right?: boolean; wide: boolean }) {
   return (
-    <div className={`flex-1 ${right ? "text-right" : ""}`}>
-      <div className="outline-text truncate font-display text-lg leading-tight">{name}</div>
-      <div className="relative h-6 overflow-hidden rounded-lg border-[3px] border-ink bg-wood-dark">
-        <div className={`absolute inset-y-0 transition-[width] duration-200 ${right ? "right-0" : "left-0"}`} style={{ width: `${(hp / max) * 100}%`, background: color }} />
-        <span className="outline-text relative block text-center font-display text-sm leading-[18px]">{Math.ceil(hp)}</span>
+    <div className={`flex min-w-0 flex-1 items-center gap-1.5 ${right ? "flex-row-reverse text-right" : ""} ${wide ? "max-w-[390px]" : ""}`}>
+      <div className={`plate flex shrink-0 items-center justify-center !rounded-full ${wide ? "h-[62px] w-[62px]" : "h-[42px] w-[42px]"}`}>
+        <img src={castle} alt="" className="h-[78%] w-[78%] object-contain" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className={`outline-text truncate font-display font-extrabold leading-tight ${wide ? "text-2xl" : "text-lg"}`}>{name}</div>
+        <div className={`relative overflow-hidden rounded-md border-2 border-ink bg-[#1d1218] shadow-[0_0_0_1.5px_#b98a35] ${wide ? "h-6" : "h-5"}`}>
+          <div className={`absolute inset-y-0 transition-[width] duration-200 ${right ? "right-0" : "left-0"}`} style={{ width: `${(hp / max) * 100}%`, background: color }} />
+          <div className="absolute inset-x-0 top-0 h-[38%] bg-white/20" />
+          <span className={`num relative block text-center text-white [text-shadow:0_1px_2px_#000] ${wide ? "text-sm leading-5" : "text-xs leading-4"}`}>{Math.ceil(hp)}</span>
+        </div>
       </div>
     </div>
   );

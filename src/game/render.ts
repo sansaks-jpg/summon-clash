@@ -1,29 +1,57 @@
-// Renderer canvas untuk arena 450x800 (koordinat logis).
-import { BG, CASTLE_FOE, CASTLE_FOE_DAMAGED, CASTLE_ME, CASTLE_ME_DAMAGED, FX_FREEZE, FX_METEOR, PROJ_ARROW, PROJ_DARK, PROJ_FIRE, PROJ_ICE, PROP_ALTAR, PROP_CRATE, PROP_MINE, SHEETS, img } from "./assets";
-import { CARDS, HEROES, chapterInfo } from "./data";
-import { ALTAR, BACK_X, CASTLE_X, HOLD_X, LANE_Y, unitY, type Crate, type Lane, type Match, type Unit } from "./engine";
+// Renderer canvas. Simulasi memakai dunia 450 lebar; `View` memetakannya ke layar potret atau lanskap.
+import {
+  BG, BG_WIDE, CASTLE_FOE, CASTLE_FOE_DAMAGED, CASTLE_ME, CASTLE_ME_DAMAGED, FX_FREEZE, FX_METEOR,
+  PROJ_ARROW, PROJ_DARK, PROJ_FIRE, PROJ_ICE, PROP_ALTAR, PROP_CRATE, PROP_MINE, SHEETS, img,
+} from "./assets";
+import { CARDS, HEROES, chapterInfo, type Sprite } from "./data";
+import { ALTAR, BACK_X, CASTLE_X, HOLD_X, LANE_Y, unitY, type Crate, type Lane, type Match, type Shot, type Unit } from "./engine";
+
+/** layar = (W/2 + (x-225)*kx, cy + (y-414)*ky). `s` = skala gambar (tidak gepeng). */
+export interface View { W: number; H: number; kx: number; ky: number; s: number; cy: number; wide: boolean; demo?: boolean }
+
+export function battleView(W: number, H: number, wide: boolean): View {
+  if (!wide) return { W, H, kx: 1, ky: 1, s: 1, cy: 414, wide };
+  return { W, H, kx: Math.min(2.75, (W - 90) / 450), ky: 1.55, s: 1.55, cy: 360, wide };
+}
+
+export const toScreenX = (v: View, x: number) => v.W / 2 + (x - 225) * v.kx;
+export const toScreenY = (v: View, y: number) => v.cy + (y - 414) * v.ky;
+export const toWorld = (v: View, sx: number, sy: number) => ({ x: (sx - v.W / 2) / v.kx + 225, y: (sy - v.cy) / v.ky + 414 });
 
 interface Particle { x: number; y: number; vx: number; vy: number; t: number; max: number; col: string; r: number }
 interface Text { x: number; y: number; t: number; text: string; col: string; size: number }
 interface Ring { x: number; y: number; t: number; r: number; col: string }
 interface Warn { lane: Lane; card: keyof typeof CARDS; t: number }
+interface Boom { x: number; y: number; t: number; r: number; kind: "fire" | "frost" }
+interface Flash { x: number; y: number; t: number; col: string }
+interface Ghost { x: number; y: number; lane: Lane; t: number; sprite: Sprite; size: number; mirror: boolean; lift: number; side: number }
 
 export interface Fx {
   parts: Particle[];
   texts: Text[];
   rings: Ring[];
   warns: Warn[];
-  meteors: { x: number; y: number; t: number }[];
+  booms: Boom[];
+  flashes: Flash[];
+  ghosts: Ghost[];
+  seen: Map<number, Ghost>;
+  shots: Set<Shot>;
   shake: number;
   roar: number;
   roarCol: string;
   flash: { me: number; foe: number };
 }
 
-export const createFx = (): Fx => ({ parts: [], texts: [], rings: [], warns: [], meteors: [], shake: 0, roar: 0, roarCol: "#ffcd3c", flash: { me: 0, foe: 0 } });
+export const createFx = (): Fx => ({
+  parts: [], texts: [], rings: [], warns: [], booms: [], flashes: [], ghosts: [], seen: new Map(), shots: new Set(),
+  shake: 0, roar: 0, roarCol: "#ffcd3c", flash: { me: 0, foe: 0 },
+});
+
+const SHOT_GLOW: Record<Shot["kind"], string> = { arrow: "#fff1c4", bolt: "#fff1c4", fire: "#ff9a2b", ice: "#9fe6ff", dark: "#c98bff" };
+const liftOf = (u: Unit, T: number) => (u.s.flying ? 30 + Math.sin(T * 4 + u.id) * 4 : 0);
 
 function burst(fx: Fx, x: number, y: number, col: string, n: number, speed: number) {
-  for (let i = 0; i < n && fx.parts.length < 220; i++) {
+  for (let i = 0; i < n && fx.parts.length < 260; i++) {
     const a = Math.random() * Math.PI * 2;
     const v = speed * (0.4 + Math.random() * 0.6);
     fx.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.4, t: 0, max: 0.35 + Math.random() * 0.3, col, r: 2 + Math.random() * 2.5 });
@@ -42,32 +70,29 @@ export function consumeEvents(m: Match, fx: Fx) {
         fx.texts.push({ x: e.x + (Math.random() - 0.5) * 14, y: e.y - 8, t: 0, text: String(Math.round(e.dmg)), col: e.side === 1 ? "#ff8a75" : "#fff", size: e.big ? 19 : 13 });
         break;
       case "death":
-        burst(fx, e.x, e.y - 24, e.side === 1 ? "#9fd2ff" : "#b695e8", 14, 100);
+        burst(fx, e.x, e.y - 24, e.side === 1 ? "#9fd2ff" : "#b695e8", 12, 100);
         break;
       case "castle":
         burst(fx, CASTLE_X[e.side] + e.side * 34, 405 + Math.random() * 40, "#a99a8a", 5, 90);
-        if (e.side === 1) { fx.flash.me = 0.15; fx.shake = Math.max(fx.shake, 4); }
-        else fx.flash.foe = 0.15;
+        if (e.side === 1) { fx.flash.me = 0.25; fx.shake = Math.max(fx.shake, 4); }
+        else fx.flash.foe = 0.25;
         break;
       case "blast":
+        fx.booms.push({ x: e.x, y: e.y, t: 0, r: e.radius, kind: e.kind === "meteor" ? "fire" : "frost" });
         if (e.kind === "meteor") {
-          fx.shake = 11;
-          burst(fx, e.x, e.y - 10, "#ff8a2b", 26, 190);
-          burst(fx, e.x, e.y - 10, "#5b3b2a", 14, 120);
-          fx.rings.push({ x: e.x, y: e.y, t: 0, r: e.radius, col: "#ffb03a" });
-        } else {
-          burst(fx, e.x, e.y - 20, "#c9f4ff", 24, 130);
-          fx.rings.push({ x: e.x, y: e.y, t: 0, r: e.radius, col: "#9fe6ff" });
-        }
-        break;
-      case "heal":
-        fx.texts.push({ x: e.x + (Math.random() - 0.5) * 16, y: e.y - 6, t: 0, text: "+", col: "#8dfa8a", size: 24 });
+          fx.shake = 12;
+          burst(fx, e.x, e.y - 10, "#ff8a2b", 26, 200);
+          burst(fx, e.x, e.y - 10, "#4a3428", 16, 150);
+        } else burst(fx, e.x, e.y - 20, "#c9f4ff", 24, 130);
         break;
       case "boom":
         fx.shake = Math.max(fx.shake, 7);
-        burst(fx, e.x, e.y - 20, "#ff9a2b", 24, 170);
+        fx.booms.push({ x: e.x, y: e.y, t: 0, r: e.radius, kind: "fire" });
+        burst(fx, e.x, e.y - 20, "#ff9a2b", 20, 170);
         burst(fx, e.x, e.y - 20, "#ffe27a", 10, 100);
-        fx.rings.push({ x: e.x, y: e.y, t: 0, r: e.radius, col: "#ffb03a" });
+        break;
+      case "heal":
+        fx.texts.push({ x: e.x + (Math.random() - 0.5) * 16, y: e.y - 6, t: 0, text: "+", col: "#8dfa8a", size: 24 });
         break;
       case "miner":
         burst(fx, e.side === 1 ? 40 : 410, 480, "#67e0e8", 10, 80);
@@ -81,7 +106,8 @@ export function consumeEvents(m: Match, fx: Fx) {
         burst(fx, e.x, e.y + 26, "#ffe27a", 16, 110);
         break;
       case "combo":
-        fx.texts.push({ x: e.x, y: e.y, t: -0.5, text: `${e.n}x COMBO! +◆`, col: "#7ff3ff", size: Math.min(30, 17 + e.n * 2.5) });
+        fx.texts = fx.texts.filter((t) => !t.text.endsWith("COMBO!")); // hanya combo terbaru
+        fx.texts.push({ x: e.x, y: e.y, t: -0.5, text: `${e.n}x COMBO!`, col: "#7ff3ff", size: Math.min(30, 17 + e.n * 2.5) });
         break;
       case "elite":
         fx.shake = Math.max(fx.shake, 4);
@@ -96,6 +122,25 @@ export function consumeEvents(m: Match, fx: Fx) {
         break;
     }
   }
+
+  // pasukan yang hilang dari simulasi ditampilkan memudar, bukan lenyap seketika
+  const alive = new Set<number>();
+  for (const u of m.units) {
+    alive.add(u.id);
+    fx.seen.set(u.id, {
+      x: u.x, y: unitY(u), lane: u.lane, t: 0, sprite: u.s.sprite, size: u.s.size,
+      mirror: u.face !== u.side, lift: u.s.flying ? 30 : 0, side: u.side,
+    });
+  }
+  for (const [id, g] of fx.seen) {
+    if (alive.has(id)) continue;
+    fx.ghosts.push(g);
+    fx.seen.delete(id);
+  }
+  // kilatan saat proyektil mengenai sasaran
+  const flying = new Set(m.shots);
+  for (const s of fx.shots) if (!flying.has(s)) fx.flashes.push({ x: s.x1, y: s.y1, t: 0, col: SHOT_GLOW[s.kind] });
+  fx.shots = flying;
 }
 
 export function updateFx(fx: Fx, dt: number) {
@@ -105,6 +150,12 @@ export function updateFx(fx: Fx, dt: number) {
   fx.texts = fx.texts.filter((t) => t.t < 0.7).slice(-30);
   for (const r of fx.rings) r.t += dt;
   fx.rings = fx.rings.filter((r) => r.t < 0.45);
+  for (const b of fx.booms) b.t += dt;
+  fx.booms = fx.booms.filter((b) => b.t < (b.kind === "fire" ? 2.2 : 0.9));
+  for (const f of fx.flashes) f.t += dt;
+  fx.flashes = fx.flashes.filter((f) => f.t < 0.18);
+  for (const g of fx.ghosts) g.t += dt;
+  fx.ghosts = fx.ghosts.filter((g) => g.t < 0.5);
   for (const w of fx.warns) w.t -= dt;
   fx.warns = fx.warns.filter((w) => w.t > 0);
   fx.shake = Math.max(0, fx.shake - 30 * dt);
@@ -113,17 +164,49 @@ export function updateFx(fx: Fx, dt: number) {
   fx.flash.foe = Math.max(0, fx.flash.foe - dt);
 }
 
-function ellipse(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number) {
+type C2D = CanvasRenderingContext2D;
+
+function ellipse(c: C2D, x: number, y: number, rx: number, ry: number) {
   c.beginPath();
-  c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  c.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), 0, 0, Math.PI * 2);
+}
+
+const ready = (src: string | undefined) => {
+  if (!src) return null;
+  const im = img(src);
+  return im.complete && im.naturalWidth ? im : null;
+};
+
+/** Cahaya lembut aditif. */
+function glow(c: C2D, x: number, y: number, r: number, col: string, alpha: number) {
+  if (r <= 0 || alpha <= 0) return;
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, col);
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  c.save();
+  c.globalCompositeOperation = "lighter";
+  c.globalAlpha = Math.min(1, alpha);
+  c.fillStyle = g;
+  ellipse(c, x, y, r, r);
+  c.fill();
+  c.restore();
+}
+
+/** Gambar di sekitar titik dunia dengan skala seragam. */
+function at(c: C2D, v: View, x: number, y: number, fn: () => void, scale = v.s) {
+  c.save();
+  c.translate(toScreenX(v, x), toScreenY(v, y));
+  c.scale(scale, scale);
+  fn();
+  c.restore();
 }
 
 const tinted = new Map<string, HTMLCanvasElement>();
 function silhouette(src: string, color: string) {
   const key = src.length + src.slice(-48) + color;
   let cv = tinted.get(key);
-  const im = img(src);
-  if (!cv && im.complete && im.naturalWidth) {
+  const im = ready(src);
+  if (!cv && im) {
     cv = document.createElement("canvas");
     cv.width = im.naturalWidth;
     cv.height = im.naturalHeight;
@@ -137,219 +220,412 @@ function silhouette(src: string, color: string) {
   return cv;
 }
 
-function drawUnit(c: CanvasRenderingContext2D, u: Unit, T: number) {
-  const src = SHEETS[u.s.sprite];
-  const im = img(src);
-  if (!im.complete) return;
-  const y = unitY(u);
-  const box = u.s.size * 1.18;
-  const lift = u.s.flying ? 30 + Math.sin(T * 4 + u.id) * 4 : 0;
-  const pop = u.spawn > 0 ? u.spawn * 80 : 0;
-  const attacking = u.atk > 0;
-  const frame = attacking ? Math.min(3, Math.floor((1 - u.atk / 0.5) * 4)) : u.moving || u.s.flying ? Math.floor(u.s.flying ? T * 7 : u.anim) % 4 : 0;
+function outlined(c: C2D, text: string, x: number, y: number, size: number, col: string) {
+  c.font = `${size}px "Lilita One", sans-serif`;
+  c.textAlign = "center";
+  c.lineJoin = "round";
+  c.lineWidth = 4;
+  c.strokeStyle = "#24150c";
+  c.strokeText(text, x, y);
+  c.fillStyle = col;
+  c.fillText(text, x, y);
+}
 
-  // Cincin kaki berwarna agar pihak kawan/lawan langsung terbaca
+/** Digambar pada titik asal = telapak kaki. */
+function drawUnit(c: C2D, u: Unit, T: number) {
+  const src = SHEETS[u.s.sprite];
+  const im = ready(src);
+  if (!im) return;
+  const box = u.s.size * 1.18;
+  const lift = liftOf(u, T);
+  const attacking = u.atk > 0;
+  const prog = attacking ? Math.min(1, Math.max(0, 1 - u.atk / 0.5)) : 0;
+  const walking = u.moving && u.frozen <= 0;
+  const frame = attacking ? Math.min(3, Math.floor(prog * 4)) : u.moving || u.s.flying ? Math.floor(u.s.flying ? T * 7 + u.id : u.anim) % 4 : 0;
+
+  // bayangan + cincin warna pihak
+  const air = 1 - lift / 140;
   c.fillStyle = "rgba(40,24,12,.28)";
-  ellipse(c, u.x, y, box * 0.24, box * 0.07);
+  ellipse(c, 0, 0, box * 0.24 * air, box * 0.07 * air);
   c.fill();
   c.strokeStyle = u.side === 1 ? "#2f86e0" : "#e0473a";
-  c.lineWidth = 2.5;
-  ellipse(c, u.x, y, box * 0.26, box * 0.085);
+  c.lineWidth = 2;
+  ellipse(c, 0, 0, box * 0.26, box * 0.085);
   c.stroke();
 
-  if (u.elite) {
-    c.fillStyle = `rgba(255,214,70,${0.34 + Math.sin(T * 6) * 0.1})`;
-    ellipse(c, u.x, y, box * 0.36, box * 0.13);
-    c.fill();
-    c.font = '14px "Lilita One", sans-serif';
-    c.textAlign = "center";
-    c.lineWidth = 3.5;
-    c.strokeStyle = "#2a1a10";
-    const sy0 = y - u.s.size - 4 - lift + Math.sin(T * 4) * 2;
-    c.strokeText("★ ELIT", u.x, sy0);
-    c.fillStyle = "#ffdc55";
-    c.fillText("★ ELIT", u.x, sy0);
+  if (u.elite) glow(c, 0, -box * 0.3, box * 0.6, "#ffcc3a", 0.35 + Math.sin(T * 6) * 0.1);
+  if (u.buff > 0 || (u.s.charge && u.run > 1.2)) glow(c, 0, -box * 0.2, box * 0.5, u.buff > 0 ? "#ffb62b" : "#ffffff", 0.4);
+
+  // gerak tambahan agar 4 frame terasa mulus: mantul saat jalan, napas saat diam, terjang saat serang
+  let ox = 0;
+  let oy = 0;
+  let sx = 1;
+  let sy = 1;
+  let rot = 0;
+  if (u.spawn > 0) {
+    const k = 1 - Math.min(1, u.spawn / 0.45); // 0 → 1
+    const fall = Math.min(1, k / 0.65);
+    oy = -(1 - fall * fall) * 46;
+    if (k > 0.65) {
+      const sq = Math.sin(((k - 0.65) / 0.35) * Math.PI) * 0.16;
+      sx = 1 + sq;
+      sy = 1 - sq;
+    }
+  } else if (attacking) {
+    const swing = Math.sin(prog * Math.PI);
+    ox = u.face * (u.s.ranged ? -4 : 9) * swing;
+    rot = u.face * (u.s.ranged ? -0.04 : 0.07) * swing;
+  } else if (walking && !u.s.flying) {
+    const step = Math.abs(Math.sin(u.anim * Math.PI * 0.5));
+    oy = -step * 3;
+    rot = u.face * 0.025;
+  } else if (u.frozen <= 0) {
+    sy = 1 + Math.sin(T * 3 + u.id) * 0.018;
   }
 
-  if (u.buff > 0 || (u.s.charge && u.run > 1.2)) {
-    c.fillStyle = u.buff > 0 ? "rgba(255,205,60,.45)" : "rgba(255,255,255,.4)";
-    ellipse(c, u.x, y - 2, box * (0.34 + Math.sin(T * 14) * 0.03), box * 0.11);
-    c.fill();
-  }
-  const dx = -box / 2;
-  const dy = y - box * 0.86 - lift - pop;
-  const sx = frame * 128;
-  const sy = attacking ? 128 : 0;
   c.save();
-  c.translate(u.x, 0);
-  if (u.face !== u.side) c.scale(-1, 1);
-  c.drawImage(im, sx, sy, 128, 128, dx, dy, box, box);
+  c.translate(ox, oy - lift);
+  c.rotate(rot);
+  c.scale(u.face !== u.side ? -sx : sx, sy);
+  const dy = -box * 0.86;
+  const fx = frame * 128;
+  const fy = attacking ? 128 : 0;
+  c.drawImage(im, fx, fy, 128, 128, -box / 2, dy, box, box);
   const tint = u.frozen > 0 ? "#8fe3ff" : u.flash > 0 ? "#ffffff" : u.slow > 0 ? "#6fc4ff" : null;
   if (tint) {
     const t = silhouette(src, tint);
     if (t) {
       c.globalAlpha = u.frozen > 0 ? 0.6 : u.flash > 0 ? 0.55 : 0.32;
-      c.drawImage(t, sx, sy, 128, 128, dx, dy, box, box);
+      c.drawImage(t, fx, fy, 128, 128, -box / 2, dy, box, box);
       c.globalAlpha = 1;
     }
   }
   c.restore();
 
+  const top = -u.s.size * 0.93 - lift - (u.id % 3) * 3;
+  if (u.elite) outlined(c, "★ ELIT", 0, top - 8 + Math.sin(T * 4) * 2, 13, "#ffdc55");
   if (u.hp < u.max) {
-    const w = Math.max(22, u.s.size * 0.5);
-    const by = y - u.s.size * 0.93 - lift - (u.id % 3) * 3;
-    c.fillStyle = "#2a1a10";
-    c.fillRect(u.x - w / 2 - 1.5, by - 1.5, w + 3, 7);
+    const w = Math.max(24, u.s.size * 0.5);
+    c.fillStyle = "#24150c";
+    c.fillRect(-w / 2 - 1.5, top - 1.5, w + 3, 7);
     c.fillStyle = u.side === 1 ? "#4bb4ff" : "#ff5d4c";
-    c.fillRect(u.x - w / 2, by, (w * u.hp) / u.max, 4);
+    c.fillRect(-w / 2, top, (w * u.hp) / u.max, 4);
+    c.fillStyle = "rgba(255,255,255,.35)";
+    c.fillRect(-w / 2, top, (w * u.hp) / u.max, 1.5);
   }
 }
 
-function drawCastle(c: CanvasRenderingContext2D, side: 1 | -1, ratio: number, flash: number) {
+function drawGhost(c: C2D, g: Ghost) {
+  const im = ready(SHEETS[g.sprite]);
+  if (!im) return;
+  const k = g.t / 0.5;
+  const box = g.size * 1.18;
+  const t = silhouette(SHEETS[g.sprite], g.side === 1 ? "#bfe3ff" : "#d9bcff");
+  c.save();
+  c.translate(0, -g.lift * (1 - k));
+  c.rotate((g.mirror ? 1 : -1) * g.side * k * 0.45);
+  c.scale((g.mirror ? -1 : 1) * (1 + k * 0.1), 1 - k * 0.45);
+  c.globalAlpha = 1 - k;
+  c.drawImage(im, 0, 0, 128, 128, -box / 2, -box * 0.86, box, box);
+  if (t) {
+    c.globalAlpha = (1 - k) * 0.6;
+    c.drawImage(t, 0, 0, 128, 128, -box / 2, -box * 0.86, box, box);
+  }
+  c.restore();
+  c.globalAlpha = 1;
+}
+
+function drawCastle(c: C2D, v: View, side: 1 | -1, ratio: number, flash: number, T: number) {
   const hurt = side === 1 ? CASTLE_ME_DAMAGED : CASTLE_FOE_DAMAGED;
-  const im = img(ratio < 0.5 && hurt ? hurt : side === 1 ? CASTLE_ME : CASTLE_FOE);
-  if (!im.complete || !im.naturalWidth) return;
+  const im = ready(ratio < 0.5 && hurt ? hurt : side === 1 ? CASTLE_ME : CASTLE_FOE);
+  if (!im) return;
   const w = side === 1 ? 118 : 128;
   const h = (w * im.naturalHeight) / im.naturalWidth;
-  const x = side === 1 ? -3 : 450 - w + 3;
-  const y = 452 - h + (flash > 0 ? Math.sin(flash * 120) * 2 : 0);
-  c.fillStyle = "rgba(40,24,12,.3)";
-  ellipse(c, x + w / 2, 450, w * 0.52, 16);
-  c.fill();
-  c.drawImage(im, x, y, w, h);
-  if (ratio < 0.55) {
-    // asap pada benteng yang sekarat
-    const t = performance.now() / 1000;
-    for (let i = 0; i < (ratio < 0.25 ? 9 : 4); i++) {
-      const k = (t * 0.5 + i * 0.23) % 1;
-      c.fillStyle = `rgba(60,48,44,${0.55 * (1 - k)})`;
-      ellipse(c, x + 28 + ((i * 29) % (w - 50)) + Math.sin(k * 6 + i) * 6, y + h * 0.5 - k * 70, 6 + k * 12, 6 + k * 12);
-      c.fill();
+  at(c, v, side === 1 ? 56 : 389, 450, () => {
+    c.fillStyle = "rgba(40,24,12,.3)";
+    ellipse(c, 0, 0, w * 0.52, 16);
+    c.fill();
+    const shake = flash > 0 ? Math.sin(flash * 90) * flash * 12 : 0;
+    c.drawImage(im, -w / 2 + shake, 2 - h, w, h);
+    if (flash > 0) glow(c, shake, -h * 0.4, w * 0.5, "#ffb37a", flash * 1.6);
+    if (ratio < 0.55) {
+      for (let i = 0; i < (ratio < 0.25 ? 9 : 4); i++) {
+        const k = (T * 0.5 + i * 0.23) % 1;
+        c.fillStyle = `rgba(60,48,44,${0.55 * (1 - k)})`;
+        const px = -w / 2 + 28 + ((i * 29) % (w - 50)) + Math.sin(k * 6 + i) * 6;
+        ellipse(c, px, -h * 0.5 - k * 70, 6 + k * 12, 6 + k * 12);
+        c.fill();
+        if (ratio < 0.25 && i < 3) glow(c, px, -h * 0.4, 14 + Math.sin(T * 20 + i) * 3, "#ff7a1f", 0.8);
+      }
     }
-  }
+  }, v.wide ? v.s * 1.2 : 1);
 }
 
-function crystal(c: CanvasRenderingContext2D, x: number, y: number, h: number, col: string, light: string) {
-  c.strokeStyle = "#241810";
-  c.lineWidth = 2.5;
-  c.lineJoin = "round";
-  c.fillStyle = col;
+function sparkle(c: C2D, x: number, y: number, k: number) {
+  const r = Math.sin(k * Math.PI) * 5;
+  if (r <= 0.3) return;
+  c.fillStyle = "#fff";
   c.beginPath();
-  c.moveTo(x, y - h);
-  c.lineTo(x + h * 0.3, y - h * 0.65);
-  c.lineTo(x + h * 0.24, y);
-  c.lineTo(x - h * 0.24, y);
-  c.lineTo(x - h * 0.3, y - h * 0.65);
-  c.closePath();
-  c.fill();
-  c.stroke();
-  c.fillStyle = light;
-  c.beginPath();
-  c.moveTo(x, y - h + 3);
-  c.lineTo(x - h * 0.2, y - h * 0.64);
-  c.lineTo(x - h * 0.13, y - 3);
-  c.lineTo(x, y - 3);
+  c.moveTo(x, y - r);
+  c.quadraticCurveTo(x, y, x + r, y);
+  c.quadraticCurveTo(x, y, x, y + r);
+  c.quadraticCurveTo(x, y, x - r, y);
+  c.quadraticCurveTo(x, y, x, y - r);
   c.fill();
 }
 
-function prop(c: CanvasRenderingContext2D, src: string | undefined, x: number, bottom: number, w: number) {
-  if (!src) return false;
-  const im = img(src);
-  if (!im.complete || !im.naturalWidth) return false;
+function prop(c: C2D, src: string | undefined, bottom: number, w: number) {
+  const im = ready(src);
+  if (!im) return;
   const h = (w * im.naturalHeight) / im.naturalWidth;
-  c.drawImage(im, x - w / 2, bottom - h, w, h);
-  return true;
+  c.drawImage(im, -w / 2, bottom - h, w, h);
 }
 
 /** Tambang kristal dan para penambang di bawah tiap benteng. */
-function drawMine(c: CanvasRenderingContext2D, side: 1 | -1, miners: number, T: number) {
+function drawMine(c: C2D, v: View, side: 1 | -1, miners: number, T: number) {
   const x = side === 1 ? 26 : 424;
-  if (!prop(c, PROP_MINE, x, 490, 54)) {
-    crystal(c, x - 14, 486, 22, "#22b8c9", "#a6f4f7");
-    crystal(c, x + 13, 487, 18, "#22b8c9", "#a6f4f7");
-    crystal(c, x, 490, 32, "#2fd0dc", "#c8fbfc");
-  }
-  const im = img(SHEETS.miner);
-  if (!im.complete) return;
+  at(c, v, x, 490, () => {
+    prop(c, PROP_MINE, 0, 54);
+    for (let i = 0; i < 2; i++) sparkle(c, -12 + i * 24, -34 + i * 9, (T * 0.6 + i * 0.5 + (side === 1 ? 0 : 0.3)) % 1.8);
+  });
+  const im = ready(SHEETS.miner);
+  if (!im) return;
   for (let i = 0; i < miners; i++) {
     const k = (T * 0.22 + i * 0.37) % 1;
     const mining = k < 0.45;
     const walk = mining ? 0 : Math.sin(((k - 0.45) / 0.55) * Math.PI);
-    const px = x + side * (24 + walk * 46 + i * 5);
-    const py = 481 + i * 9;
-    // penambang hasil gambar menghadap kanan; dicerminkan bila perlu
     const faceRight = mining ? side === -1 : (k < 0.725) === (side === 1);
-    c.save();
-    c.translate(px, py);
-    if (!faceRight) c.scale(-1, 1);
-    c.drawImage(im, (Math.floor(T * 7 + i) % 4) * 128, mining ? 128 : 0, 128, 128, -23, -40, 46, 46);
-    c.restore();
+    at(c, v, x + side * (24 + walk * 46 + i * 5), 481 + i * 9, () => {
+      if (!faceRight) c.scale(-1, 1);
+      c.drawImage(im, (Math.floor(T * 7 + i) % 4) * 128, mining ? 128 : 0, 128, 128, -23, -40, 46, 46);
+    });
   }
 }
 
-function drawAltar(c: CanvasRenderingContext2D, m: Match, T: number) {
-  const { x, y } = ALTAR;
+function drawAltar(c: C2D, v: View, m: Match, T: number) {
   const own = m.altarOwner;
-  c.fillStyle = own === 1 ? "rgba(47,134,224,.35)" : own === -1 ? "rgba(224,71,58,.35)" : "rgba(40,24,12,.25)";
-  ellipse(c, x, y + 4, ALTAR.reach, 17);
-  c.fill();
-  // lingkar kemajuan perebutan
-  if (m.altar) {
-    c.strokeStyle = m.altar > 0 ? "#2f86e0" : "#e0473a";
-    c.lineWidth = 5;
-    c.beginPath();
-    c.ellipse(x, y + 4, ALTAR.reach, 17, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.abs(m.altar));
-    c.stroke();
-  }
-  const float = Math.sin(T * 2.5) * 3;
-  if (!prop(c, PROP_ALTAR, x, y + 12, 58)) {
-    c.fillStyle = "#8d8577";
-    c.strokeStyle = "#241810";
-    c.lineWidth = 3;
-    c.beginPath();
-    c.roundRect(x - 17, y - 7, 34, 15, 5);
+  at(c, v, ALTAR.x, ALTAR.y, () => {
+    c.fillStyle = own === 1 ? "rgba(47,134,224,.35)" : own === -1 ? "rgba(224,71,58,.35)" : "rgba(40,24,12,.25)";
+    ellipse(c, 0, 4, ALTAR.reach, 17);
     c.fill();
-    c.stroke();
-    const col = own === 1 ? ["#2f86e0", "#bfe0ff"] : own === -1 ? ["#d8453a", "#ffc3bb"] : ["#2fd0dc", "#c8fbfc"];
-    crystal(c, x, y - 9 + float, 30, col[0], col[1]);
-  }
-  if (own) {
-    c.font = '12px "Lilita One", sans-serif';
-    c.textAlign = "center";
-    c.lineWidth = 3.5;
-    c.strokeStyle = "#241810";
-    c.strokeText("+35%", x, y - 44 + float);
-    c.fillStyle = own === 1 ? "#bfe0ff" : "#ffc3bb";
-    c.fillText("+35%", x, y - 44 + float);
-  }
+    if (m.altar) {
+      c.strokeStyle = m.altar > 0 ? "#2f86e0" : "#e0473a";
+      c.lineWidth = 5;
+      c.beginPath();
+      c.ellipse(0, 4, ALTAR.reach, 17, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.abs(m.altar));
+      c.stroke();
+    }
+    prop(c, PROP_ALTAR, 12, 58);
+    const pulse = 0.5 + Math.sin(T * 2.5) * 0.2;
+    glow(c, 0, -36, 30, own === 1 ? "#4aa0ff" : own === -1 ? "#ff5540" : "#5ff0ff", pulse);
+    for (let i = 0; i < 3; i++) {
+      const k = (T * 0.45 + i / 3) % 1;
+      sparkle(c, Math.sin(i * 2.4 + T) * 15, -20 - k * 40, k);
+    }
+    if (own) outlined(c, "+35%", 0, -66 + Math.sin(T * 2.5) * 3, 12, own === 1 ? "#bfe0ff" : "#ffc3bb");
+  });
 }
 
 const CRATE_ICON = { crystal: "◆", bomb: "✸", heal: "✚", rage: "★" } as const;
-function drawCrate(c: CanvasRenderingContext2D, cr: Crate, T: number) {
-  const fall = Math.max(0, 1 - cr.t / 0.5);
-  const y = LANE_Y[cr.lane] - 4 - fall * 160;
+function drawCrate(c: C2D, v: View, cr: Crate, T: number) {
   if (cr.life - cr.t < 2 && Math.floor(T * 8) % 2) return;
-  c.strokeStyle = "#ffe27a";
-  c.lineWidth = 3;
-  ellipse(c, cr.x, LANE_Y[cr.lane], 24 + Math.sin(T * 7) * 3, 9);
-  c.stroke();
-  const bob = Math.sin(T * 5) * 3;
-  if (!prop(c, PROP_CRATE, cr.x, y + bob, 40)) {
-    c.fillStyle = "#c58a46";
-    c.strokeStyle = "#241810";
-    c.lineWidth = 3;
-    c.beginPath();
-    c.roundRect(cr.x - 17, y - 34 + bob, 34, 32, 6);
-    c.fill();
+  const fall = Math.max(0, 1 - cr.t / 0.5);
+  const landed = Math.max(0, cr.t - 0.5);
+  at(c, v, cr.x, LANE_Y[cr.lane], () => {
+    c.strokeStyle = "#ffe27a";
+    c.lineWidth = 2.5;
+    ellipse(c, 0, 0, 24 + Math.sin(T * 5) * 2.5, 9);
     c.stroke();
+    const im = ready(PROP_CRATE);
+    if (!im) return;
+    // gambar dibagi dua: parasut (atas) dan peti (bawah)
+    const w = 50;
+    const half = im.naturalHeight / 2;
+    const h = (w * half) / im.naturalWidth;
+    const y = -(fall * fall) * 170;
+    const squash = landed < 0.22 ? Math.sin((landed / 0.22) * Math.PI) * 0.18 : 0;
+    c.save();
+    c.translate(0, y);
+    c.rotate(fall > 0 ? Math.sin(T * 7) * 0.12 : 0);
+    const fold = Math.min(1, landed / 0.45);
+    if (fold < 1) {
+      c.save();
+      c.globalAlpha = 1 - fold;
+      c.translate(fold * 16, -h + fold * h * 0.7);
+      c.rotate(fold * 0.6);
+      c.scale(1 + fold * 0.15, 1 - fold * 0.7);
+      c.drawImage(im, 0, 0, im.naturalWidth, half, -w / 2, -h, w, h);
+      c.restore();
+    }
+    c.scale(1 + squash, 1 - squash);
+    c.drawImage(im, 0, half, im.naturalWidth, half, -w / 2, -h + 3, w, h);
+    outlined(c, CRATE_ICON[cr.kind], 0, -h - 4 + Math.sin(T * 5) * 2, 18, "#fff6c8");
+    c.restore();
+  });
+}
+
+const PROJ: Record<Shot["kind"], { src?: string; w: number; head: number }> = {
+  arrow: { src: PROJ_ARROW, w: 40, head: 0.8 },
+  bolt: { src: PROJ_ARROW, w: 40, head: 0.8 },
+  fire: { src: PROJ_FIRE, w: 46, head: 0.74 },
+  ice: { src: PROJ_ICE, w: 40, head: 0.7 },
+  dark: { src: PROJ_DARK, w: 44, head: 0.76 },
+};
+
+function drawShot(c: C2D, v: View, s: Shot, T: number) {
+  const k = Math.min(1, s.t / s.dur);
+  const arc = s.kind === "arrow" || s.kind === "bolt" ? 30 : 16;
+  const pos = (p: number) => ({
+    x: toScreenX(v, s.x0 + (s.x1 - s.x0) * p),
+    y: toScreenY(v, s.y0 + (s.y1 - s.y0) * p) - Math.sin(p * Math.PI) * arc * v.s,
+  });
+  const p = pos(k);
+  const d = PROJ[s.kind];
+  const im = ready(d.src);
+  if (!im) return;
+  const w = d.w * v.s;
+  const h = (w * im.naturalHeight) / im.naturalWidth; // rasio asli, tidak gepeng
+  const orb = s.kind !== "arrow" && s.kind !== "bolt";
+  if (orb) glow(c, p.x, p.y, 20 * v.s, SHOT_GLOW[s.kind], 0.7);
+  for (let i = 3; i >= 0; i--) {
+    const pk = k - i * 0.07;
+    if (pk < 0) continue;
+    const a = pos(pk);
+    const b = pos(pk + 0.02);
+    c.save();
+    c.translate(a.x, a.y);
+    // sudut mengikuti lengkung lintasan
+    c.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+    c.globalAlpha = i ? 0.28 - i * 0.07 : 1;
+    const flicker = orb && !i ? 1 + Math.sin(T * 45) * 0.06 : 1;
+    c.drawImage(im, -w * d.head, (-h * flicker) / 2, w, h * flicker);
+    c.restore();
   }
-  c.font = '22px "Lilita One", sans-serif';
-  c.textAlign = "center";
-  c.lineWidth = 4;
-  c.strokeStyle = "#241810";
-  c.strokeText(CRATE_ICON[cr.kind], cr.x, y - 10 + bob);
-  c.fillStyle = "#fff6c8";
-  c.fillText(CRATE_ICON[cr.kind], cr.x, y - 10 + bob);
+  c.globalAlpha = 1;
+}
+
+/** Meteor jatuh makin cepat, ekor selalu di belakang arah geraknya. */
+function drawMeteor(c: C2D, v: View, x: number, y: number, side: number, k: number, T: number) {
+  const im = ready(FX_METEOR);
+  if (!im) return;
+  const tx = toScreenX(v, x);
+  const ty = toScreenY(v, y) - 10 * v.s;
+  const dy = Math.min(400 * v.s, ty + 20); // di arena kecil, mulai tepat di tepi atas
+  const dx = side * dy * 0.42;
+  const left = 1 - Math.pow(k, 1.7);
+  const px = tx - dx * left;
+  const py = ty - dy * left;
+  const len = Math.hypot(dx, dy);
+  const ux = dx / len;
+  const uy = dy / len;
+  // asap & bara di belakang
+  for (let i = 1; i <= 9; i++) {
+    const back = i * 13 * v.s;
+    const wob = Math.sin(T * 30 + i * 2.1) * i * 0.9 * v.s;
+    glow(c, px - ux * back - uy * wob, py - uy * back + ux * wob, (22 - i * 1.8) * v.s, i < 4 ? "#ffb02e" : "#c8381a", 0.75 - i * 0.07);
+  }
+  glow(c, px, py, 52 * v.s, "#ff7a1f", 0.7);
+  const d = 104 * v.s;
+  c.save();
+  c.translate(px, py);
+  // pada gambar asli kepala meteor mengarah ke kiri-bawah (135°)
+  c.rotate(Math.atan2(dy, dx) - Math.PI * 0.75);
+  const f = 1 + Math.sin(T * 38) * 0.035;
+  c.scale(f, f);
+  c.drawImage(im, -d * 0.29, -d * 0.69, d, d);
+  c.restore();
+}
+
+function drawFreezeCast(c: C2D, v: View, x: number, y: number, radius: number, k: number) {
+  const im = ready(FX_FREEZE);
+  if (!im) return;
+  const px = toScreenX(v, x);
+  const py = toScreenY(v, y) - 30 * v.s - (1 - k) * 60 * v.s;
+  const sz = radius * v.s * (0.5 + k * 0.9);
+  glow(c, px, py, sz * 0.7, "#8fe3ff", k * 0.8);
+  c.save();
+  c.translate(px, py);
+  c.rotate(k * Math.PI);
+  c.globalAlpha = Math.min(1, k * 2.5);
+  c.drawImage(im, -sz / 2, -sz / 2, sz, sz);
+  c.restore();
+}
+
+/** Bekas gosong / lapisan es di tanah. */
+function drawBoomGround(c: C2D, v: View, b: Boom) {
+  const x = toScreenX(v, b.x);
+  const y = toScreenY(v, b.y);
+  const rx = b.r * v.kx * 0.8;
+  const ry = b.r * v.s * 0.3;
+  if (b.kind === "fire") {
+    c.globalAlpha = Math.max(0, 0.5 * Math.min(1, (2.2 - b.t) / 0.8));
+    c.fillStyle = "#2b160c";
+    ellipse(c, x, y, rx, ry);
+    c.fill();
+    c.globalAlpha = 1;
+    glow(c, x, y, rx * 0.7, "#ff6a1f", 0.7 - b.t);
+  } else {
+    c.globalAlpha = Math.max(0, 0.6 * (1 - b.t / 0.9));
+    c.fillStyle = "#cdf3ff";
+    ellipse(c, x, y, rx * Math.min(1, b.t * 7), ry * Math.min(1, b.t * 7));
+    c.fill();
+    c.globalAlpha = 1;
+  }
+}
+
+function drawBoomAir(c: C2D, v: View, b: Boom) {
+  const x = toScreenX(v, b.x);
+  const y = toScreenY(v, b.y) - 18 * v.s;
+  const r = b.r * v.s;
+  if (b.kind === "fire") {
+    if (b.t > 0.9) return;
+    const grow = 1 - Math.pow(1 - Math.min(1, b.t / 0.3), 3);
+    glow(c, x, y, r * (0.5 + grow), "#fff3b0", 1 - b.t / 0.22);
+    // gumpalan api lalu asap, pola tetap agar tidak berkedip
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4;
+      const d = r * grow * (0.3 + (i % 3) * 0.25);
+      const px = x + Math.cos(a) * d * 1.3;
+      const py = y + Math.sin(a) * d * 0.6 - b.t * 34 * v.s;
+      const sz = r * (0.28 + (i % 2) * 0.12) * (0.6 + grow * 0.6) * Math.max(0, 1 - b.t / 0.9);
+      c.globalAlpha = Math.max(0, 0.55 - b.t * 0.6);
+      c.fillStyle = "#4a3028";
+      ellipse(c, px, py - 6 * v.s, sz, sz);
+      c.fill();
+      c.globalAlpha = 1;
+      glow(c, px, py, sz * 1.5, i % 2 ? "#ff7a1f" : "#ffb83a", 1 - b.t / 0.45);
+    }
+  } else {
+    const k = b.t / 0.9;
+    glow(c, x, y, r * 1.2, "#bdefff", 0.8 - b.t * 3);
+    const im = ready(FX_FREEZE);
+    if (im && b.t < 0.45) {
+      const sz = r * (1.4 + b.t * 1.8);
+      c.save();
+      c.translate(x, y);
+      c.rotate(b.t);
+      c.globalAlpha = 1 - b.t / 0.45;
+      c.drawImage(im, -sz / 2, -sz / 2, sz, sz);
+      c.restore();
+    }
+    c.globalAlpha = Math.max(0, 1 - k);
+    c.fillStyle = "#e4fbff";
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const d = r * (0.35 + Math.min(1, b.t * 4) * 0.9);
+      c.save();
+      c.translate(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.5);
+      c.rotate(a);
+      c.beginPath();
+      c.moveTo(9 * v.s, 0);
+      c.lineTo(0, 3 * v.s);
+      c.lineTo(-5 * v.s, 0);
+      c.lineTo(0, -3 * v.s);
+      c.fill();
+      c.restore();
+    }
+    c.globalAlpha = 1;
+  }
 }
 
 export interface Aim {
@@ -360,159 +636,144 @@ export interface Aim {
   only: Lane | null; // tutorial: hanya satu jalur yang boleh
 }
 
-export function draw(c: CanvasRenderingContext2D, m: Match, fx: Fx, aim: Aim, T: number) {
+function drawBackground(c: C2D, v: View) {
+  const bg = ready(v.wide || v.demo ? BG_WIDE : BG);
+  if (!bg) return;
+  if (v.demo) {
+    // potong jalan di tengah gambar lanskap
+    const sh = bg.naturalHeight * 0.6;
+    const sw = Math.min(bg.naturalWidth, (sh * v.W) / v.H);
+    const roadY = v.cy - 48 * v.ky - v.H * 0.06; // sedikit di atas telapak kaki
+    c.drawImage(bg, (bg.naturalWidth - sw) / 2, bg.naturalHeight * 0.5 - (roadY / v.H) * sh, sw, sh, 0, 0, v.W, v.H);
+  } else if (v.wide) {
+    const k = Math.max((v.W + 16) / bg.naturalWidth, (v.H + 16) / bg.naturalHeight);
+    const w = bg.naturalWidth * k;
+    const h = bg.naturalHeight * k;
+    c.drawImage(bg, (v.W - w) / 2, 357 - h * 0.5, w, h);
+  } else c.drawImage(bg, -6, -6, 462, 812);
+}
+
+export function draw(c: C2D, m: Match, fx: Fx, aim: Aim, T: number, v: View) {
   c.save();
-  const bg = img(BG);
-  if (fx.shake > 0) c.translate((Math.random() - 0.5) * fx.shake, (Math.random() - 0.5) * fx.shake);
-  if (bg.complete) c.drawImage(bg, -6, -6, 462, 812);
+  if (fx.shake > 0) c.translate(Math.sin(T * 71) * fx.shake * 0.5, Math.cos(T * 53) * fx.shake * 0.4);
+  drawBackground(c, v);
   const tintCol = chapterInfo(m.opp.chapter).tint;
-  if (tintCol) {
+  if (tintCol && !v.demo) {
     c.fillStyle = tintCol;
-    c.fillRect(-6, -6, 462, 812);
+    c.fillRect(-8, -8, v.W + 16, v.H + 16);
   }
   if (m.opp.modifier.id === "fury") {
     c.fillStyle = "rgba(130,20,30,.2)";
-    c.fillRect(-6, -6, 462, 812);
+    c.fillRect(-8, -8, v.W + 16, v.H + 16);
   }
+  const X = (x: number) => toScreenX(v, x);
+  const Y = (y: number) => toScreenY(v, y);
 
-  // pembatas dua jalur
-  c.strokeStyle = "rgba(120,82,42,.55)";
-  c.lineWidth = 4;
-  c.setLineDash([3, 14]);
-  c.lineCap = "round";
-  c.beginPath();
-  c.moveTo(108, 405);
-  c.lineTo(172, 405);
-  c.moveTo(278, 405);
-  c.lineTo(342, 405);
-  c.stroke();
-  c.setLineDash([]);
+  if (!v.demo) {
+    // pembatas dua jalur
+    c.strokeStyle = "rgba(120,82,42,.5)";
+    c.lineWidth = 4;
+    c.setLineDash([3, 14]);
+    c.lineCap = "round";
+    c.beginPath();
+    for (const [a, b] of [[108, 188], [262, 342]]) {
+      c.moveTo(X(a), Y(405));
+      c.lineTo(X(b), Y(405));
+    }
+    c.stroke();
+    c.setLineDash([]);
+  }
 
   if (aim.active) {
     for (const lane of [0, 1] as Lane[]) {
       if (aim.only !== null && aim.only !== lane) continue;
       const on = aim.lane === lane;
-      const y = LANE_Y[lane] - 52;
-      c.fillStyle = on ? "rgba(255,240,170,.38)" : `rgba(255,255,255,${0.13 + Math.sin(T * 6) * 0.05})`;
-      c.strokeStyle = on ? "#ffe27a" : "rgba(255,255,255,.75)";
+      const y = Y(LANE_Y[lane] - 52);
+      c.fillStyle = on ? "rgba(255,240,170,.34)" : `rgba(255,255,255,${0.11 + Math.sin(T * 4) * 0.04})`;
+      c.strokeStyle = on ? "#ffe27a" : "rgba(255,255,255,.65)";
       c.lineWidth = on ? 3.5 : 2;
+      c.setLineDash(on ? [] : [10, 8]);
       c.beginPath();
-      c.roundRect(aim.spellRadius ? 68 : 92, y, aim.spellRadius ? 314 : 128, 76, 14);
+      const from = aim.spellRadius ? 68 : 92;
+      const to = aim.spellRadius ? 382 : 220;
+      c.roundRect(X(from), y, X(to) - X(from), 76 * v.ky * (v.wide ? 0.9 : 1), 14);
       c.fill();
       c.stroke();
+      c.setLineDash([]);
     }
     if (aim.spellRadius && aim.lane !== null) {
       c.fillStyle = "rgba(255,90,40,.25)";
       c.strokeStyle = "#fff2c0";
       c.lineWidth = 2.5;
-      ellipse(c, aim.x, LANE_Y[aim.lane] - 8, aim.spellRadius, 30);
+      ellipse(c, X(aim.x), Y(LANE_Y[aim.lane] - 8), aim.spellRadius * v.kx, 30 * v.s);
       c.fill();
       c.stroke();
     }
   }
 
-  drawMine(c, 1, m.me.miners, T);
-  drawMine(c, -1, m.foe.miners, T);
+  if (!v.demo) {
+    drawMine(c, v, 1, m.me.miners, T);
+    drawMine(c, v, -1, m.foe.miners, T);
+  }
 
   if (m.stance !== "charge") {
-    const line = m.stance === "hold" ? HOLD_X + 14 : BACK_X + 24;
+    const line = X(m.stance === "hold" ? HOLD_X + 14 : BACK_X + 24);
     c.strokeStyle = "#2f86e0";
     c.lineWidth = 3;
     c.setLineDash([8, 7]);
     c.beginPath();
-    c.moveTo(line, 318);
-    c.lineTo(line, 482);
+    c.moveTo(line, Y(318));
+    c.lineTo(line, Y(482));
     c.stroke();
     c.setLineDash([]);
   }
 
+  for (const b of fx.booms) drawBoomGround(c, v, b);
   for (const sp of m.spells) {
     const s = CARDS[sp.card].spell!;
-    const y = LANE_Y[sp.lane];
-    const k = sp.t / sp.dur;
-    c.strokeStyle = sp.side === 1 ? "#fff2c0" : "#ff3d2e";
+    const k = Math.min(1, sp.t / sp.dur);
+    const x = X(sp.x);
+    const y = Y(LANE_Y[sp.lane] - 6);
+    const col = sp.side === 1 ? "#fff2c0" : "#ff3d2e";
+    c.strokeStyle = col;
     c.lineWidth = 3;
-    ellipse(c, sp.x, y - 6, s.radius * (1.25 - k * 0.25), 28);
+    c.setLineDash([12, 8]);
+    c.lineDashOffset = -T * 40;
+    ellipse(c, x, y, s.radius * v.kx * (1.2 - k * 0.2), 28 * v.s);
     c.stroke();
+    c.setLineDash([]);
     if (s.kind === "meteor") {
-      const mx = sp.x - sp.side * (1 - k) * 130;
-      const my = y - 10 - (1 - k) * 330;
-      const mim = FX_METEOR ? img(FX_METEOR) : null;
-      if (mim && mim.complete && mim.naturalWidth) {
-        c.save();
-        c.translate(mx, my);
-        if (sp.side === -1) c.scale(-1, 1);
-        c.drawImage(mim, -36, -36, 72, 72);
-        c.restore();
-      } else {
-        for (let i = 4; i >= 0; i--) {
-          c.fillStyle = ["#6b3a26", "#e8481f", "#ff7b25", "#ffae32", "#ffd75a"][i];
-          ellipse(c, mx - sp.side * i * 7, my - i * 17, 17 - i * 2.4, 17 - i * 2.4);
-          c.fill();
-        }
-      }
-    } else if (s.kind === "freeze" && FX_FREEZE) {
-      const fim = img(FX_FREEZE);
-      if (fim.complete && fim.naturalWidth) {
-        c.save();
-        c.globalAlpha = Math.max(0.25, 1 - k * 0.65);
-        const sz = 52 + k * 42;
-        c.drawImage(fim, sp.x - sz / 2, y - 18 - sz / 2, sz, sz);
-        c.restore();
-      }
+      c.fillStyle = `rgba(40,16,8,${0.15 + k * 0.35})`;
+      ellipse(c, x, y, s.radius * v.kx * 0.7 * k, 20 * v.s * k);
+      c.fill();
     }
   }
 
-  drawCastle(c, 1, m.me.hp / m.me.max, fx.flash.me);
-  drawCastle(c, -1, m.foe.hp / m.foe.max, fx.flash.foe);
-  const sorted = [...m.units].sort((a, b) => unitY(a) - unitY(b));
-  for (const u of sorted) if (u.lane === 0) drawUnit(c, u, T);
-  if (m.opp.feats.altar) drawAltar(c, m, T);
-  for (const u of sorted) if (u.lane === 1) drawUnit(c, u, T);
-  for (const cr of m.crates) drawCrate(c, cr, T);
+  if (!v.demo) {
+    drawCastle(c, v, 1, m.me.hp / m.me.max, fx.flash.me, T);
+    drawCastle(c, v, -1, m.foe.hp / m.foe.max, fx.flash.foe, T);
+  } else if (m.units.some((u) => u.side === 1 && u.s.siege)) {
+    drawCastle(c, v, -1, m.foe.hp / m.foe.max, fx.flash.foe, T);
+  }
 
-  for (const s of m.shots) {
-    const k = s.t / s.dur;
-    const x = s.x0 + (s.x1 - s.x0) * k;
-    const y = s.y0 + (s.y1 - s.y0) * k - Math.sin(k * Math.PI) * 20;
-    const a = Math.atan2(s.y1 - s.y0, s.x1 - s.x0);
-    if (s.kind === "arrow" || s.kind === "bolt") {
-      const aimImg = PROJ_ARROW ? img(PROJ_ARROW) : null;
-      c.save();
-      c.translate(x, y);
-      c.rotate(a);
-      if (aimImg && aimImg.complete && aimImg.naturalWidth) {
-        c.drawImage(aimImg, -16, -7, 32, 14);
-      } else {
-        c.fillStyle = "#3b2414";
-        c.fillRect(-11, -1.5, 17, 3);
-        c.fillStyle = s.side === 1 ? "#cfeaff" : "#ffb0a0";
-        c.beginPath();
-        c.moveTo(11, 0);
-        c.lineTo(4, -4.5);
-        c.lineTo(4, 4.5);
-        c.fill();
-      }
-      c.restore();
-    } else {
-      const psrc = s.kind === "fire" ? PROJ_FIRE : s.kind === "ice" ? PROJ_ICE : PROJ_DARK;
-      const pim = psrc ? img(psrc) : null;
-      if (pim && pim.complete && pim.naturalWidth) {
-        c.save();
-        c.translate(x, y);
-        c.rotate(a);
-        c.drawImage(pim, -14, -14, 28, 28);
-        c.restore();
-      } else {
-        const cols = s.kind === "fire" ? ["#e8481f", "#ffc53a"] : s.kind === "ice" ? ["#2f9fd8", "#d5f6ff"] : ["#6c35b8", "#d9b3ff"];
-        c.fillStyle = cols[0];
-        ellipse(c, x, y, 8, 8);
-        c.fill();
-        c.fillStyle = cols[1];
-        ellipse(c, x, y, 4, 4);
-        c.fill();
-      }
-    }
+  const sorted = [...m.units].sort((a, b) => unitY(a) - unitY(b));
+  for (const lane of [0, 1] as Lane[]) {
+    for (const g of fx.ghosts) if (g.lane === lane) at(c, v, g.x, g.y, () => drawGhost(c, g));
+    for (const u of sorted) if (u.lane === lane) at(c, v, u.x, unitY(u), () => drawUnit(c, u, T));
+    if (lane === 0 && m.opp.feats.altar) drawAltar(c, v, m, T);
+  }
+  for (const cr of m.crates) drawCrate(c, v, cr, T);
+
+  for (const s of m.shots) drawShot(c, v, s, T);
+  for (const sp of m.spells) {
+    const k = Math.min(1, sp.t / sp.dur);
+    if (CARDS[sp.card].spell!.kind === "meteor") drawMeteor(c, v, sp.x, LANE_Y[sp.lane], sp.side, k, T);
+    else drawFreezeCast(c, v, sp.x, LANE_Y[sp.lane], CARDS[sp.card].spell!.radius, k);
+  }
+  for (const b of fx.booms) drawBoomAir(c, v, b);
+  for (const f of fx.flashes) {
+    const k = f.t / 0.18;
+    glow(c, X(f.x), Y(f.y), (10 + k * 18) * v.s, f.col, 1 - k);
   }
 
   for (const r of fx.rings) {
@@ -520,28 +781,19 @@ export function draw(c: CanvasRenderingContext2D, m: Match, fx: Fx, aim: Aim, T:
     c.globalAlpha = 1 - k;
     c.strokeStyle = r.col;
     c.lineWidth = 5 * (1 - k) + 1;
-    ellipse(c, r.x, r.y, r.r * (0.4 + k * 0.8), r.r * (0.18 + k * 0.32));
+    ellipse(c, X(r.x), Y(r.y), r.r * v.s * (0.4 + k * 0.8), r.r * v.s * (0.18 + k * 0.32));
     c.stroke();
   }
-  c.globalAlpha = 1;
   for (const p of fx.parts) {
     c.globalAlpha = 1 - p.t / p.max;
     c.fillStyle = p.col;
-    ellipse(c, p.x, p.y, p.r, p.r);
+    ellipse(c, X(p.x), Y(p.y), p.r * v.s, p.r * v.s);
     c.fill();
   }
-  c.globalAlpha = 1;
-
-  c.textAlign = "center";
-  c.lineJoin = "round";
   for (const t of fx.texts) {
-    c.globalAlpha = t.t > 0.45 ? (0.7 - t.t) * 4 : 1;
-    c.font = `${t.size}px "Lilita One", sans-serif`;
-    c.lineWidth = 4;
-    c.strokeStyle = "#2a1a10";
-    c.strokeText(t.text, t.x, t.y);
-    c.fillStyle = t.col;
-    c.fillText(t.text, t.x, t.y);
+    c.globalAlpha = t.t > 0.45 ? Math.max(0, (0.7 - t.t) * 4) : 1;
+    const punch = t.t >= 0 && t.t < 0.12 ? 1 + (1 - t.t / 0.12) * 0.4 : 1;
+    outlined(c, t.text, X(t.x), Y(t.y), t.size * v.s * 0.95 * punch, t.col);
   }
   c.globalAlpha = 1;
 
@@ -550,32 +802,30 @@ export function draw(c: CanvasRenderingContext2D, m: Match, fx: Fx, aim: Aim, T:
     c.globalAlpha = 1 - k;
     c.strokeStyle = fx.roarCol;
     c.lineWidth = 14 * (1 - k) + 2;
-    ellipse(c, CASTLE_X[1], 420, k * 440, k * 200);
+    ellipse(c, X(CASTLE_X[1]), Y(420), k * v.W, k * v.W * 0.4);
     c.stroke();
     c.globalAlpha = (1 - k) * 0.2;
     c.fillStyle = fx.roarCol;
-    c.fillRect(-6, -6, 462, 812);
+    c.fillRect(-8, -8, v.W + 16, v.H + 16);
     c.globalAlpha = 1;
   }
 
   // peringatan: lawan sedang memanggil pasukan
   for (const w of fx.warns) {
-    const y = LANE_Y[w.lane] - 30;
-    const pulse = 1 + Math.sin(T * 18) * 0.08;
-    c.save();
-    c.translate(352, y);
-    c.scale(pulse, pulse);
-    c.fillStyle = "#c92f24";
-    c.strokeStyle = "#2a1a10";
-    c.lineWidth = 3;
-    ellipse(c, 0, 0, 27, 27);
-    c.fill();
-    c.stroke();
-    ellipse(c, 0, 0, 23, 23);
-    c.clip();
-    const s = img(SHEETS[CARDS[w.card].unit!.sprite]);
-    if (s.complete) c.drawImage(s, 20, 8, 90, 90, -25, -25, 50, 50);
-    c.restore();
+    const s = ready(SHEETS[CARDS[w.card].unit!.sprite]);
+    at(c, v, 352, LANE_Y[w.lane] - 30, () => {
+      const pulse = 1 + Math.sin(T * 14) * 0.08;
+      c.scale(pulse, pulse);
+      c.fillStyle = "#b0281e";
+      c.strokeStyle = "#24150c";
+      c.lineWidth = 3;
+      ellipse(c, 0, 0, 27, 27);
+      c.fill();
+      c.stroke();
+      ellipse(c, 0, 0, 23, 23);
+      c.clip();
+      if (s) c.drawImage(s, 20, 8, 90, 90, -25, -25, 50, 50);
+    });
   }
   c.restore();
 }

@@ -1,8 +1,10 @@
-import { useState } from "react";
-import { CARDS, MAX_CARD_LEVEL, RARITY, cardPower, copiesNeeded, rarityOf, upgradeCost, type CardId } from "../game/data";
+import { useEffect, useState } from "react";
+import { CARDS, MAX_CARD_LEVEL, PLAYER_CARDS, RARITY, UNLOCK_AT, cardPower, copiesNeeded, rarityOf, upgradeCost, type CardId } from "../game/data";
 import { cardCopies, cardLevel, isUnlocked, upgradeCard, type Save } from "../game/save";
 import { sfx } from "../game/audio";
-import { AnimSprite, CardFace, CopyBar, Icon, Portrait } from "./bits";
+import { CardFace, CopyBar, Cost, Icon, type IconName } from "./bits";
+import DemoArena from "./DemoArena";
+import { useStage } from "./stage";
 
 interface Props {
   id: CardId;
@@ -10,31 +12,54 @@ interface Props {
   onChange: (s: Save) => void;
   onClose: () => void;
   onUse: (id: CardId) => void;
+  onOpen: (id: CardId) => void;
 }
 
-interface Stat { label: string; base: number; max: number; scales: boolean; suffix?: string }
+interface Stat { label: string; icon: IconName; base: number; max: number; scales: boolean; show?: (v: number) => string; fill?: (v: number) => number }
 
 function statsOf(id: CardId): Stat[] {
   const { unit: u, spell: s } = CARDS[id];
   if (s) {
     return [
-      { label: "Damage", base: s.dmg, max: 420, scales: true },
-      { label: "Radius", base: s.radius, max: 100, scales: false },
-      ...(s.freeze ? [{ label: "Lama beku", base: s.freeze, max: 6, scales: false, suffix: " dtk" }] : []),
+      { label: "Serangan", icon: "sword", base: s.dmg, max: 320, scales: true },
+      { label: "Luas area", icon: "map", base: s.radius, max: 80, scales: false },
+      ...(s.freeze ? [{ label: "Lama beku", icon: "lock" as const, base: s.freeze, max: 5, scales: false, show: (v: number) => `${v} dtk` }] : []),
     ];
   }
   if (!u) return [];
   return [
-    { label: u.count > 1 ? `HP (x${u.count})` : "HP", base: u.hp, max: 1800, scales: true },
-    ...(u.dmg ? [{ label: "Damage", base: u.dmg, max: 260, scales: true }] : []),
-    ...(u.explode ? [{ label: "Ledakan", base: u.explode.dmg, max: 420, scales: true }] : []),
-    ...(u.heal ? [{ label: "Pemulihan", base: u.heal.amount, max: 110, scales: true }] : []),
-    { label: "Jangkauan", base: u.range, max: 120, scales: false },
-    { label: "Kecepatan", base: u.speed, max: 45, scales: false },
+    { label: u.count > 1 ? `Nyawa ×${u.count}` : "Nyawa", icon: "shield", base: u.hp, max: 1100, scales: true },
+    ...(u.dmg ? [{ label: "Serangan", icon: "sword" as const, base: u.dmg, max: 160, scales: true }] : []),
+    ...(u.explode ? [{ label: "Ledakan", icon: "sword" as const, base: u.explode.dmg, max: 320, scales: true }] : []),
+    ...(u.heal ? [{ label: "Pemulihan", icon: "up" as const, base: u.heal.amount, max: 80, scales: true }] : []),
+    ...(u.dmg ? [{ label: "Jeda serang", icon: "pause" as const, base: u.cd, max: 1, scales: false, show: (v: number) => `${v.toFixed(2).replace(".", ",")} dtk`, fill: (v: number) => 0.8 / v }] : []),
+    { label: "Jangkauan", icon: "map", base: u.range, max: 110, scales: false },
+    { label: "Laju", icon: "right", base: u.speed, max: 42, scales: false },
   ];
 }
 
-export default function CardDetail({ id, save, onChange, onClose, onUse }: Props) {
+/** Kemampuan khusus, dijelaskan dengan bahasa sederhana. */
+function powersOf(id: CardId): [string, string][] {
+  const { unit: u, spell: s } = CARDS[id];
+  if (s) return s.freeze ? [["Membekukan", `Lawan di area diam ${s.freeze} detik`]] : [["Hujan batu api", "Menghantam area, juga menggores benteng"]];
+  if (!u) return [];
+  const out: [string, string][] = [];
+  if (u.count > 1) out.push([`Regu ${u.count}`, "Mengeroyok satu sasaran bersama"]);
+  if (u.flying) out.push(["Terbang", "Petarung darat jarak dekat tak bisa menyentuhnya"]);
+  if (u.ranged) out.push(["Jarak jauh", "Menembak dari belakang barisan"]);
+  if (u.splash) out.push(["Serangan area", "Mengenai musuh di sekitar sasaran"]);
+  if (u.slow) out.push(["Pelambat", `Musuh melambat ${u.slow} detik`]);
+  if (u.explode) out.push(["Meledak", "Sekali pakai, ledakan besar saat sampai"]);
+  if (u.heal) out.push(["Tabib", `Menyembuhkan kawan tiap ${u.heal.every} detik`]);
+  if (u.armor) out.push(["Perisai", `Menahan ${u.armor * 100}% damage tembakan`]);
+  if (u.charge) out.push(["Seruduk", `Lari kencang, hantaman pertama ${u.charge}×`]);
+  if (u.siege) out.push(["Pendobrak", "Mengabaikan pasukan, hanya incar benteng"]);
+  if (!out.length) out.push(["Petarung", "Maju dan menebas musuh terdekat"]);
+  return out;
+}
+
+export default function CardDetail({ id, save, onChange, onClose, onUse, onOpen }: Props) {
+  const { w, wide } = useStage();
   const [preview, setPreview] = useState(false);
   const [burst, setBurst] = useState(0);
   const card = CARDS[id];
@@ -47,6 +72,22 @@ export default function CardDetail({ id, save, onChange, onClose, onUse }: Props
   const cost = upgradeCost(lvl);
   const need = copiesNeeded(lvl);
   const lack = have < need ? `Kurang ${need - have} salinan kartu` : save.gold < cost ? `Kurang ${cost - save.gold} emas` : "";
+
+  const sibling = (d: number) => PLAYER_CARDS[(PLAYER_CARDS.indexOf(id) + d + PLAYER_CARDS.length) % PLAYER_CARDS.length];
+  const go = (d: number) => {
+    sfx("click");
+    onOpen(sibling(d));
+  };
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowLeft") go(-1);
+      else if (e.key === "ArrowRight") go(1);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
 
   const upgrade = () => {
     // ketukan 1: tunjukkan apa yang bertambah. ketukan 2: upgrade sungguhan.
@@ -62,95 +103,150 @@ export default function CardDetail({ id, save, onChange, onClose, onUse }: Props
     setBurst((b) => b + 1);
   };
 
-  return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-ink/70 p-3" onClick={onClose}>
-      <div className="panel pop relative w-full overflow-hidden p-3" onClick={(e) => e.stopPropagation()}>
-        <button onClick={onClose} aria-label="Tutup" className="btn btn-red absolute right-2 top-2 z-10 h-9 w-9 !rounded-lg text-lg">✕</button>
-        <div className="flex items-center gap-2 pr-10">
-          <h3 className="font-display text-2xl leading-none">{card.name}</h3>
-          <span className="rounded-md border-2 border-ink px-1.5 font-display text-[13px] text-white" style={{ background: rarity.color }}>{rarity.name}</span>
+  const panelW = 420;
+  const demoW = wide ? w - panelW - 60 : 430;
+  const demoH = wide ? 470 : 236;
+
+  const header = (
+    <header className="flex shrink-0 items-center gap-2.5 text-[#fff1cc]">
+      <button onClick={onClose} aria-label="Kembali" title="Kembali (Esc)" className="btn btn-night flex h-10 w-11 items-center justify-center">
+        <Icon name="left" />
+      </button>
+      <Cost value={card.cost} size={wide ? 40 : 32} />
+      <div className="min-w-0 flex-1">
+        <h3 className={`truncate font-display font-extrabold leading-none ${wide ? "text-4xl" : "text-[28px]"}`}>{card.name}</h3>
+        <div className="mt-0.5 flex items-center gap-1.5 text-[13px]">
+          <span className="rounded-[4px] px-1.5 text-white" style={{ background: rarity.color }}>{rarity.name}</span>
+          <span className="truncate text-[#c9d0ea]">{card.role}</span>
         </div>
-        <div className="mt-0.5 text-[13px]">{card.role} · {card.cost} kristal</div>
-
-        <div className="mt-2 flex gap-2">
-          <div className="relative flex h-[132px] flex-1 items-center justify-center overflow-hidden rounded-xl border-[3px] border-ink" style={{ background: `radial-gradient(circle at 50% 45%, ${rarity.light}, ${rarity.color})` }}>
-            <div className="relative">
-              {card.unit ? <AnimSprite icon={card.unit.sprite} size={124} attack={preview} /> : <Portrait icon={card.icon} size={104} />}
-            </div>
-          </div>
-          <div className="flex w-[108px] flex-col justify-between">
-            <div className={`rounded-xl border-[3px] py-1 text-center font-display ${preview ? "border-[#2f8f1b] bg-[#e1f7c8]" : "border-ink bg-parch-light"}`}>
-              <div className="text-[11px]">LEVEL</div>
-              <div className="text-2xl leading-none">
-                {lvl}
-                {preview && !maxed && <span className="text-[#2f8f1b]"> → {lvl + 1}</span>}
-              </div>
-            </div>
-            {unlocked && <CopyBar have={have} level={lvl} />}
-            <div className="text-[11px] leading-tight">
-              <div><b className="text-[#2f8f1b]">Kuat:</b> {card.good}</div>
-              <div><b className="text-blood">Lemah:</b> {card.bad}</div>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-2 space-y-1">
-          {statsOf(id).map((st) => {
-            const now = st.scales ? Math.round(st.base * cardPower(lvl)) : st.base;
-            const next = st.scales && !maxed ? Math.round(st.base * cardPower(lvl + 1)) : now;
-            const gain = next - now;
-            return (
-              <div key={st.label} className={`flex items-center gap-2 rounded-lg border-2 px-2 py-0.5 text-[13px] ${preview && gain ? "border-[#2f8f1b] bg-[#e1f7c8]" : "border-ink/40 bg-parch-light"}`}>
-                <span className="w-[76px] shrink-0">{st.label}</span>
-                <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-[#3a2c1e]">
-                  {preview && gain > 0 && <div className="absolute inset-y-0 left-0 bg-[#5ac43b]" style={{ width: `${Math.min(100, (next / st.max) * 100 + 4)}%` }} />}
-                  <div className="absolute inset-y-0 left-0 bg-[#35a7ee]" style={{ width: `${Math.min(100, (now / st.max) * 100)}%` }} />
-                </div>
-                <span className="w-[86px] shrink-0 text-right font-display">
-                  {now}{st.suffix}
-                  {preview && gain > 0 && <span className="text-[#2f8f1b]"> +{gain}</span>}
-                </span>
-              </div>
-            );
-          })}
-          {preview && !maxed && inDeck && (
-            <div className="rounded-lg border-2 border-[#2f8f1b] bg-[#e1f7c8] px-2 py-0.5 text-center text-[13px]">
-              HP bentengmu juga naik <b className="text-[#2f8f1b]">+{Math.round(180 / save.deck.length)}</b>
-            </div>
-          )}
-        </div>
-
-        {!unlocked ? (
-          <div className="mt-3 rounded-xl border-2 border-ink bg-wood-dark py-2 text-center font-display text-white">Terbuka setelah menang di babak berikutnya</div>
-        ) : (
-          <>
-            {preview && lack && !maxed && <div className="mt-2 text-center font-display text-blood">{lack}. Menangkan babak & buka peti!</div>}
-            <div className="mt-3 flex gap-2 pb-1">
-              {!inDeck && (
-                <button onClick={() => onUse(id)} className="btn btn-blue px-4 py-2 text-xl">Pakai</button>
-              )}
-              <button
-                onClick={upgrade}
-                disabled={maxed || (preview && !!lack)}
-                className={`btn flex flex-1 flex-col items-center justify-center py-1.5 leading-tight ${preview ? "btn-green shine" : ""}`}
-              >
-                <span className="flex items-center gap-1.5 text-xl">
-                  {maxed ? "Level maksimal" : preview ? "Ketuk lagi: UPGRADE!" : <><Icon name="up" /> Tingkatkan</>}
-                </span>
-                {!maxed && <span className="flex items-center gap-1 text-sm"><Icon name="coin" size={16} /> {cost}</span>}
-              </button>
-              {preview && <button onClick={() => setPreview(false)} className="btn btn-parch px-3 text-base">Batal</button>}
-            </div>
-          </>
-        )}
-
-        {burst > 0 && (
-          <div key={burst} className="banner pointer-events-none absolute inset-x-0 top-[70px] flex flex-col items-center">
-            <CardFace id={id} w={110} level={lvl} elite />
-            <div className="outline-text mt-2 font-display text-4xl !text-gold">NAIK LEVEL!</div>
-          </div>
-        )}
       </div>
+      <div className="num rounded-md border-2 border-ink bg-[#202a4a] px-2.5 py-1 text-lg leading-none text-[#ffe39a] shadow-[inset_0_0_0_1px_#b98a35]">
+        Lv {lvl}{preview && !maxed && <span className="text-[#8dfa7a]"> → {lvl + 1}</span>}
+      </div>
+      <div className="flex gap-1">
+        <button onClick={() => go(-1)} aria-label="Kartu sebelumnya" className="btn btn-night flex h-10 w-9 items-center justify-center"><Icon name="left" size={14} /></button>
+        <button onClick={() => go(1)} aria-label="Kartu berikutnya" className="btn btn-night flex h-10 w-9 items-center justify-center"><Icon name="right" size={14} /></button>
+      </div>
+    </header>
+  );
+
+  const matchup = card.good && (
+    <div className="grid shrink-0 grid-cols-2 gap-2">
+      <div className="rounded-lg border-2 border-ink bg-[#dcefc0] px-2.5 py-1.5 leading-tight">
+        <div className="flex items-center gap-1 font-display text-[17px] font-extrabold text-[#2c6b17]"><Icon name="up" size={18} /> Unggul lawan</div>
+        <div className="text-[14px]">{card.good}</div>
+      </div>
+      <div className="rounded-lg border-2 border-ink bg-[#f4cfc0] px-2.5 py-1.5 leading-tight">
+        <div className="flex items-center gap-1 font-display text-[17px] font-extrabold text-blood"><Icon name="up" size={18} className="rotate-180 hue-rotate-[250deg]" /> Lemah lawan</div>
+        <div className="text-[14px]">{card.bad}</div>
+      </div>
+    </div>
+  );
+
+  const powers = (
+    <section className="panel shrink-0 p-3">
+      <h4 className="font-display text-xl font-extrabold leading-none">Kekuatan</h4>
+      <ul className="mt-2 space-y-1">
+        {powersOf(id).map(([name, desc]) => (
+          <li key={name} className="flex items-baseline gap-2 text-[14px] leading-tight">
+            <span className="mt-0.5 h-2 w-2 shrink-0 rotate-45 bg-blood" />
+            <span><b className="font-display text-[17px] font-extrabold">{name}.</b> {desc}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+
+  const stats = (
+    <section className="panel shrink-0 px-3 py-2.5">
+      {statsOf(id).map((st) => {
+        const now = st.scales ? Math.round(st.base * cardPower(lvl)) : st.base;
+        const next = st.scales && !maxed ? Math.round(st.base * cardPower(lvl + 1)) : now;
+        const gain = next - now;
+        const ratio = (v: number) => Math.min(1, st.fill ? st.fill(v) : v / st.max);
+        return (
+          <div key={st.label} className={`flex items-center gap-2 rounded-md px-1 py-[3px] text-[14px] ${preview && gain ? "bg-[#d6f0b4]" : ""}`}>
+            <Icon name={st.icon} size={18} />
+            <span className="w-[82px] shrink-0 leading-none">{st.label}</span>
+            <div className="flex h-3 flex-1 gap-[2px]">
+              {Array.from({ length: 12 }, (_, i) => {
+                const on = i < Math.round(ratio(now) * 12);
+                const plus = preview && gain > 0 && !on && i < Math.ceil(ratio(next) * 12);
+                return <span key={i} className={`h-full flex-1 -skew-x-12 rounded-[1px] ${on ? "bg-[#a4571c]" : plus ? "bg-[#4a9e2f]" : "bg-ink/15"}`} />;
+              })}
+            </div>
+            <span className="num w-[82px] shrink-0 text-right leading-none">
+              {st.show ? st.show(now) : now}
+              {preview && gain > 0 && <span className="text-[#2c7d16]"> +{gain}</span>}
+            </span>
+          </div>
+        );
+      })}
+      {preview && !maxed && inDeck && (
+        <div className="mt-1 text-center text-[13px] text-[#2c6b17]">HP bentengmu juga naik +{Math.round(180 / save.deck.length)}</div>
+      )}
+    </section>
+  );
+
+  const actions = !unlocked ? (
+    <div className="plate flex shrink-0 items-center justify-center gap-2 py-2.5 font-display text-xl font-bold">
+      <Icon name="lock" size={26} /> Terbuka setelah menang di babak {UNLOCK_AT[id]}
+    </div>
+  ) : (
+    <div className="shrink-0">
+      <div className="mb-2"><CopyBar have={have} level={lvl} /></div>
+      {preview && lack && !maxed && <div className="mb-1 text-center text-[14px] text-[#ff9a88]">{lack}. Menangkan babak & buka peti.</div>}
+      <div className="flex gap-2 pb-1.5">
+        {!inDeck && <button onClick={() => onUse(id)} className="btn btn-blue px-5 py-2 text-xl">Pakai</button>}
+        {inDeck && <span className="flex items-center rounded-lg border-2 border-[#8fd36a] px-3 font-display text-[16px] font-bold text-[#b7f08f]">Di pasukan</span>}
+        <button onClick={upgrade} disabled={maxed || (preview && !!lack)} className={`btn shine flex min-h-[54px] flex-1 items-center justify-center gap-3 py-1 leading-tight ${preview ? "btn-green" : ""}`}>
+          <span className="flex items-center gap-1.5 text-[22px]">
+            {maxed ? "Level maksimal" : preview ? "Konfirmasi upgrade" : <><Icon name="up" size={24} /> Tingkatkan</>}
+          </span>
+          {!maxed && <span className="num flex items-center gap-1 text-base"><Icon name="coin" size={20} /> {cost}</span>}
+        </button>
+        {preview && <button onClick={() => setPreview(false)} className="btn btn-parch px-3 text-base">Batal</button>}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="pop absolute inset-0 z-30 bg-[radial-gradient(circle_at_40%_30%,#33457a,#141a30_75%)]">
+      {wide ? (
+        <div className="flex h-full gap-5 p-5">
+          <div className="flex min-w-0 flex-col gap-4" style={{ width: demoW }}>
+            {header}
+            <DemoArena id={id} level={lvl} width={demoW} height={demoH} />
+            <div className="flex gap-3">
+              <CardFace id={id} w={82} level={lvl} locked={!unlocked} />
+              <div className="flex min-w-0 flex-1 flex-col justify-center">{matchup}</div>
+            </div>
+          </div>
+          <div className="flex min-h-0 flex-col gap-3" style={{ width: panelW }}>
+            {powers}
+            {stats}
+            <div className="mt-auto">{actions}</div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex h-full flex-col gap-2.5 p-2.5">
+          {header}
+          <DemoArena id={id} level={lvl} width={demoW} height={demoH} />
+          <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
+            {matchup}
+            {powers}
+            {stats}
+          </div>
+          {actions}
+        </div>
+      )}
+
+      {burst > 0 && (
+        <div key={burst} className="banner pointer-events-none absolute inset-x-0 top-[120px] flex flex-col items-center">
+          <CardFace id={id} w={140} level={lvl} elite />
+          <div className="outline-text mt-2 font-display text-5xl font-extrabold !text-gold">Naik level!</div>
+        </div>
+      )}
     </div>
   );
 }

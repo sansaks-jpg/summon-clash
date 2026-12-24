@@ -1,4 +1,5 @@
 import bg from "../assets/bg_battle.jpg";
+import bgWide from "../assets/bg_battle_wide.jpg";
 import { paintSheet, type Painted } from "./art";
 import type { Sprite } from "./data";
 
@@ -25,6 +26,7 @@ export const UI_FRAMES: Record<string, string | undefined> = Object.fromEntries(
 );
 
 export const BG = bg;
+export const BG_WIDE = bgWide;
 export const CASTLE_ME = rootFiles["../assets/castle_player.png"];
 export const CASTLE_FOE = rootFiles["../assets/castle_enemy.png"];
 /** opsional: tampil saat HP benteng di bawah separuh */
