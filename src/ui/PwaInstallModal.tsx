@@ -5,15 +5,22 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+declare global {
+  interface Window {
+    __scDeferredPrompt?: BeforeInstallPromptEvent | null;
+  }
+}
+
 type InstallMode = "android" | "ios" | "manual";
 
-const DISMISS_KEY = "sc_pwa_install_dismissed_at";
+const DISMISS_KEY = "sc_pwa_dismissed_v2";
 const COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 function isStandalone(): boolean {
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
     window.matchMedia("(display-mode: fullscreen)").matches ||
+    window.matchMedia("(display-mode: minimal-ui)").matches ||
     (window.navigator as Navigator & { standalone?: boolean }).standalone === true
   );
 }
@@ -49,27 +56,11 @@ function markDismissed() {
 export default function PwaInstallModal({ blocked }: { blocked: boolean }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<InstallMode>("android");
+  const [installing, setInstalling] = useState(false);
   const deferredRef = useRef<BeforeInstallPromptEvent | null>(null);
   const autoShownRef = useRef(false);
 
-  // Register Service Worker on load
-  useEffect(() => {
-    if (
-      "serviceWorker" in navigator &&
-      (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")
-    ) {
-      const register = () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
-      };
-      if (document.readyState === "complete") register();
-      else {
-        window.addEventListener("load", register, { once: true });
-        return () => window.removeEventListener("load", register);
-      }
-    }
-  }, []);
-
-  // Listen for native Android/Chrome install prompt & mobile auto-open (strictly disabled on PC)
+  // Sync with early global beforeinstallprompt capture & mobile auto-open (strictly disabled on PC)
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const preview = params.get("preview-pwa") as InstallMode | null;
@@ -83,36 +74,65 @@ export default function PwaInstallModal({ blocked }: { blocked: boolean }) {
 
     if (isStandalone() || !isMobileDevice()) return;
 
-    const onBeforeInstall = (e: Event) => {
-      if (!isMobileDevice()) return;
-      e.preventDefault();
-      deferredRef.current = e as BeforeInstallPromptEvent;
-      if (!autoShownRef.current && !isStandalone() && !isDismissedRecently()) {
+    const showNativePrompt = () => {
+      if (!isMobileDevice() || isStandalone() || isDismissedRecently()) return;
+      setMode("android");
+      if (!autoShownRef.current) {
         autoShownRef.current = true;
         window.setTimeout(() => {
           setMode("android");
           setOpen(true);
-        }, 1200);
+        }, 600);
+      } else {
+        setOpen(true);
       }
     };
 
+    const syncGlobalPrompt = () => {
+      if (!isMobileDevice()) return;
+      if (window.__scDeferredPrompt) {
+        deferredRef.current = window.__scDeferredPrompt;
+        showNativePrompt();
+      }
+    };
+
+    const onBeforeInstall = (e: Event) => {
+      if (!isMobileDevice()) return;
+      e.preventDefault();
+      const promptEvt = e as BeforeInstallPromptEvent;
+      window.__scDeferredPrompt = promptEvt;
+      deferredRef.current = promptEvt;
+      showNativePrompt();
+    };
+
     const onInstalled = () => {
+      window.__scDeferredPrompt = null;
       deferredRef.current = null;
+      setInstalling(false);
       setOpen(false);
     };
 
+    // Check immediately if beforeinstallprompt fired before React mounted
+    syncGlobalPrompt();
+
+    window.addEventListener("sc-pwa-prompt-ready", syncGlobalPrompt);
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onInstalled);
 
     const fallbackTimer = window.setTimeout(() => {
       if (!autoShownRef.current && !isStandalone() && !isDismissedRecently() && isMobileDevice()) {
         autoShownRef.current = true;
-        setMode(deferredRef.current ? "android" : isIOS() ? "ios" : "manual");
+        const hasPrompt = Boolean(deferredRef.current || window.__scDeferredPrompt);
+        if (!deferredRef.current && window.__scDeferredPrompt) {
+          deferredRef.current = window.__scDeferredPrompt;
+        }
+        setMode(hasPrompt ? "android" : isIOS() ? "ios" : "manual");
         setOpen(true);
       }
     }, 1800);
 
     return () => {
+      window.removeEventListener("sc-pwa-prompt-ready", syncGlobalPrompt);
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onInstalled);
       window.clearTimeout(fallbackTimer);
@@ -127,15 +147,18 @@ export default function PwaInstallModal({ blocked }: { blocked: boolean }) {
   };
 
   const handleInstall = async () => {
+    if (installing) return;
     if (mode !== "android") {
       close(true);
       return;
     }
-    const promptEvt = deferredRef.current;
+    const promptEvt = deferredRef.current || window.__scDeferredPrompt;
     if (promptEvt) {
+      setInstalling(true);
       try {
         await promptEvt.prompt();
         const choice = await promptEvt.userChoice;
+        window.__scDeferredPrompt = null;
         deferredRef.current = null;
         if (choice?.outcome === "accepted") {
           close(false);
@@ -143,8 +166,10 @@ export default function PwaInstallModal({ blocked }: { blocked: boolean }) {
         }
       } catch {
         // fall through
+      } finally {
+        setInstalling(false);
       }
-      close(true);
+      close(false);
     } else {
       setMode(isIOS() ? "ios" : "manual");
     }
@@ -229,14 +254,15 @@ export default function PwaInstallModal({ blocked }: { blocked: boolean }) {
 
           <button
             type="button"
+            disabled={installing}
             onClick={handleInstall}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-[14px] border-[3px] border-[#241810] font-display text-[18px] font-extrabold tracking-wide text-[#FFFDF5] shadow-[inset_0_2.5px_0_rgba(255,250,214,0.8),0_4px_0_#9E6105,0_6px_0_#241810] transition-transform active:translate-y-1 active:shadow-[inset_0_2px_0_rgba(255,250,214,0.65),0_1px_0_#9E6105,0_3px_0_#241810]"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-[14px] border-[3px] border-[#241810] font-display text-[18px] font-extrabold tracking-wide text-[#FFFDF5] shadow-[inset_0_2.5px_0_rgba(255,250,214,0.8),0_4px_0_#9E6105,0_6px_0_#241810] transition-transform active:translate-y-1 active:shadow-[inset_0_2px_0_rgba(255,250,214,0.65),0_1px_0_#9E6105,0_3px_0_#241810] disabled:opacity-80 disabled:active:translate-y-0"
             style={{
               background: "linear-gradient(180deg, #FFD452 0%, #F5B222 55%, #DC9310 100%)",
               textShadow: "0 2px 0 #241810, 1px 0 0 #241810, -1px 0 0 #241810, 0 -1px 0 #241810",
             }}
           >
-            {!isGuide && (
+            {!isGuide && !installing && (
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -252,7 +278,7 @@ export default function PwaInstallModal({ blocked }: { blocked: boolean }) {
                 <path d="M5 19h14" />
               </svg>
             )}
-            <span>{isGuide ? "OKE" : "INSTALL"}</span>
+            <span>{installing ? "MENGINSTALL..." : isGuide ? "OKE" : "INSTALL"}</span>
           </button>
 
           {!isGuide && (

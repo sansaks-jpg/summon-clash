@@ -1,16 +1,17 @@
 {
+  "id": "./",
   "name": "Summon Clash",
   "short_name": "Summon Clash",
   "description": "1-Lane Army Clash + Gacha Summon + Roguelike Wave Draft",
-  "start_url": "./?source=pwa",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "fullscreen"],
   "orientation": "portrait",
   "background_color": "#2a1a10",
   "theme_color": "#2a1a10",
   "lang": "id",
   "categories": ["games", "entertainment"],
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "pwa/icon-192.png",

@@ -16,6 +16,31 @@
     <link rel="icon" type="image/png" sizes="16x16" href="./pwa/favicon-16x16.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="./pwa/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./pwa/apple-touch-icon.png" />
+    <script>
+      (function () {
+        var isMobile = function () {
+          var ua = navigator.userAgent || "";
+          var coarse = window.matchMedia ? window.matchMedia("(pointer: coarse)").matches : false;
+          return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (coarse && window.innerWidth <= 820);
+        };
+        window.__scDeferredPrompt = null;
+        window.addEventListener("beforeinstallprompt", function (e) {
+          if (!isMobile()) return;
+          e.preventDefault();
+          window.__scDeferredPrompt = e;
+          window.dispatchEvent(new Event("sc-pwa-prompt-ready"));
+        });
+        window.addEventListener("appinstalled", function () {
+          window.__scDeferredPrompt = null;
+        });
+        if (
+          "serviceWorker" in navigator &&
+          (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")
+        ) {
+          navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(function () {});
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
