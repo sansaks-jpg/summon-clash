@@ -4,7 +4,7 @@ import { ELITE_BOOST, ELITE_CHARGE } from "../game/engine";
 import { cardCopies, cardLevel, isUnlocked, upgradeCard, type Save } from "../game/save";
 import { sfx } from "../game/audio";
 import { VOICE } from "../game/battle-audio";
-import { CardFace, CopyBar, Cost, Icon, Modal, type IconName } from "./bits";
+import { CardFace, CopyBar, Cost, Gold, Icon, Modal, type IconName } from "./bits";
 import DemoArena from "./DemoArena";
 import { useStage } from "./stage";
 
@@ -421,15 +421,23 @@ export default function CardDetail({ id, save, onChange, onClose, onOpen }: Prop
   );
 
   const actions = !unlocked ? (
-    <div className="flex shrink-0 items-center gap-2 pb-1">
-      {backBtn}
-      <div className="plate flex h-[54px] flex-1 items-center justify-center gap-2 px-3 font-display text-lg font-bold leading-tight">
-        <Icon name="lock" size={22} /> Terbuka di stage {UNLOCK_AT[id]}
+    <div className="shrink-0">
+      <div className="mb-2 flex justify-end">
+        <div className="shrink-0"><Gold value={save.gold} /></div>
+      </div>
+      <div className="flex items-center gap-2 pb-1">
+        {backBtn}
+        <div className="plate flex h-[54px] flex-1 items-center justify-center gap-2 px-3 font-display text-lg font-bold leading-tight">
+          <Icon name="lock" size={22} /> Terbuka di stage {UNLOCK_AT[id]}
+        </div>
       </div>
     </div>
   ) : (
     <div className="shrink-0">
-      <div className="mb-2"><CopyBar have={have} level={lvl} /></div>
+      <div className="mb-2 flex items-center gap-2.5">
+        <div className="min-w-0 flex-1"><CopyBar have={have} level={lvl} /></div>
+        <div className="shrink-0"><Gold value={save.gold} /></div>
+      </div>
       {lack && !maxed && <div className="mb-1 text-center text-[13px] text-[#ff9a88]">{lack}. Dapatkan dari stage dan peti.</div>}
       <div className="flex items-center gap-2 pb-1">
         {backBtn}
