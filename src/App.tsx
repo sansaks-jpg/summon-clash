@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { BG, BG_WIDE } from "./game/assets";
 import { music, setAudio, uiClick, unlockAudio } from "./game/audio";
-import { applyExtras, applyResult, applyTower, claimDaily, claimPending, claimQuest, fleeTower, loadSave, pickRelic, refreshQuests, resetSave, startTower, storeSave, type Reward, type Save } from "./game/save";
+import { applyExtras, applyResult, applyTower, claimDaily, claimPending, claimQuest, fillDeck, fleeTower, isUnlocked, loadSave, pickRelic, refreshQuests, resetSave, startTower, storeSave, type Reward, type Save } from "./game/save";
 import Quests from "./ui/Quests";
 import Tower from "./ui/Tower";
 import Battle, { type BattleSummary } from "./ui/Battle";
@@ -165,6 +165,13 @@ export default function App() {
               onVolume={(k, v) => setSave((s) => ({ ...s, [k]: v }))}
               onClose={() => setSettings(false)}
               onPractice={practice}
+              onUnlockAll={() =>
+                setSave((s) => {
+                  const next = { ...s, unlockAll: !s.unlockAll };
+                  // dimatikan lagi: kartu yang belum terbuka dikeluarkan dari pasukan
+                  return { ...next, deck: fillDeck(next, next.deck.filter((c) => isUnlocked(next, c))) };
+                })
+              }
               onHelp={() => { setSettings(false); setGuide(0); }}
               onReset={() => {
                 setSave(resetSave());

@@ -1,7 +1,8 @@
 import bg from "../assets/bg_battle.jpg";
 import bgWide from "../assets/bg_battle_wide.jpg";
 import { paintSheet, type Painted } from "./art";
-import type { Sprite } from "./data";
+import { paintSpell } from "./art-expansion";
+import type { SpellKind, Sprite } from "./data";
 
 // Semua PNG di folder ini otomatis terpakai. Karakter tanpa berkas digambar lewat art.ts.
 const files = import.meta.glob("../assets/{sheets,props,fx,icons,castle}*/*.png", { eager: true, import: "default", query: "?url" }) as Record<string, string>;
@@ -37,13 +38,28 @@ export const PROP_CRATE: string | undefined = files["../assets/props/crate.png"]
 export const PROP_MINE: string | undefined = files["../assets/props/crystal_mine.png"];
 export const FX_METEOR: string | undefined = files["../assets/fx/spell_meteor.png"];
 export const FX_FREEZE: string | undefined = files["../assets/fx/spell_freeze.png"];
+export const SPELL_ICONS: Record<SpellKind, string | undefined> = {
+  meteor: FX_METEOR,
+  freeze: FX_FREEZE,
+  log: files["../assets/fx/spell_log.png"] ?? paintSpell("log"),
+  bless: files["../assets/fx/spell_bless.png"] ?? paintSpell("bless"),
+  zap: files["../assets/fx/spell_zap.png"] ?? paintSpell("zap"),
+  vortex: files["../assets/fx/spell_vortex.png"] ?? paintSpell("vortex"),
+};
+export const PROJ_BOMB: string | undefined = files["../assets/fx/proj_bomb.png"];
+export const PROJ_BOOMERANG: string | undefined = files["../assets/fx/proj_boomerang.png"];
+export const PROJ_VENOM: string | undefined = files["../assets/fx/proj_venom.png"];
+export const PROJ_WEB: string | undefined = files["../assets/fx/proj_web.png"];
+export const PROP_EGG: string | undefined = files["../assets/props/phoenix_egg.png"];
+export const PROP_LOG: string | undefined = files["../assets/props/log_roll.png"];
 export const PROJ_FIRE: string | undefined = files["../assets/fx/proj_fire.png"];
 export const PROJ_ICE: string | undefined = files["../assets/fx/proj_ice.png"];
 export const PROJ_DARK: string | undefined = files["../assets/fx/proj_dark.png"];
 export const PROJ_ARROW: string | undefined = files["../assets/fx/proj_arrow.png"];
 
-const ALLY: Sprite[] = ["cat", "owl", "fox", "golem", "dragon", "lion", "mouse", "turtle", "rabbit", "frog", "bee", "rhino", "miner"];
-const ENEMY: Sprite[] = ["goblin", "skel", "orc", "boss", "bat", "wolf", "shroom", "troll", "necro"];
+const ALLY: Sprite[] = ["cat", "owl", "fox", "golem", "dragon", "lion", "mouse", "turtle", "rabbit", "frog", "bee", "rhino", "miner", "cannon", "hedgehog", "monkey", "snake", "panda", "rooster", "raccoon", "bear", "phoenix"];
+const ENEMY: Sprite[] = ["goblin", "skel", "orc", "boss", "bat", "wolf", "shroom", "troll", "necro",
+  "shieldgob", "bomber", "slime", "drummer", "spider", "mole", "ghost", "vampire", "witch", "yeti", "slimeking", "spiderqueen", "bonedragon"];
 
 export const SHEETS = Object.fromEntries(
   [...ALLY, ...ENEMY].map((s) => {

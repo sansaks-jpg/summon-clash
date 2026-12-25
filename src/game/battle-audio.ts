@@ -1,14 +1,29 @@
 // Menerjemahkan kejadian dari engine menjadi suara.
 import { duck, jingle, sfx } from "./audio";
-import { CARDS, type CardId, type Sprite } from "./data";
+import { CARDS, type CardId, type SpellKind, type Sprite } from "./data";
 import type { GameEvent, Match } from "./engine";
+import { BOSS_CARDS } from "./expansion";
 
 const MELEE: Partial<Record<Sprite, "blade" | "heavy" | "bite">> = {
   cat: "blade", rabbit: "blade", goblin: "blade", skel: "blade", miner: "blade",
   golem: "heavy", rhino: "heavy", lion: "heavy", boss: "heavy", troll: "heavy", orc: "heavy",
   bat: "bite", bee: "bite", wolf: "bite",
+  raccoon: "blade", shieldgob: "blade", mole: "bite", vampire: "bite", slime: "bite", spider: "bite",
+  bear: "heavy", yeti: "heavy", slimeking: "heavy",
 };
-const BIG: Sprite[] = ["golem", "rhino", "lion", "boss", "troll", "dragon"];
+const BIG: Sprite[] = ["golem", "rhino", "lion", "boss", "troll", "dragon", "bear", "yeti", "slimeking", "spiderqueen", "bonedragon"];
+
+/** Karakter baru meminjam suara karakter lama. */
+export const VOICE: Partial<Record<Sprite, Sprite>> = {
+  cannon: "golem", hedgehog: "mouse", monkey: "rabbit", snake: "frog", panda: "rhino", rooster: "owl", raccoon: "fox",
+  bear: "lion", phoenix: "dragon", shieldgob: "goblin", bomber: "goblin", slime: "shroom", drummer: "orc", spider: "bat",
+  mole: "miner", ghost: "necro", vampire: "bat", witch: "necro", yeti: "troll", slimeking: "boss", spiderqueen: "boss", bonedragon: "boss",
+};
+const SHOT_SFX: Partial<Record<string, string>> = { bomb: "fire", boomerang: "arrow", venom: "dark", web: "ice" };
+const SPELL_SFX: Record<SpellKind, [cast: string, hit: string]> = {
+  meteor: ["meteor_cast", "meteor_hit"], freeze: ["freeze_cast", "freeze_hit"], log: ["charge", "heavy"],
+  bless: ["heal", "heal"], zap: ["bolt", "crit"], vortex: ["freeze_cast", "boom"],
+};
 
 const panOf = (x: number) => ((x - 225) / 225) * 0.7;
 const spriteOf = (card: CardId) => CARDS[card].unit!.sprite;
@@ -19,8 +34,8 @@ export function playEvent(e: GameEvent, match: Match) {
       const sprite = spriteOf(e.card);
       const mine = e.side === 1;
       if (mine) sfx("summon", { pan: panOf(e.x) });
-      sfx(`voice_${sprite}`, { pan: panOf(e.x), volume: e.card === "minion" ? 0.25 : sprite === "boss" ? 0.9 : 0.5, delay: mine ? 90 : 0 });
-      if (e.card === "boss") duck(0.35, 1400);
+      sfx(`voice_${VOICE[sprite] ?? sprite}`, { pan: panOf(e.x), volume: e.card === "minion" || e.card === "slimelet" || e.card === "spiderling" ? 0.25 : BOSS_CARDS.includes(e.card) ? 0.9 : 0.5, delay: mine ? 90 : 0 });
+      if (BOSS_CARDS.includes(e.card)) duck(0.35, 1400);
       break;
     }
     case "attack": {
@@ -29,7 +44,7 @@ export function playEvent(e: GameEvent, match: Match) {
       break;
     }
     case "shot":
-      sfx(e.kind, { pan: panOf(e.x) });
+      sfx(SHOT_SFX[e.kind] ?? e.kind, { pan: panOf(e.x) });
       break;
     case "hit":
       sfx(e.big ? "crit" : "hit", { pan: panOf(e.x) });
@@ -45,11 +60,11 @@ export function playEvent(e: GameEvent, match: Match) {
       sfx("castle", { pan: e.side === 1 ? -0.6 : 0.6, rate: e.side === 1 ? 0.8 : 1, volume: e.side === 1 ? 0.6 : 0.42 });
       break;
     case "cast":
-      sfx(`${e.kind}_cast`, { pan: panOf(e.x) });
+      sfx(SPELL_SFX[e.kind][0], { pan: panOf(e.x) });
       break;
     case "blast":
       // jurus Badai memanggil banyak ledakan sekaligus; jeda bawaan menyatukannya
-      sfx(`${e.kind === "meteor" ? "meteor" : "freeze"}_hit`, { pan: panOf(e.x), volume: 0.8 });
+      sfx(SPELL_SFX[e.kind][1], { pan: panOf(e.x), volume: 0.8 });
       break;
     case "boom":
       sfx("boom", { pan: panOf(e.x), volume: 0.7 });
@@ -59,7 +74,7 @@ export function playEvent(e: GameEvent, match: Match) {
       break;
     case "warn":
       sfx("warn", { pan: 0.4, volume: 0.6 });
-      if (e.card === "boss") sfx("gong", { rate: 0.7, volume: 0.8 });
+      if (BOSS_CARDS.includes(e.card)) sfx("gong", { rate: 0.7, volume: 0.8 });
       break;
     case "banner":
       sfx("gong", { volume: 0.7 });

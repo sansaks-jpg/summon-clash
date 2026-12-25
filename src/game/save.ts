@@ -50,6 +50,8 @@ export interface Save {
   challenges: number[];
   tower: TowerRun | null;
   towerBest: number; // lantai tertinggi yang ditaklukkan
+  /** mode uji: semua kartu terbuka */
+  unlockAll: boolean;
 }
 
 const KEY = "summonClash_web_v2";
@@ -58,12 +60,12 @@ const fresh = (): Save => ({
   level: 1, gold: 0, trophies: 0, streak: 0, chest: 0, chestsOpened: 0,
   deck: START_DECK.slice(), levels: {}, copies: {}, stars: {}, fails: 0, hero: "roar", pending: [],
   lastDaily: "", lastWinDay: "", speed: 1, tutorialDone: false, tips: [], music: true, sound: true, musicVol: 0.7, sfxVol: 0.9,
-  logins: 0, pity: 0, questDay: "", quests: [], challenges: [], tower: null, towerBest: 0,
+  logins: 0, pity: 0, questDay: "", quests: [], challenges: [], tower: null, towerBest: 0, unlockAll: false,
 });
 
 export const today = () => new Date().toLocaleDateString("en-CA");
 
-export const isUnlocked = (s: Save, id: CardId) => s.level > (UNLOCK_AT[id] ?? 0);
+export const isUnlocked = (s: Save, id: CardId) => s.unlockAll || s.level > (UNLOCK_AT[id] ?? 0);
 export const heroUnlocked = (s: Save, id: HeroId) => s.level > HEROES[id].unlock;
 export const cardLevel = (s: Save, id: CardId) => s.levels[id] ?? 1;
 export const cardCopies = (s: Save, id: CardId) => s.copies[id] ?? 0;
@@ -222,7 +224,7 @@ export function applyResult(s: Save, winner: number, crowns: number, level: numb
       const options = rollCards(next, 3, mult, unlocked);
       if (options.length) next.pending.push({ kind: "draft", options });
       if (opp.kind === "boss") {
-        next.pending.push(makeChest(next, "magic", "Peti Raja Iblis", 200 + level * 20, 4, 2));
+        next.pending.push(makeChest(next, "magic", "Peti Bos", 200 + level * 20, 4, 2));
       }
     }
     if (next.chest >= CHEST_CROWNS) {

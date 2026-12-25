@@ -4,6 +4,7 @@ import { canUpgrade, cardCopies, cardLevel, heroUnlocked, isUnlocked, upgradable
 import { sfx } from "../game/audio";
 import { BAR, CardFace, CopyBar, Gold, Icon, Modal, NavBar, Portrait, RAIL, type Tab } from "./bits";
 import CardDetail from "./CardDetail";
+import Bestiary from "./Bestiary";
 import { useStage } from "./stage";
 
 interface Props {
@@ -17,6 +18,7 @@ interface Props {
 export default function Deck({ save, focus, onChange, onTab }: Props) {
   const { wide } = useStage();
   const [open, setOpen] = useState<CardId | null>(focus ?? null);
+  const [book, setBook] = useState(false);
   /** kartu cadangan yang dipilih untuk segera ditukar via modal 1-ketukan */
   const [picking, setPicking] = useState<CardId | null>(null);
   /** dukungan drag & drop di PC untuk menukar/mengurutkan kartu langsung */
@@ -202,6 +204,9 @@ export default function Deck({ save, focus, onChange, onTab }: Props) {
 
   const collection = (
     <>
+      <button onClick={() => setBook(true)} className="btn btn-red mb-2 w-full py-1.5 text-[17px]">
+        Buku Musuh
+      </button>
       <div className="flex items-baseline justify-between">
         <h3 className="font-display text-2xl font-extrabold text-white">
           Koleksi {PLAYER_CARDS.filter((c) => isUnlocked(save, c)).length}/{PLAYER_CARDS.length}
@@ -241,6 +246,8 @@ export default function Deck({ save, focus, onChange, onTab }: Props) {
           <div>{collection}</div>
         </div>
       )}
+
+      {book && <Bestiary level={save.level} showAll={save.unlockAll} onClose={() => setBook(false)} />}
 
       {picking && (
         <Modal onClose={() => setPicking(null)}>

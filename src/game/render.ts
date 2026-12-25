@@ -1,10 +1,10 @@
 // Renderer canvas. Simulasi memakai dunia 450 lebar; `View` memetakannya ke layar potret atau lanskap.
 import {
   BG, BG_WIDE, CASTLE_FOE, CASTLE_FOE_DAMAGED, CASTLE_ME, CASTLE_ME_DAMAGED, FX_FREEZE, FX_METEOR,
-  PROJ_ARROW, PROJ_DARK, PROJ_FIRE, PROJ_ICE, PROP_ALTAR, PROP_CRATE, PROP_MINE, SHEETS, img,
+  PROJ_ARROW, PROJ_BOMB, PROJ_BOOMERANG, PROJ_DARK, PROJ_VENOM, PROJ_WEB, PROP_EGG, PROP_LOG, PROJ_FIRE, PROJ_ICE, PROP_ALTAR, PROP_CRATE, PROP_MINE, SHEETS, img,
 } from "./assets";
-import { CARDS, HEROES, chapterInfo, type Sprite } from "./data";
-import { ALTAR, BACK_X, CASTLE_X, HOLD_X, LANE_Y, unitY, type Crate, type Lane, type Match, type Shot, type Unit } from "./engine";
+import { CARDS, HEROES, chapterInfo, type SpellKind, type Sprite } from "./data";
+import { ALTAR, BACK_X, CASTLE_X, HOLD_X, LANE_Y, unitY, type Crate, type Lane, type Match, type Roller, type Shot, type Unit } from "./engine";
 
 /** layar = (W/2 + (x-225)*kx, cy + (y-414)*ky). `s` = skala gambar (tidak gepeng). */
 export interface View { W: number; H: number; kx: number; ky: number; s: number; cy: number; cx?: number; wide: boolean; demo?: boolean }
@@ -22,7 +22,7 @@ interface Particle { x: number; y: number; vx: number; vy: number; t: number; ma
 interface Text { x: number; y: number; t: number; text: string; col: string; size: number }
 interface Ring { x: number; y: number; t: number; r: number; col: string }
 interface Warn { lane: Lane; card: keyof typeof CARDS; t: number }
-interface Boom { x: number; y: number; t: number; r: number; kind: "fire" | "frost" }
+interface Boom { x: number; y: number; t: number; r: number; kind: "fire" | "frost" | "bless" | "zap" | "vortex" }
 interface Flash { x: number; y: number; t: number; col: string }
 interface Ghost { x: number; y: number; lane: Lane; t: number; sprite: Sprite; size: number; mirror: boolean; lift: number; side: number }
 
@@ -47,8 +47,8 @@ export const createFx = (): Fx => ({
   shake: 0, roar: 0, roarCol: "#ffcd3c", flash: { me: 0, foe: 0 },
 });
 
-const SHOT_GLOW: Record<Shot["kind"], string> = { arrow: "#fff1c4", bolt: "#fff1c4", fire: "#ff9a2b", ice: "#9fe6ff", dark: "#c98bff" };
-const liftOf = (u: Unit, T: number) => (u.s.flying ? 30 + Math.sin(T * 4 + u.id) * 4 : 0);
+const SHOT_GLOW: Record<Shot["kind"], string> = { arrow: "#fff1c4", bolt: "#fff1c4", fire: "#ff9a2b", ice: "#9fe6ff", dark: "#c98bff", bomb: "#ffb04a", boomerang: "#ffd98a", venom: "#b6f04a", web: "#f2f2ff" };
+const liftOf = (u: Unit, T: number) => (u.s.flying && u.eggT <= 0 ? 30 + Math.sin(T * 4 + u.id) * 4 : 0);
 
 function burst(fx: Fx, x: number, y: number, col: string, n: number, speed: number) {
   for (let i = 0; i < n && fx.parts.length < 260; i++) {
@@ -78,13 +78,22 @@ export function consumeEvents(m: Match, fx: Fx) {
         if (e.side === 1) { fx.flash.me = 0.25; fx.shake = Math.max(fx.shake, 4); }
         else fx.flash.foe = 0.25;
         break;
-      case "blast":
-        fx.booms.push({ x: e.x, y: e.y, t: 0, r: e.radius, kind: e.kind === "meteor" ? "fire" : "frost" });
+      case "blast": {
+        const kind = ({ meteor: "fire", freeze: "frost", bless: "bless", zap: "zap", vortex: "vortex", log: "fire" } as const)[e.kind];
+        fx.booms.push({ x: e.x, y: e.y, t: 0, r: e.radius, kind });
         if (e.kind === "meteor") {
           fx.shake = 12;
           burst(fx, e.x, e.y - 10, "#ff8a2b", 26, 200);
           burst(fx, e.x, e.y - 10, "#4a3428", 16, 150);
-        } else burst(fx, e.x, e.y - 20, "#c9f4ff", 24, 130);
+        } else if (e.kind === "zap") {
+          fx.shake = Math.max(fx.shake, 5);
+          burst(fx, e.x, e.y - 20, "#ffe23f", 8, 140);
+        } else burst(fx, e.x, e.y - 20, e.kind === "bless" ? "#9dff8c" : "#c9f4ff", 22, 130);
+        break;
+      }
+      case "puff":
+        burst(fx, e.x, e.y, e.col, 14, 90);
+        if (e.text) fx.texts.push({ x: e.x, y: e.y - 14, t: -0.2, text: e.text, col: e.col, size: 16 });
         break;
       case "boom":
         fx.shake = Math.max(fx.shake, 7);
@@ -238,6 +247,8 @@ function drawUnit(c: C2D, u: Unit, T: number) {
   const im = ready(src);
   if (!im) return;
   const box = u.s.size * 1.18;
+  if (u.burrowed) return drawMound(c, box, T);
+  if (u.eggT > 0) return drawEgg(c, u, box, T);
   const lift = liftOf(u, T);
   const attacking = u.atk > 0;
   const prog = attacking ? Math.min(1, Math.max(0, 1 - u.atk / 0.5)) : 0;
@@ -254,6 +265,17 @@ function drawUnit(c: C2D, u: Unit, T: number) {
   ellipse(c, 0, 0, box * 0.26, box * 0.085);
   c.stroke();
 
+  if (u.s.aura) {
+    c.strokeStyle = u.side === 1 ? "rgba(255,214,90,.55)" : "rgba(255,110,90,.5)";
+    c.lineWidth = 2;
+    c.setLineDash([5, 7]);
+    c.lineDashOffset = -T * 24;
+    ellipse(c, 0, 0, u.s.aura.radius * 0.6, 17);
+    c.stroke();
+    c.setLineDash([]);
+  }
+  if (u.haste > 0) glow(c, 0, -6, box * 0.34, "#ffd23f", 0.3);
+  if (u.s.berserk && u.hp < u.max * 0.5) glow(c, 0, -box * 0.3, box * 0.6, "#ff3b2b", 0.45 + Math.sin(T * 10) * 0.12);
   if (u.card === "loot") glow(c, 0, -box * 0.3, box * 0.75, "#ffd23f", 0.6 + Math.sin(T * 8) * 0.2);
   if (u.elite) glow(c, 0, -box * 0.3, box * 0.6, "#ffcc3a", 0.35 + Math.sin(T * 6) * 0.1);
   if (u.buff > 0 || (u.s.charge && u.run > 1.2)) glow(c, 0, -box * 0.2, box * 0.5, u.buff > 0 ? "#ffb62b" : "#ffffff", 0.4);
@@ -286,6 +308,7 @@ function drawUnit(c: C2D, u: Unit, T: number) {
   }
 
   c.save();
+  if (u.hidden) c.globalAlpha = 0.28;
   c.translate(ox, oy - lift);
   c.rotate(rot);
   c.scale(u.face !== u.side ? -sx : sx, sy);
@@ -293,18 +316,36 @@ function drawUnit(c: C2D, u: Unit, T: number) {
   const fx = frame * 128;
   const fy = attacking ? 128 : 0;
   c.drawImage(im, fx, fy, 128, 128, -box / 2, dy, box, box);
-  const tint = u.frozen > 0 ? "#8fe3ff" : u.flash > 0 ? "#ffffff" : u.slow > 0 ? "#6fc4ff" : null;
+  const iced = u.frozen > 0 && !u.snare;
+  const tint = iced ? "#8fe3ff" : u.flash > 0 ? "#ffffff" : u.poisonT > 0 ? "#8fe03a" : u.weakT > 0 ? "#8a4fc8" : u.slow > 0 ? "#6fc4ff" : null;
   if (tint) {
     const t = silhouette(src, tint);
     if (t) {
-      c.globalAlpha = u.frozen > 0 ? 0.6 : u.flash > 0 ? 0.55 : 0.32;
+      c.globalAlpha = iced ? 0.6 : u.flash > 0 ? 0.55 : 0.36;
       c.drawImage(t, fx, fy, 128, 128, -box / 2, dy, box, box);
       c.globalAlpha = 1;
     }
   }
   c.restore();
 
+  const mid = -u.s.size * 0.45 - lift;
+  if (u.frozen > 0 && u.snare === "web") drawWeb(c, 0, mid, u.s.size * 0.34);
+  if (u.frozen > 0 && u.snare === "daze") {
+    for (let i = 0; i < 3; i++) outlined(c, "★", Math.cos(T * 6 + i * 2.1) * 16, -u.s.size * 0.85 - lift + Math.sin(T * 6 + i * 2.1) * 5, 12, "#ffe27a");
+  }
+  if (u.shield > 0) {
+    c.strokeStyle = `rgba(190,225,255,${0.45 + 0.45 * (u.shield / u.maxShield)})`;
+    c.lineWidth = 3;
+    ellipse(c, u.face * box * 0.08, mid, box * 0.34, box * 0.4);
+    c.stroke();
+  }
+  if (u.weakT > 0) outlined(c, "▼", -u.s.size * 0.3, mid - 14, 14, "#c98bff");
   const top = -u.s.size * 0.93 - lift - (u.id % 3) * 3;
+  if (u.shield > 0) {
+    const w = Math.max(24, u.s.size * 0.5);
+    c.fillStyle = "#dfe9f5";
+    c.fillRect(-w / 2, top - 4, (w * u.shield) / u.maxShield, 3);
+  }
   if (u.card === "loot") outlined(c, "$ HARTA", 0, top - 8 + Math.sin(T * 6) * 3, 14, "#ffdc55");
   if (u.elite) outlined(c, "★ ELIT", 0, top - 8 + Math.sin(T * 4) * 2, 13, "#ffdc55");
   if (u.hp < u.max) {
@@ -315,6 +356,121 @@ function drawUnit(c: C2D, u: Unit, T: number) {
     c.fillRect(-w / 2, top, (w * u.hp) / u.max, 4);
     c.fillStyle = "rgba(255,255,255,.35)";
     c.fillRect(-w / 2, top, (w * u.hp) / u.max, 1.5);
+  }
+}
+
+function drawWeb(c: C2D, x: number, y: number, r: number) {
+  c.strokeStyle = "rgba(245,245,255,.95)";
+  c.lineWidth = 1.6;
+  c.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    c.moveTo(x, y);
+    c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+  }
+  for (const k of [0.45, 0.8]) {
+    for (let i = 0; i <= 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      if (i) c.lineTo(x + Math.cos(a) * r * k, y + Math.sin(a) * r * k);
+      else c.moveTo(x + r * k, y);
+    }
+  }
+  c.stroke();
+}
+
+/** Gundukan tanah penggali yang sedang bergerak di bawah. */
+function drawMound(c: C2D, box: number, T: number) {
+  c.fillStyle = "#8a6238";
+  c.strokeStyle = "#24150c";
+  c.lineWidth = 2.5;
+  c.beginPath();
+  c.ellipse(0, 0, box * 0.32, box * 0.2 + Math.sin(T * 14) * 1.5, 0, Math.PI, Math.PI * 2);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.fillStyle = "#c79a62";
+  for (let i = 0; i < 4; i++) {
+    const k = (T * 2 + i * 0.27) % 1;
+    ellipse(c, (i - 1.5) * 11, -box * 0.14 - Math.sin(k * Math.PI) * 12, 3, 3);
+    c.fill();
+  }
+}
+
+function drawEgg(c: C2D, u: Unit, box: number, T: number) {
+  glow(c, 0, -20, box * 0.55, "#ffa62b", 0.6 + Math.sin(T * 9) * 0.2);
+  const im = ready(PROP_EGG);
+  c.save();
+  c.rotate(Math.sin(T * (u.eggT < 1 ? 28 : 8)) * 0.1);
+  if (im) c.drawImage(im, -22, -46, 44, (44 * im.naturalHeight) / im.naturalWidth);
+  else {
+    c.fillStyle = "#ffcf6b";
+    c.strokeStyle = "#24150c";
+    c.lineWidth = 3;
+    ellipse(c, 0, -23, 18, 23);
+    c.fill();
+    c.stroke();
+    c.strokeStyle = "#e0572b";
+    c.beginPath();
+    c.moveTo(-17, -22);
+    for (let i = 1; i <= 6; i++) c.lineTo(-17 + i * 5.7, -22 + (i % 2 ? -8 : 0));
+    c.stroke();
+  }
+  c.restore();
+  c.fillStyle = "#24150c";
+  c.fillRect(-19, -58, 38, 7);
+  c.fillStyle = "#ffb62b";
+  c.fillRect(-17.5, -56.5, (35 * u.hp) / (u.max * 0.35), 4);
+}
+
+/** Gelondong yang menggelinding. */
+function drawRoller(c: C2D, v: View, r: Roller) {
+  at(c, v, r.x, LANE_Y[r.lane], () => {
+    c.fillStyle = "rgba(40,24,12,.3)";
+    ellipse(c, 0, 0, 24, 8);
+    c.fill();
+    c.translate(0, -18);
+    c.rotate((r.x / 15) % (Math.PI * 2));
+    const im = ready(PROP_LOG);
+    if (im) return c.drawImage(im, -22, -22, 44, 44);
+    for (const [rad, col] of [[19, "#9a6238"], [13, "#e0b47a"], [6, "#b9844c"]] as const) {
+      c.fillStyle = col;
+      c.strokeStyle = "#24150c";
+      c.lineWidth = 2.5;
+      ellipse(c, 0, 0, rad, rad);
+      c.fill();
+      c.stroke();
+    }
+    c.fillStyle = "#c9d2dc";
+    for (let i = 0; i < 5; i++) {
+      c.rotate((Math.PI * 2) / 5);
+      c.beginPath();
+      c.moveTo(18, -5);
+      c.lineTo(29, 0);
+      c.lineTo(18, 5);
+      c.fill();
+      c.stroke();
+    }
+  });
+}
+
+function drawSpellCast(c: C2D, v: View, kind: SpellKind, x: number, y: number, radius: number, k: number, T: number) {
+  const X = toScreenX(v, x);
+  const Y = toScreenY(v, y - 10);
+  if (kind === "zap") {
+    for (let i = 0; i < 3; i++) glow(c, X + Math.sin(i * 2.6 + T * 9) * radius * v.kx * 0.5, Y - 90 * v.s, 20 * v.s * k, "#ffe23f", k);
+  } else if (kind === "bless") {
+    for (let i = 0; i < 8; i++) {
+      const q = (T * 1.6 + i / 8) % 1;
+      outlined(c, "+", X + Math.sin(i * 2.4) * radius * v.kx * 0.8, Y - (1 - q) * 80 * v.s, 16 * v.s, "#8dfa8a");
+    }
+  } else if (kind === "vortex") {
+    c.strokeStyle = "#d7ecff";
+    c.lineWidth = 3;
+    for (let i = 0; i < 4; i++) {
+      c.beginPath();
+      c.ellipse(X, Y - i * 13 * v.s, radius * v.kx * (0.25 + i * 0.16) * k, 6 * v.s + i * 2, 0, T * 14 + i, T * 14 + i + 4.4);
+      c.stroke();
+    }
   }
 }
 
@@ -508,11 +664,15 @@ const PROJ: Record<Shot["kind"], { src?: string; w: number; head: number }> = {
   fire: { src: PROJ_FIRE, w: 46, head: 0.74 },
   ice: { src: PROJ_ICE, w: 40, head: 0.7 },
   dark: { src: PROJ_DARK, w: 44, head: 0.76 },
+  bomb: { src: PROJ_BOMB, w: 26, head: 0.5 },
+  boomerang: { src: PROJ_BOOMERANG, w: 28, head: 0.5 },
+  venom: { src: PROJ_VENOM, w: 24, head: 0.7 },
+  web: { src: PROJ_WEB, w: 28, head: 0.5 },
 };
 
 function drawShot(c: C2D, v: View, s: Shot, T: number) {
   const k = Math.min(1, s.t / s.dur);
-  const arc = s.kind === "arrow" || s.kind === "bolt" ? 30 : 16;
+  const arc = s.kind === "bomb" ? 60 : s.kind === "boomerang" ? 4 : s.kind === "arrow" || s.kind === "bolt" ? 30 : 16;
   const pos = (p: number) => ({
     x: toScreenX(v, s.x0 + (s.x1 - s.x0) * p),
     y: toScreenY(v, s.y0 + (s.y1 - s.y0) * p) - Math.sin(p * Math.PI) * arc * v.s,
@@ -520,6 +680,42 @@ function drawShot(c: C2D, v: View, s: Shot, T: number) {
   const p = pos(k);
   const d = PROJ[s.kind];
   const im = ready(d.src);
+  // bom & bumerang berputar; tanpa PNG digambar sebagai vektor
+  if (s.kind === "bomb" || s.kind === "boomerang" || (!im && (s.kind === "venom" || s.kind === "web"))) {
+    c.save();
+    c.translate(p.x, p.y);
+    c.scale(v.s, v.s);
+    if (s.kind === "bomb" || s.kind === "boomerang") c.rotate(T * (s.kind === "bomb" ? 8 : 22) * s.side);
+    c.strokeStyle = "#24150c";
+    c.lineWidth = 2;
+    if (im) c.drawImage(im, -d.w / 2, -(d.w * im.naturalHeight) / im.naturalWidth / 2, d.w, (d.w * im.naturalHeight) / im.naturalWidth);
+    else if (s.kind === "bomb") {
+      c.fillStyle = "#3b3f52";
+      ellipse(c, 0, 0, 9, 9);
+      c.fill();
+      c.stroke();
+      c.fillStyle = "#ffc53a";
+      ellipse(c, 6, -9, 3.5, 3.5);
+      c.fill();
+    } else if (s.kind === "boomerang") {
+      c.fillStyle = "#e8a13a";
+      c.beginPath();
+      c.moveTo(-13, -9);
+      c.quadraticCurveTo(14, 0, -13, 9);
+      c.quadraticCurveTo(1, 0, -13, -9);
+      c.fill();
+      c.stroke();
+    } else if (s.kind === "venom") {
+      c.fillStyle = "#a6e83c";
+      for (const [dx, r] of [[0, 7], [-9 * s.side, 4.5], [-16 * s.side, 3]]) {
+        ellipse(c, dx, 0, r, r);
+        c.fill();
+        c.stroke();
+      }
+    } else drawWeb(c, 0, 0, 11);
+    c.restore();
+    return;
+  }
   if (!im) return;
   const w = d.w * v.s;
   const h = (w * im.naturalHeight) / im.naturalWidth; // rasio asli, tidak gepeng
@@ -695,6 +891,36 @@ function drawBackground(c: C2D, v: View) {
   }
 }
 
+function drawNewBoom(c: C2D, v: View, b: Boom) {
+  const k = b.t / 0.9;
+  const x = toScreenX(v, b.x);
+  const y = toScreenY(v, b.y - 8);
+  c.save();
+  c.globalAlpha = Math.max(0, 1 - k);
+  if (b.kind === "zap" && b.r <= 20) {
+    if (b.t < 0.3) {
+      c.lineJoin = "round";
+      for (const [col, w] of [["#ffe23f", 8], ["#ffffff", 3]] as const) {
+        c.strokeStyle = col;
+        c.lineWidth = w * v.s;
+        c.beginPath();
+        c.moveTo(x, y - 190 * v.s);
+        for (let i = 1; i <= 6; i++) c.lineTo(x + (i === 6 ? 0 : (i % 2 ? 11 : -11)) * v.s, y - (190 - i * 32) * v.s);
+        c.stroke();
+      }
+      glow(c, x, y, 34 * v.s, "#ffe23f", 0.9);
+    }
+  } else {
+    const col = b.kind === "bless" ? "#8dfa8a" : b.kind === "zap" ? "#ffe23f" : "#d7ecff";
+    c.strokeStyle = col;
+    c.lineWidth = 6 * (1 - k) + 1;
+    const grow = b.kind === "vortex" ? 1 - k : 0.5 + k * 0.6;
+    ellipse(c, x, y, b.r * v.kx * grow, 28 * v.s * grow);
+    c.stroke();
+  }
+  c.restore();
+}
+
 export function draw(c: C2D, m: Match, fx: Fx, aim: Aim, T: number, v: View) {
   c.save();
   if (fx.shake > 0) c.translate(Math.sin(T * 71) * fx.shake * 0.5, Math.cos(T * 53) * fx.shake * 0.4);
@@ -765,7 +991,7 @@ export function draw(c: C2D, m: Match, fx: Fx, aim: Aim, T: number, v: View) {
     c.setLineDash([]);
   }
 
-  for (const b of fx.booms) drawBoomGround(c, v, b);
+  for (const b of fx.booms) if (b.kind === "fire" || b.kind === "frost") drawBoomGround(c, v, b);
   for (const sp of m.spells) {
     const s = CARDS[sp.card].spell!;
     const k = Math.min(1, sp.t / sp.dur);
@@ -802,14 +1028,19 @@ export function draw(c: C2D, m: Match, fx: Fx, aim: Aim, T: number, v: View) {
     if (lane === 0 && m.opp.feats.altar) drawAltar(c, v, m, T);
   }
   for (const cr of m.crates) drawCrate(c, v, cr, T);
+  for (const r of m.rollers) drawRoller(c, v, r);
 
   for (const s of m.shots) drawShot(c, v, s, T);
   for (const sp of m.spells) {
     const k = Math.min(1, sp.t / sp.dur);
     if (CARDS[sp.card].spell!.kind === "meteor") drawMeteor(c, v, sp.x, LANE_Y[sp.lane], sp.side, k, T);
-    else drawFreezeCast(c, v, sp.x, LANE_Y[sp.lane], CARDS[sp.card].spell!.radius, k);
+    else if (CARDS[sp.card].spell!.kind === "freeze") drawFreezeCast(c, v, sp.x, LANE_Y[sp.lane], CARDS[sp.card].spell!.radius, k);
+    else drawSpellCast(c, v, CARDS[sp.card].spell!.kind, sp.x, LANE_Y[sp.lane], CARDS[sp.card].spell!.radius, k, T);
   }
-  for (const b of fx.booms) drawBoomAir(c, v, b);
+  for (const b of fx.booms) {
+    if (b.kind === "fire" || b.kind === "frost") drawBoomAir(c, v, b);
+    else drawNewBoom(c, v, b);
+  }
   for (const f of fx.flashes) {
     const k = f.t / 0.18;
     glow(c, X(f.x), Y(f.y), (10 + k * 18) * v.s, f.col, 1 - k);

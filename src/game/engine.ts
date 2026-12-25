@@ -1,5 +1,5 @@
 // Simulasi pertempuran murni (tanpa DOM). Tampilan & suara membaca `events`.
-import { CARDS, type CardId, type Opponent, type Sprite, type UnitStats, type HeroId, cardPower } from "./data";
+import { CARDS, type CardId, type Opponent, type Sprite, type UnitStats, type HeroId, type SpellKind, cardPower } from "./data";
 import { modsFrom, type Mods, type RelicId } from "./relics";
 
 export type Side = 1 | -1; // 1 = pemain (kiri), -1 = musuh (kanan)
@@ -55,13 +55,39 @@ export interface Unit {
   summonT: number;
   flash: number;
   elite: boolean;
+  shield: number;
+  maxShield: number;
+  poisonT: number;
+  poisonDps: number;
+  poisonTick: number;
+  weakT: number;
+  /** jenis tahanan saat frozen > 0 (kosong = beku es) */
+  snare: "web" | "daze" | null;
+  /** jumlah serangan, untuk efek "setiap ke-sekian" */
+  hits: number;
+  leaped: boolean;
+  /** jam siklus tak tersentuh */
+  phaseT: number;
+  hidden: boolean;
+  burrowed: boolean;
+  /** > 0: sedang jadi telur */
+  eggT: number;
+  revived: boolean;
+  haste: number;
 }
 
+/** Gelondong yang sedang menggelinding. */
+export interface Roller { side: Side; lane: Lane; x: number; left: number; dmg: number; push: number; radius: number; hit: number[] }
+
 export interface Shot {
-  side: Side; kind: "arrow" | "ice" | "fire" | "dark" | "bolt";
+  side: Side; kind: NonNullable<UnitStats["ranged"]> | "bolt";
   x0: number; y0: number; x1: number; y1: number; t: number; dur: number;
   dmg: number; target: number | "castle"; splash: number; slow: number; lane: Lane;
+  fx?: HitFx;
 }
+
+/** Efek tambahan sebuah pukulan. */
+export interface HitFx { poison?: { dps: number; dur: number }; weaken?: number; stun?: number; snare?: Unit["snare"]; pierceFrom?: number; pierce?: number }
 
 export interface Spell {
   side: Side; card: CardId; lane: Lane; x: number; t: number; dur: number; power: number;
@@ -74,9 +100,10 @@ export type GameEvent =
   | { type: "hit"; x: number; y: number; dmg: number; side: Side; big: boolean }
   | { type: "death"; x: number; y: number; side: Side; card: CardId }
   | { type: "attack"; x: number; card: CardId }
-  | { type: "cast"; x: number; kind: "meteor" | "freeze" }
+  | { type: "cast"; x: number; kind: SpellKind }
   | { type: "castle"; side: Side; dmg: number }
-  | { type: "blast"; x: number; y: number; kind: "meteor" | "freeze"; radius: number }
+  | { type: "blast"; x: number; y: number; kind: SpellKind; radius: number }
+  | { type: "puff"; x: number; y: number; col: string; text?: string }
   | { type: "shot"; kind: Shot["kind"]; x: number }
   | { type: "warn"; lane: Lane; card: CardId }
   | { type: "banner"; text: string; sub: string }
@@ -115,6 +142,9 @@ export interface Match {
   units: Unit[];
   shots: Shot[];
   spells: Spell[];
+  rollers: Roller[];
+  /** pecahan yang lahir di akhir langkah simulasi */
+  births: { side: Side; card: CardId; lane: Lane; x: number }[];
   pending: { card: CardId; lane: Lane; t: number; x?: number }[];
   stance: Stance;
   stanceCd: number;
@@ -190,6 +220,8 @@ export function createMatch(
     units: [],
     shots: [],
     spells: [],
+    rollers: [],
+    births: [],
     pending: [],
     stance: "charge",
     stanceCd: 0,
@@ -240,13 +272,17 @@ function spawnUnits(m: Match, side: Side, card: CardId, lane: Lane, at?: number,
   const dmgMul = power * (mine ? m.mods.dmg : 1);
   const room = card === "loot" ? 1 : UNIT_CAP - m.units.filter((u) => u.side === side && u.card !== "loot").length;
   for (let i = 0; i < Math.min(s.count, room); i++) {
-    const x = (at ?? SPAWN_X[side]) - side * i * 13 + (m.rng() - 0.5) * 6;
+    // bangunan didirikan sedikit di depan benteng sendiri
+    const home = s.life ? 225 - side * 70 : SPAWN_X[side];
+    const x = (at ?? home) - side * i * 13 + (m.rng() - 0.5) * 6;
     const dy = s.count > 1 ? [0, -16, 14][i % 3] : (m.rng() - 0.5) * 16;
     m.units.push({
       id: m.nextId++, side, card, s, lane, x, dy,
       hp: s.hp * hpMul, max: s.hp * hpMul, dmg: s.dmg * dmgMul,
       cd: 0.3, moving: false, face: side, anim: m.rng() * 4, atk: 0, hitDone: true, target: null,
       slow: 0, frozen: 0, spawn: 0.45, flash: 0, run: 0, buff: 0, healT: 1.2, summonT: 2.5, elite,
+      shield: (s.shield ?? 0) * hpMul, maxShield: (s.shield ?? 0) * hpMul, poisonT: 0, poisonDps: 0, poisonTick: 0, weakT: 0,
+      snare: null, hits: 0, leaped: false, phaseT: 0, hidden: !!s.burrow, burrowed: !!s.burrow, eggT: 0, revived: false, haste: 0,
     });
     m.events.push({ type: "spawn", x, y: LANE_Y[lane] + dy, side, card });
   }
@@ -325,6 +361,8 @@ export function useUlti(m: Match): boolean {
         u.buff = hero === "roar" ? 6 : 8;
         u.frozen = 0;
         u.slow = 0;
+        u.poisonT = 0;
+        u.weakT = 0;
         m.events.push({ type: "heal", x: u.x, y: unitY(u) - u.s.size * 0.5 });
       }
     } else if (hero === "roar") {
@@ -334,6 +372,7 @@ export function useUlti(m: Match): boolean {
       hurtUnit(m, u, 60 * pow);
     } else if (hero === "blizzard") {
       u.frozen = 4;
+      u.snare = null;
       u.atk = 0;
       m.events.push({ type: "blast", x: u.x, y: unitY(u), kind: "freeze", radius: 26 });
       hurtUnit(m, u, 90 * pow);
@@ -389,13 +428,32 @@ function hurtCastle(m: Match, side: Side, dmg: number) {
   m.events.push({ type: "castle", side, dmg: real });
 }
 
-function hurtUnit(m: Match, u: Unit, dmg: number) {
-  if (u.hp <= 0) return;
+function hurtUnit(m: Match, u: Unit, dmg: number, pierceShield = false) {
+  if (u.hp <= 0 || u.hidden) return;
+  if (u.shield > 0 && !pierceShield) {
+    const soak = Math.min(u.shield, dmg);
+    u.shield -= soak;
+    dmg -= soak;
+    u.flash = 0.12;
+    if (u.shield <= 0) m.events.push({ type: "puff", x: u.x, y: unitY(u) - u.s.size * 0.5, col: "#cfd8e3", text: "PECAH!" });
+    if (dmg <= 0) return;
+  }
   addRage(m, Math.min(dmg, u.hp) * (u.side === -1 ? 0.028 : 0.018));
   u.hp -= dmg;
   u.flash = 0.12;
   m.events.push({ type: "hit", x: u.x, y: unitY(u) - u.s.size * 0.6, dmg, side: u.side, big: dmg >= 90 });
+  if (u.hp <= 0 && u.s.revive && !u.revived) {
+    u.revived = true;
+    u.eggT = 2.6;
+    u.hp = u.max * 0.35;
+    u.atk = 0;
+    u.moving = false;
+    u.poisonT = 0;
+    m.events.push({ type: "puff", x: u.x, y: unitY(u) - 30, col: "#ffb02e", text: "JADI TELUR" });
+    return;
+  }
   if (u.hp <= 0) {
+    if (u.s.split) for (let i = 0; i < u.s.split.n; i++) m.births.push({ side: u.side, card: u.s.split.card, lane: u.lane, x: u.x + (i ? -15 : 15) });
     if (u.card === "loot") {
       m.stats.loot++;
       m.me.crystal = Math.min(10, m.me.crystal + 2);
@@ -420,32 +478,62 @@ function hurtUnit(m: Match, u: Unit, dmg: number) {
   }
 }
 
-function impact(m: Match, side: Side, target: number | "castle", lane: Lane, dmg: number, splash: number, slow: number, ranged = false) {
+function impact(m: Match, side: Side, target: number | "castle", lane: Lane, dmg: number, splash: number, slow: number, ranged = false, fx: HitFx = {}) {
   if (target === "castle") {
     hurtCastle(m, -side as Side, dmg);
     return;
   }
   const t = m.units.find((u) => u.id === target);
   if (!t) return;
-  const victims = splash
-    ? m.units.filter((u) => u.side !== side && u.lane === lane && u.hp > 0 && Math.abs(u.x - t.x) <= splash)
-    : [t];
+  const from = fx.pierceFrom ?? 0;
+  const victims = fx.pierce
+    ? m.units.filter((u) => u.side !== side && u.lane === lane && u.hp > 0 && (u.x - from) * side >= -10 && (u.x - from) * side <= fx.pierce!)
+    : splash
+      ? m.units.filter((u) => u.side !== side && u.lane === lane && u.hp > 0 && Math.abs(u.x - t.x) <= splash)
+      : [t];
   for (const v of victims) {
+    if (v.hidden) continue;
     if (slow) v.slow = Math.max(v.slow, slow);
+    if (fx.poison) { v.poisonT = fx.poison.dur; v.poisonDps = Math.max(v.poisonDps, fx.poison.dps * (dmg / 16)); }
+    if (fx.weaken) v.weakT = fx.weaken;
+    if (fx.stun && !v.s.life) { v.frozen = Math.max(v.frozen, fx.stun); v.snare = fx.snare ?? "daze"; v.atk = 0; }
     hurtUnit(m, v, ranged ? dmg * (1 - (v.s.armor ?? 0)) : dmg);
   }
+}
+
+/** Dorong mundur sebuah pasukan (bangunan tidak bergeser, bos berat). */
+function shove(u: Unit, dir: number, dist: number) {
+  if (u.s.life || u.hidden) return;
+  u.x = Math.max(GATE_X[1], Math.min(GATE_X[-1], u.x + dir * dist * (u.s.size > 105 ? 0.3 : 1)));
+  u.run = 0;
 }
 
 function resolveSpell(m: Match, sp: Spell) {
   const s = CARDS[sp.card].spell!;
   const y = LANE_Y[sp.lane];
+  if (s.kind === "log") {
+    m.rollers.push({ side: sp.side, lane: sp.lane, x: sp.x - sp.side * (s.travel! / 2), left: s.travel!, dmg: s.dmg * sp.power, push: s.push!, radius: s.radius, hit: [] });
+    return;
+  }
   m.events.push({ type: "blast", x: sp.x, y, kind: s.kind, radius: s.radius });
-  for (const u of m.units) {
-    if ((!sp.neutral && u.side === sp.side) || u.lane !== sp.lane || u.hp <= 0) continue;
-    if (Math.abs(u.x - sp.x) <= s.radius) {
-      if (s.freeze) u.frozen = s.freeze;
-      hurtUnit(m, u, s.dmg * sp.power);
+  const near = (u: Unit) => u.lane === sp.lane && u.hp > 0 && !u.hidden && Math.abs(u.x - sp.x) <= s.radius;
+  if (s.kind === "bless") {
+    for (const u of m.units) {
+      if (u.side !== sp.side || !near(u)) continue;
+      u.hp = Math.min(u.max, u.hp + s.heal! * sp.power);
+      u.poisonT = u.weakT = u.slow = u.frozen = 0;
+      m.events.push({ type: "heal", x: u.x, y: unitY(u) - u.s.size * 0.5 });
     }
+    return;
+  }
+  let victims = m.units.filter((u) => (sp.neutral || u.side !== sp.side) && near(u));
+  if (s.kind === "zap") victims = victims.sort((a, b) => b.hp + b.shield - a.hp - a.shield).slice(0, s.targets);
+  for (const u of victims) {
+    if (s.kind === "vortex") shove(u, Math.sign(sp.x - u.x), Math.abs(sp.x - u.x) * 0.85);
+    if (s.freeze) { u.frozen = s.freeze; u.snare = null; }
+    if (s.stun) { u.frozen = Math.max(u.frozen, s.stun); u.snare = "daze"; u.atk = 0; }
+    if (s.kind === "zap") m.events.push({ type: "blast", x: u.x, y: unitY(u), kind: "zap", radius: 20 });
+    hurtUnit(m, u, s.dmg * sp.power);
   }
   const enemy = -sp.side as Side;
   if (!sp.neutral && s.kind === "meteor" && Math.abs(CASTLE_X[enemy] - sp.x) <= s.radius + 20) {
@@ -453,13 +541,31 @@ function resolveSpell(m: Match, sp: Spell) {
   }
 }
 
+function stepRollers(m: Match, dt: number) {
+  for (const r of m.rollers) {
+    const d = Math.min(r.left, 230 * dt);
+    r.left -= d;
+    r.x += r.side * d;
+    for (const u of m.units) {
+      if (u.side === r.side || u.lane !== r.lane || u.hp <= 0 || u.s.flying || r.hit.includes(u.id)) continue;
+      if (Math.abs(u.x - r.x) > r.radius * 0.6) continue;
+      r.hit.push(u.id);
+      shove(u, r.side, r.push);
+      hurtUnit(m, u, r.dmg);
+    }
+  }
+  m.rollers = m.rollers.filter((r) => r.left > 0);
+}
+
 function findTarget(m: Match, u: Unit): Unit | null {
-  if (u.s.siege) return null;
+  // pendobrak mengabaikan pasukan, tetapi terpancing bangunan
+  const siege = !!u.s.siege;
   let best: Unit | null = null;
   let bd = Infinity;
   for (const o of m.units) {
-    if (o.side === u.side || o.lane !== u.lane || o.hp <= 0 || o.spawn > 0.2) continue;
-    if (o.s.flying && !u.s.ranged && !u.s.flying) continue;
+    if (o.side === u.side || o.lane !== u.lane || o.hp <= 0 || o.spawn > 0.2 || o.hidden) continue;
+    if (siege && !o.s.life) continue;
+    if (o.s.flying && o.eggT <= 0 && (u.s.groundOnly || (!u.s.ranged && !u.s.flying))) continue;
     const ahead = (o.x - u.x) * u.side;
     const d = Math.abs(o.x - u.x);
     // pasukan sedikit menoleh ke belakang agar tidak "lewat" begitu saja
@@ -471,7 +577,7 @@ function findTarget(m: Match, u: Unit): Unit | null {
 
 /** Kemampuan yang berjalan sendiri: pulih, menyembuhkan, memanggil. */
 function passives(m: Match, u: Unit, dt: number) {
-  if (u.s.regen) u.hp = Math.min(u.max, u.hp + u.s.regen * dt);
+  if (u.s.regen && u.poisonT <= 0) u.hp = Math.min(u.max, u.hp + u.s.regen * dt);
   if (u.s.heal) {
     u.healT -= dt;
     if (u.healT <= 0) {
@@ -489,7 +595,7 @@ function passives(m: Match, u: Unit, dt: number) {
     u.summonT -= dt;
     if (u.summonT <= 0) {
       u.summonT = u.s.summon;
-      spawnUnits(m, u.side, "minion", u.lane, u.x + u.side * 24);
+      spawnUnits(m, u.side, u.s.summonCard ?? "minion", u.lane, u.x + u.side * 24);
     }
   }
 }
@@ -511,11 +617,45 @@ function stepUnit(m: Match, u: Unit, dt: number) {
   u.flash = Math.max(0, u.flash - dt);
   if (u.spawn > 0) { u.spawn -= dt; return; }
   u.buff = Math.max(0, u.buff - dt);
+  if (u.s.life) {
+    u.hp -= (u.max / u.s.life) * dt;
+    if (u.hp <= 0) { m.events.push({ type: "death", x: u.x, y: unitY(u), side: u.side, card: u.card }); return; }
+  }
+  if (u.eggT > 0) {
+    u.eggT -= dt;
+    if (u.eggT <= 0) {
+      u.hp = u.max * u.s.revive!;
+      u.frozen = 0;
+      m.events.push({ type: "boom", x: u.x, y: unitY(u), radius: 40 });
+      for (const o of m.units) if (o.side !== u.side && o.lane === u.lane && o.hp > 0 && Math.abs(o.x - u.x) <= 40) hurtUnit(m, o, u.dmg);
+    }
+    return;
+  }
+  if (u.poisonT > 0) {
+    u.poisonT -= dt;
+    u.poisonTick += dt;
+    if (u.poisonTick >= 0.5) {
+      u.poisonTick = 0;
+      hurtUnit(m, u, u.poisonDps * 0.5, true);
+      if (u.hp <= 0 || u.eggT > 0) return;
+    }
+  } else u.poisonDps = 0;
+  u.weakT = Math.max(0, u.weakT - dt);
   if (u.frozen > 0) { u.frozen -= dt; u.moving = false; u.run = 0; return; }
+  u.snare = null;
   u.slow = Math.max(0, u.slow - dt);
+  if (u.s.phase) {
+    u.phaseT += dt;
+    const hide = u.phaseT % (u.s.phase.every + u.s.phase.dur) > u.s.phase.every;
+    if (hide !== u.hidden) {
+      u.hidden = hide;
+      m.events.push({ type: "puff", x: u.x, y: unitY(u) - 30, col: "#b9f5e4" });
+    }
+  }
   passives(m, u, dt);
   const fury = m.opp.modifier.id === "fury" ? 1.3 : 1;
-  const k = (u.slow > 0 ? 0.55 : 1) * fury * (u.buff > 0 ? 1.5 : 1);
+  const raging = !!u.s.berserk && u.hp < u.max * 0.5;
+  const k = (u.slow > 0 ? 0.55 : 1) * fury * (u.buff > 0 ? 1.5 : 1) * (1 + u.haste) * (raging ? u.s.berserk! : 1);
   u.cd -= dt * k;
 
   if (u.card === "loot") {
@@ -536,15 +676,28 @@ function stepUnit(m: Match, u: Unit, dt: number) {
     // damage keluar di tengah ayunan, bukan di awal
     if (!u.hitDone && u.atk <= 0.22 && u.target !== null) {
       u.hitDone = true;
-      let dmg = u.dmg * (u.buff > 0 ? 1.3 : 1) * (u.target === "castle" && m.overtime ? 1.6 : 1);
+      u.hits++;
+      let dmg = u.dmg * (u.buff > 0 ? 1.3 : 1) * (u.weakT > 0 ? 0.6 : 1) * (raging ? 1.2 : 1) * (u.target === "castle" && m.overtime ? 1.6 : 1);
+      // rakun yang baru melompat menikam dua kali lipat
+      if (u.s.leap && u.leaped && u.hits === 1) dmg *= 2;
+      const fx: HitFx = { poison: u.s.poison, weaken: u.s.weaken };
+      if (u.s.stun && u.hits % u.s.stun.every === 0) {
+        fx.stun = u.s.stun.dur;
+        fx.snare = u.s.ranged === "web" ? "web" : null;
+      }
       if (u.s.ranged) {
         const t = u.target === "castle" ? null : m.units.find((o) => o.id === u.target);
-        const x1 = t ? t.x : CASTLE_X[-u.side as Side] - u.side * 22;
+        let x1 = t ? t.x : CASTLE_X[-u.side as Side] - u.side * 22;
+        if (u.s.pierce && t) {
+          fx.pierce = u.s.pierce;
+          fx.pierceFrom = u.x;
+          x1 = u.x + u.side * u.s.pierce;
+        }
         const y1 = t ? unitY(t) - t.s.size * 0.45 : LANE_Y[u.lane] - 30;
         const y0 = unitY(u) - u.s.size * (u.s.flying ? 0.85 : 0.45);
         m.shots.push({
-          side: u.side, kind: u.s.ranged, x0: u.x + u.side * 14, y0, x1, y1, t: 0, dur: 0.22,
-          dmg, target: u.target, splash: u.s.splash ?? 0, slow: u.s.slow ?? 0, lane: u.lane,
+          side: u.side, kind: u.s.ranged, x0: u.x + u.side * 14, y0, x1, y1, t: 0, dur: u.s.ranged === "bomb" ? 0.4 : u.s.pierce ? 0.36 : 0.22,
+          dmg, target: u.target, splash: u.s.splash ?? 0, slow: u.s.slow ?? 0, lane: u.lane, fx,
         });
         m.events.push({ type: "shot", kind: u.s.ranged, x: u.x });
       } else {
@@ -555,11 +708,55 @@ function stepUnit(m: Match, u: Unit, dt: number) {
         }
         u.run = 0;
         m.events.push({ type: "attack", x: u.x, card: u.card });
-        impact(m, u.side, u.target, u.lane, dmg, u.s.splash ?? 0, u.s.slow ?? 0);
-        if (u.side === 1 && m.mods.lifesteal) u.hp = Math.min(u.max, u.hp + dmg * m.mods.lifesteal);
+        const victim = u.target === "castle" ? null : m.units.find((o) => o.id === u.target);
+        if (victim?.hidden) return;
+        impact(m, u.side, u.target, u.lane, dmg, u.s.splash ?? 0, u.s.slow ?? 0, false, fx);
+        if (victim && u.s.knock && u.hits % u.s.knock.every === 0 && !victim.s.life) {
+          shove(victim, u.side, u.s.knock.dist);
+          victim.frozen = Math.max(victim.frozen, u.s.knock.stun);
+          victim.snare = "daze";
+          victim.atk = 0;
+          m.events.push({ type: "puff", x: victim.x, y: unitY(victim) - 40, col: "#ffe27a", text: "DUAR!" });
+        }
+        const drain = (u.s.drain ?? 0) + (u.side === 1 ? m.mods.lifesteal : 0);
+        if (drain && u.poisonT <= 0) u.hp = Math.min(u.max, u.hp + dmg * drain);
+        if (victim?.s.thorns) hurtUnit(m, u, dmg * victim.s.thorns);
       }
     }
     return;
+  }
+
+  // penggali: bergerak di bawah tanah sampai menemukan barisan belakang
+  if (u.burrowed) {
+    const prey = m.units.find((o) => o.side !== u.side && o.lane === u.lane && o.hp > 0 && (o.s.ranged || o.s.life) && Math.abs(o.x - u.x) <= 20);
+    if (prey || (GATE_X[-u.side as Side] - u.x) * u.side <= 70) {
+      u.burrowed = u.hidden = false;
+      m.events.push({ type: "puff", x: u.x, y: unitY(u) - 10, col: "#c79a62", text: "MUNCUL!" });
+    } else {
+      u.x += u.side * u.s.speed * 1.5 * k * dt;
+      u.moving = true;
+      u.anim += dt * 6;
+      return;
+    }
+  }
+
+  // lompatan ninja ke penembak paling belakang
+  if (u.s.leap && !u.leaped && (u.side === -1 || m.stance === "charge")) {
+    let prey: Unit | null = null;
+    for (const o of m.units) {
+      if (o.side === u.side || o.lane !== u.lane || o.hp <= 0 || o.hidden || !(o.s.ranged || o.s.life) || o.s.flying) continue;
+      const d = (o.x - u.x) * u.side;
+      if (d > 30 && d <= u.s.leap && (!prey || d > (prey.x - u.x) * u.side)) prey = o;
+    }
+    if (prey) {
+      u.leaped = true;
+      u.run = 0;
+      u.hits = 0;
+      m.events.push({ type: "puff", x: u.x, y: unitY(u) - 30, col: "#8c86a8" });
+      u.x = prey.x - u.side * 14;
+      u.cd = 0;
+      m.events.push({ type: "puff", x: u.x, y: unitY(u) - 30, col: "#8c86a8" });
+    }
   }
 
   const foeSide = -u.side as Side;
@@ -569,11 +766,12 @@ function stepUnit(m: Match, u: Unit, dt: number) {
   const gateDist = (GATE_X[foeSide] - u.x) * u.side;
   const speed = u.s.speed * k * (u.s.charge && u.run > 1.2 ? 2 : 1);
 
-  if (stance === "back" && u.x < BACK_X + 45) u.hp = Math.min(u.max, u.hp + u.max * 0.05 * dt);
+  if (stance === "back" && u.x < BACK_X + 45 && u.poisonT <= 0) u.hp = Math.min(u.max, u.hp + u.max * 0.05 * dt);
 
   // Pasukan jarak jauh yang belum di garis tahan/mundur wajib mundur dulu sebelum menembak.
   // Saat stance "back", semua pasukan yang masih di depan garis wajib mundur dulu.
   const mustPullBack =
+    !u.s.life &&
     u.side === 1 &&
     stance !== "charge" &&
     u.x > line + 2 &&
@@ -589,12 +787,12 @@ function stepUnit(m: Match, u: Unit, dt: number) {
   }
 
   // saat mundur, hanya melawan yang benar-benar menempel di garis belakang
-  const inReach = tgt && Math.abs(tgt.x - u.x) <= (stance === "back" ? Math.min(u.s.range, 40) : u.s.range);
+  const inReach = tgt && Math.abs(tgt.x - u.x) <= (stance === "back" && !u.s.life ? Math.min(u.s.range, 40) : u.s.range);
 
   if (inReach || (stance === "charge" && ((!tgt && gateDist <= u.s.range) || (tgt && gateDist <= u.s.range && u.s.siege)))) {
     u.moving = false;
     if (u.s.explode) { explode(m, u); return; }
-    if (u.cd <= 0) {
+    if (u.cd <= 0 && !u.hidden) {
       u.cd = u.s.cd;
       u.atk = 0.5;
       u.hitDone = false;
@@ -603,6 +801,8 @@ function stepUnit(m: Match, u: Unit, dt: number) {
     }
     return;
   }
+
+  if (u.s.life) { u.moving = false; return; }
 
   // Posisi tahan / mundur: berkumpul di garis sendiri
   if (u.side === 1 && stance !== "charge") {
@@ -636,12 +836,13 @@ function castleFire(m: Match, side: Side, dt: number) {
   let best: Unit | null = null;
   let bd: number = CASTLE_RANGE;
   for (const u of m.units) {
-    if (u.side === side || u.hp <= 0 || u.card === "loot") continue;
+    if (u.side === side || u.hp <= 0 || u.hidden || u.card === "loot") continue;
     const d = (u.x - GATE_X[side]) * side;
     if (d < bd) { bd = d; best = u; }
   }
   if (!best) return;
   a.cool = 0.85;
+
   m.events.push({ type: "shot", kind: "bolt", x: CASTLE_X[side] });
   m.shots.push({
     side, kind: "bolt", x0: CASTLE_X[side], y0: 330, x1: best.x, y1: unitY(best) - best.s.size * 0.45,
@@ -667,6 +868,7 @@ function counterScore(card: CardId, foes: Unit[]) {
   const flying = foes.some((f) => f.s.flying);
   if (flying && !s.ranged && !s.flying) return -5;
   if (s.siege) return -3;
+  if (s.groundOnly && flying) return -5;
   let score = 1;
   const swarm = foes.length >= 3;
   const heavy = foes.some((f) => f.max > 420);
@@ -697,6 +899,11 @@ export function think(m: Match, side: Side, skill: number, patience: number, mem
   // 1) Mantra ke gerombolan
   for (const h of affordable) {
     if (!h.c.spell) continue;
+    if (h.c.spell.kind === "bless") {
+      const hurt = m.units.filter((u) => u.side === side && u.hp < u.max * 0.6);
+      if (hurt.length >= 2 && m.rng() < skill) { playCard(m, side, h.i, hurt[0].lane, hurt[0].x); return; }
+      continue;
+    }
     for (const lane of [0, 1] as Lane[]) {
       const foes = m.units.filter((u) => u.side === enemy && u.lane === lane);
       for (const f of foes) {
@@ -766,7 +973,7 @@ function stepAltar(m: Match, dt: number) {
   let mine = 0;
   let theirs = 0;
   for (const u of m.units) {
-    if (u.card === "loot" || Math.abs(u.x - ALTAR.x) > ALTAR.reach) continue;
+    if (u.card === "loot" || u.hidden || u.s.life || Math.abs(u.x - ALTAR.x) > ALTAR.reach) continue;
     if (u.side === 1) mine++;
     else theirs++;
   }
@@ -906,13 +1113,21 @@ export function step(m: Match, dt: number) {
   }
   m.pending = m.pending.filter((p) => p.t > 0);
 
+  // aura penyemangat dihitung sebelum pasukan bergerak
+  for (const u of m.units) u.haste = 0;
+  for (const a of m.units) {
+    const aura = a.s.aura;
+    if (!aura || a.hp <= 0 || a.frozen > 0 || a.spawn > 0) continue;
+    for (const u of m.units) if (u !== a && u.side === a.side && u.lane === a.lane && Math.abs(u.x - a.x) <= aura.radius) u.haste = Math.max(u.haste, aura.haste);
+  }
   for (const u of m.units) if (u.hp > 0) stepUnit(m, u, dt);
+  stepRollers(m, dt);
   castleFire(m, 1, dt);
   castleFire(m, -1, dt);
 
   for (const s of m.shots) {
     s.t += dt;
-    if (s.t >= s.dur) impact(m, s.side, s.target, s.lane, s.dmg, s.splash, s.slow, true);
+    if (s.t >= s.dur) impact(m, s.side, s.target, s.lane, s.dmg, s.splash, s.slow, true, s.fx);
   }
   m.shots = m.shots.filter((s) => s.t < s.dur);
 
@@ -922,6 +1137,7 @@ export function step(m: Match, dt: number) {
   }
   m.spells = m.spells.filter((s) => s.t < s.dur);
   m.units = m.units.filter((u) => u.hp > 0);
+  for (const b of m.births.splice(0)) spawnUnits(m, b.side, b.card, b.lane, b.x);
 
   if (m.foe.hp <= 0 && m.me.hp <= 0) finish(m, 0);
   else if (m.foe.hp <= 0) finish(m, 1);

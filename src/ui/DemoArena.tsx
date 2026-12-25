@@ -22,7 +22,11 @@ function build(id: CardId, level: number, elite: boolean) {
     playCard(mm, 1, slot, 0, x);
   };
 
-  if (card.spell) {
+  if (card.spell?.kind === "bless") {
+    foe("orc", 0.05);
+    cues.push([0.1, cast(1)]);
+    cues.push([3.2, (mm) => cast(0, mm.units.find((o) => o.side === 1)?.x ?? 220)(mm)]);
+  } else if (card.spell) {
     foe("goblins", 0.05);
     foe("orc", 0.3);
     cues.push([1.7, (mm) => {
@@ -36,6 +40,18 @@ function build(id: CardId, level: number, elite: boolean) {
       for (const o of mm.units) o.x = 270;
     }]);
     foe("gobRunner", 0.6);
+  } else if (u?.life) {
+    cues.push([0.1, cast(0)]);
+    foe("goblins", 0.2);
+    foe("ogre", 2.5);
+  } else if (u?.leap) {
+    foe("orc", 0.05);
+    foe("archer", 0.1);
+    cues.push([0.8, cast(0)]);
+  } else if (u?.aura) {
+    cues.push([0.05, cast(1)]);
+    cues.push([0.3, cast(0)]);
+    foe("orc", 0.4);
   } else if (u?.heal) {
     cues.push([0.05, cast(1)]);
     cues.push([0.9, cast(0)]);

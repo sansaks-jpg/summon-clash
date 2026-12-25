@@ -1,14 +1,15 @@
 // Gambar karakter "buatan tangan" (vektor di canvas), format sama dengan sheet Flow AI:
 // 4 kolom x 2 baris, 128px per frame. Baris atas jalan, baris bawah serang.
 // Begitu ada berkas PNG asli di src/assets/sheets, gambar di sini tidak dipakai lagi.
-import type { Sprite } from "./data";
+import { EXTRA } from "./art-expansion";
 
 type G = CanvasRenderingContext2D;
-const INK = "#241810";
+export const INK = "#241810";
 
-export type Painted = Extract<Sprite, "mouse" | "turtle" | "rabbit" | "frog" | "bee" | "rhino" | "miner" | "bat" | "wolf" | "shroom" | "troll" | "necro">;
+type Base = "mouse" | "turtle" | "rabbit" | "frog" | "bee" | "rhino" | "miner" | "bat" | "wolf" | "shroom" | "troll" | "necro";
+export type Painted = Base | keyof typeof EXTRA;
 
-interface Pose {
+export interface Pose {
   bob: number; // naik turun badan
   step: number; // -1..1 ayunan kaki
   lean: number; // geser badan ke depan
@@ -40,12 +41,12 @@ function fin(g: G, fill: string, w = 3.5) {
     g.stroke();
   }
 }
-function oval(g: G, x: number, y: number, rx: number, ry: number, fill: string, rot = 0, w = 3.5) {
+export function oval(g: G, x: number, y: number, rx: number, ry: number, fill: string, rot = 0, w = 3.5) {
   g.beginPath();
   g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
   fin(g, fill, w);
 }
-function poly(g: G, pts: number[], fill: string, w = 3.5) {
+export function poly(g: G, pts: number[], fill: string, w = 3.5) {
   g.beginPath();
   g.moveTo(pts[0], pts[1]);
   for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
@@ -53,7 +54,7 @@ function poly(g: G, pts: number[], fill: string, w = 3.5) {
   fin(g, fill, w);
 }
 /** anggota badan berbentuk kapsul dengan garis tepi */
-function limb(g: G, x0: number, y0: number, x1: number, y1: number, width: number, fill: string) {
+export function limb(g: G, x0: number, y0: number, x1: number, y1: number, width: number, fill: string) {
   g.lineCap = "round";
   for (const [c, w] of [[INK, width + 6], [fill, width]] as const) {
     g.strokeStyle = c;
@@ -64,26 +65,26 @@ function limb(g: G, x0: number, y0: number, x1: number, y1: number, width: numbe
     g.stroke();
   }
 }
-function eye(g: G, x: number, y: number, r = 4, angry = false) {
+export function eye(g: G, x: number, y: number, r = 4, angry = false) {
   oval(g, x, y, r * 0.8, r, INK, 0, 0);
   oval(g, x + r * 0.25, y - r * 0.4, r * 0.3, r * 0.3, "#fff", 0, 0);
   if (angry) limb(g, x - r - 1, y - r - 4, x + r + 1, y - r - 1, 0.5, INK);
 }
-function held(g: G, x: number, y: number, angle: number, draw: () => void) {
+export function held(g: G, x: number, y: number, angle: number, draw: () => void) {
   g.save();
   g.translate(x, y);
   g.rotate(angle);
   draw();
   g.restore();
 }
-function legs(g: G, p: Pose, col: string, hip = 92, spread = 11, width = 11) {
+export function legs(g: G, p: Pose, col: string, hip = 92, spread = 11, width = 11) {
   const s = p.step * 9;
   limb(g, 60 - spread + p.lean * 0.4, hip + p.bob, 60 - spread - s, 108 - Math.max(0, -p.step) * 4, width, col);
   limb(g, 60 + spread + p.lean * 0.4, hip + p.bob, 60 + spread + s, 108 - Math.max(0, p.step) * 4, width, col);
 }
 
 // ---------- tiap karakter (menghadap KANAN) ----------
-const PAINT: Record<Painted, (g: G, p: Pose) => void> = {
+const PAINT: Record<Base, (g: G, p: Pose) => void> = {
   mouse(g, p) {
     const x = 60 + p.lean;
     const y = p.bob;
@@ -331,7 +332,10 @@ const PAINT: Record<Painted, (g: G, p: Pose) => void> = {
   },
 };
 
-const LEFT: Painted[] = ["bat", "wolf", "shroom", "troll", "necro"];
+const LEFT: Painted[] = [
+  "bat", "wolf", "shroom", "troll", "necro", "shieldgob", "bomber", "slime", "drummer", "spider", "mole", "ghost", "vampire",
+  "witch", "yeti", "slimeking", "spiderqueen", "bonedragon",
+];
 
 export function paintSheet(name: Painted): string {
   const cv = document.createElement("canvas");
@@ -351,7 +355,7 @@ export function paintSheet(name: Painted): string {
         g.translate(128, 0);
         g.scale(-1, 1);
       }
-      PAINT[name](g, { ...(row ? ATTACK : WALK)[f], atk: row === 1, f });
+      (name in EXTRA ? EXTRA[name as keyof typeof EXTRA] : PAINT[name as Base])(g, { ...(row ? ATTACK : WALK)[f], atk: row === 1, f });
       g.restore();
     }
   }

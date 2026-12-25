@@ -355,7 +355,7 @@ export default function MapScreen({ save, onPlay, onTab, onHelp }: { save: Save;
 
               {o.kind === "boss" && !done && (
                 <div className="pointer-events-none absolute -left-14 -top-4 drop-shadow-[0_4px_5px_rgba(20,10,6,0.65)]">
-                  <Portrait icon="boss" size={wide ? 72 : 62} />
+                  <Portrait icon={o.face} size={wide ? 72 : 62} />
                 </div>
               )}
             </div>

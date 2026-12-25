@@ -9,10 +9,11 @@ interface Props {
   onClose: () => void;
   onHelp: () => void;
   onPractice: () => void;
+  onUnlockAll: () => void;
   onReset: () => void;
 }
 
-export default function Settings({ save, onToggle, onVolume, onClose, onHelp, onPractice, onReset }: Props) {
+export default function Settings({ save, onToggle, onVolume, onClose, onHelp, onPractice, onUnlockAll, onReset }: Props) {
   const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {
@@ -64,6 +65,7 @@ export default function Settings({ save, onToggle, onVolume, onClose, onHelp, on
                   <span className="num w-9 text-right text-xs">{Math.round(save.musicVol * 100)}%</span>
                 </label>
               )}
+              <Switch label="Mode uji: buka semua kartu" on={save.unlockAll} onClick={onUnlockAll} />
               <Switch label="Efek suara" on={save.sound} onClick={() => onToggle("sound")} />
               {save.sound && (
                 <label className="flex items-center gap-3 px-2 text-sm">

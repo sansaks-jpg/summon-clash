@@ -1,16 +1,23 @@
 // Kartu, lawan, dan aturan level. Murni data (tanpa DOM) supaya bisa disimulasikan.
+import { NEW_CARDS, type NewCardId } from "./expansion";
 
 export type Sprite =
   | "cat" | "owl" | "fox" | "golem" | "dragon" | "lion"
   | "mouse" | "turtle" | "rabbit" | "frog" | "bee" | "rhino" | "miner"
   | "goblin" | "skel" | "orc" | "boss"
-  | "bat" | "wolf" | "shroom" | "troll" | "necro";
+  | "bat" | "wolf" | "shroom" | "troll" | "necro"
+  | "cannon" | "hedgehog" | "monkey" | "snake" | "panda" | "rooster" | "raccoon" | "bear" | "phoenix"
+  | "shieldgob" | "bomber" | "slime" | "drummer" | "spider" | "mole" | "ghost" | "vampire" | "witch" | "yeti"
+  | "slimeking" | "spiderqueen" | "bonedragon";
+
+export type SpellKind = "meteor" | "freeze" | "log" | "bless" | "zap" | "vortex";
 
 export type CardId =
   | "cat" | "trio" | "owl" | "golem" | "fox" | "meteor" | "dragon" | "freeze" | "lion"
   | "mouse" | "turtle" | "rabbit" | "frog" | "bee" | "rhino"
   | "goblins" | "gobRunner" | "archer" | "orc" | "shaman" | "ogre" | "boss"
-  | "bats" | "wolf" | "shroom" | "troll" | "necro" | "minion" | "loot";
+  | "bats" | "wolf" | "shroom" | "troll" | "necro" | "minion" | "loot"
+  | NewCardId;
 
 export interface UnitStats {
   sprite: Sprite;
@@ -25,7 +32,7 @@ export interface UnitStats {
   slow?: number;
   flying?: boolean;
   siege?: boolean; // hanya menyerang benteng
-  ranged?: "arrow" | "ice" | "fire" | "dark";
+  ranged?: "arrow" | "ice" | "fire" | "dark" | "bomb" | "boomerang" | "venom" | "web";
   /** meledak saat mencapai sasaran */
   explode?: { radius: number; dmg: number };
   /** memulihkan kawan di sekitarnya */
@@ -38,21 +45,58 @@ export interface UnitStats {
   summon?: number;
   /** HP pulih per detik */
   regen?: number;
+  /** kartu yang dipanggil `summon` (bawaan: kerangka) */
+  summonCard?: CardId;
+  /** bangunan: diam, hancur sendiri setelah sekian detik, memancing pendobrak */
+  life?: number;
+  /** tidak bisa menembak pasukan terbang */
+  groundOnly?: boolean;
+  /** tembakan menembus semua musuh sejauh ini */
+  pierce?: number;
+  /** bagian damage jarak dekat yang dipantulkan balik */
+  thorns?: number;
+  knock?: { every: number; dist: number; stun: number };
+  /** sekali melompat ke penembak musuh dalam jarak ini */
+  leap?: number;
+  aura?: { radius: number; haste: number };
+  /** pengali laju serang saat HP di bawah separuh */
+  berserk?: number;
+  /** racun: menembus perisai, menghentikan regen */
+  poison?: { dps: number; dur: number };
+  /** menjadi telur lalu bangkit sekali dengan bagian HP ini */
+  revive?: number;
+  shield?: number;
+  /** tampak `every` detik, lalu tak tersentuh `dur` detik */
+  phase?: { every: number; dur: number };
+  split?: { card: CardId; n: number };
+  /** setiap serangan ke-sekian menahan sasaran */
+  stun?: { every: number; dur: number };
+  /** bagian damage yang kembali jadi HP */
+  drain?: number;
+  /** berangkat di bawah tanah */
+  burrow?: boolean;
+  /** sasaran yang kena serangannya jadi lemah sekian detik */
+  weaken?: number;
 }
 
 export interface SpellStats {
-  kind: "meteor" | "freeze";
+  kind: SpellKind;
   radius: number;
   dmg: number;
   delay: number;
   freeze?: number;
+  travel?: number;
+  push?: number;
+  heal?: number;
+  targets?: number;
+  stun?: number;
 }
 
 export interface Card {
   id: CardId;
   name: string;
   cost: number;
-  icon: Sprite | "meteor" | "freeze";
+  icon: Sprite | SpellKind;
   role: string;
   good: string;
   bad: string;
@@ -62,6 +106,7 @@ export interface Card {
 }
 
 export const CARDS: Record<CardId, Card> = {
+  ...NEW_CARDS,
   cat: {
     id: "cat", name: "Ksatria", cost: 3, icon: "cat", role: "Petarung jarak dekat",
     good: "Pemanah", bad: "Naga, gerombolan",
@@ -228,12 +273,17 @@ export const CARDS: Record<CardId, Card> = {
 };
 
 /** Urutan = urutan terbuka. */
-export const PLAYER_CARDS: CardId[] = ["cat", "trio", "owl", "golem", "rabbit", "meteor", "turtle", "mouse", "frog", "fox", "bee", "freeze", "dragon", "rhino", "lion"];
+export const PLAYER_CARDS: CardId[] = [
+  "cat", "trio", "owl", "golem", "rabbit", "meteor", "turtle", "mouse", "frog", "hedgehog", "fox", "log", "bee", "cannon",
+  "freeze", "monkey", "dragon", "bless", "snake", "rhino", "panda", "rooster", "lion", "zap", "raccoon", "bear", "vortex", "phoenix",
+];
 export const DECK_SIZE = 6;
 export const START_DECK: CardId[] = ["cat", "trio", "owl"];
 /** Kartu terbuka setelah mengalahkan babak sekian. */
 export const UNLOCK_AT: Partial<Record<CardId, number>> = {
-  golem: 1, rabbit: 2, meteor: 3, turtle: 4, mouse: 5, frog: 6, fox: 8, bee: 10, freeze: 12, dragon: 14, rhino: 17, lion: 20,
+  golem: 1, rabbit: 2, meteor: 3, turtle: 4, mouse: 5, frog: 6, hedgehog: 7, fox: 8, log: 9, bee: 10, cannon: 11, freeze: 12,
+  monkey: 13, dragon: 14, bless: 15, snake: 16, rhino: 17, panda: 18, rooster: 19, lion: 20, zap: 21, raccoon: 22, bear: 24,
+  vortex: 26, phoenix: 28,
 };
 
 export type Rarity = "common" | "rare" | "epic" | "legend";
@@ -244,6 +294,8 @@ export const RARITY: Record<Rarity, { name: string; color: string; light: string
   legend: { name: "Legenda", color: "#19a7a0", light: "#fff1a8", copies: 2 },
 };
 const RARITY_OF: Partial<Record<CardId, Rarity>> = {
+  cannon: "rare", monkey: "rare", bless: "rare", snake: "rare", bear: "rare", log: "rare",
+  panda: "epic", rooster: "epic", zap: "epic", raccoon: "epic", vortex: "epic", phoenix: "legend",
   golem: "rare", meteor: "rare", turtle: "rare", frog: "rare", fox: "epic", freeze: "epic", rhino: "epic", dragon: "legend", lion: "legend",
 };
 export const rarityOf = (id: CardId): Rarity => RARITY_OF[id] ?? "common";
@@ -320,7 +372,7 @@ export const KINDS: Record<LevelKind, { name: string; desc: string; color: strin
   rush: { name: "Serbuan Kilat", desc: "Benteng rapuh, kristal deras, waktu singkat.", color: "#f08a24" },
   bounty: { name: "Berburu Harta", desc: "Peti jatuh terus. Emas 2x!", color: "#58ad3c" },
   elite: { name: "Panglima Elit", desc: "Lawan lebih kuat, hadiah kartu 1,5x.", color: "#9a4fd6" },
-  boss: { name: "Bos Bab", desc: "Kalahkan Raja Iblis untuk membuka bab baru.", color: "#d8453a" },
+  boss: { name: "Bos Bab", desc: "Kalahkan bos untuk membuka bab baru.", color: "#d8453a" },
 };
 
 export const CHAPTER_SIZE = 10;
@@ -349,6 +401,8 @@ interface Commander {
 const FOE_FROM: Partial<Record<CardId, [number, CardId]>> = {
   wolf: [2, "gobRunner"], orc: [2, "goblins"], shaman: [3, "archer"], bats: [3, "goblins"],
   ogre: [4, "orc"], meteor: [4, "archer"], shroom: [5, "gobRunner"], troll: [6, "orc"], necro: [8, "shaman"],
+  shieldgob: [4, "goblins"], bomber: [6, "archer"], slime: [5, "orc"], drummer: [6, "gobRunner"], spider: [7, "archer"],
+  mole: [9, "wolf"], ghost: [11, "bats"], vampire: [12, "orc"], witch: [13, "shaman"], yeti: [14, "troll"],
 };
 
 const ROTATION: Commander[] = [
@@ -358,21 +412,39 @@ const ROTATION: Commander[] = [
     deck: ["wolf", "goblins", "wolf", "archer", "gobRunner", "orc"] },
   { name: "Nyi Balung", title: "Pemimpin Pemanah", face: "skel", patience: 7, tip: "Banyak pemanah. Serbu dari dekat atau pakai tameng.",
     deck: ["archer", "shaman", "gobRunner", "archer", "orc", "goblins"] },
+  { name: "Kapten Tameng", title: "Barisan Besi", face: "shieldgob", patience: 6, tip: "Perisai harus pecah dulu. Jangan menumpuk di dekat pelempar bom.",
+    deck: ["shieldgob", "bomber", "goblins", "gobRunner", "archer", "orc"] },
   { name: "Bogrok", title: "Panglima Pendobrak", face: "orc", patience: 8, tip: "Pendobrak mengincar benteng. Keroyok pakai Trio.",
     deck: ["ogre", "archer", "goblins", "orc", "wolf", "shaman"] },
+  { name: "Tuan Lendir", title: "Ahli Pembelahan", face: "slime", patience: 6, tip: "Lendir membelah saat mati. Siapkan serangan area.",
+    deck: ["slime", "goblins", "slime", "shaman", "drummer", "wolf"] },
   { name: "Ratu Malam", title: "Penguasa Gua", face: "bat", patience: 6, tip: "Kelelawar terbang. Siapkan pasukan jarak jauh.",
     deck: ["bats", "troll", "bats", "archer", "wolf", "goblins"] },
+  { name: "Nyai Arak", title: "Pemintal Jaring", face: "spider", patience: 7, tip: "Jaring menahan pasukanmu. Jangan kirim satu-satu.",
+    deck: ["spider", "slime", "spider", "orc", "bats", "archer"] },
   { name: "Mbah Jamur", title: "Penjaga Rawa", face: "shroom", patience: 7, tip: "Jamur meledak. Hentikan dari jauh, jangan menumpuk.",
     deck: ["shroom", "troll", "shroom", "shaman", "goblins", "meteor"] },
+  { name: "Tok Gali", title: "Raja Terowongan", face: "mole", patience: 7, tip: "Penggali muncul di belakang. Lindungi penembakmu.",
+    deck: ["mole", "drummer", "mole", "bomber", "orc", "goblins"] },
   { name: "Ki Arwah", title: "Pemanggil Kerangka", face: "necro", patience: 7, tip: "Kejar sang pemanggil sebelum kerangkanya menumpuk.",
     deck: ["necro", "orc", "bats", "ogre", "necro", "wolf"] },
+  { name: "Nyonya Kelam", title: "Bangsawan Malam", face: "vampire", patience: 7, tip: "Hantu kadang tak tersentuh, vampir menghisap darah. Keroyok.",
+    deck: ["ghost", "vampire", "witch", "bats", "ghost", "shieldgob"] },
+  { name: "Si Salju", title: "Raksasa Puncak", face: "yeti", patience: 8, tip: "Yeti membekukan. Serang dari jauh.",
+    deck: ["yeti", "witch", "shieldgob", "bomber", "ghost", "drummer"] },
 ];
 
-const BOSS: Commander = {
-  name: "Raja Iblis", title: "Penguasa Takhta", face: "boss", patience: 8,
-  tip: "Simpan pasukan untuk menghadang sang Raja.",
-  deck: ["boss", "archer", "goblins", "orc", "meteor", "gobRunner"],
-};
+/** Bos bergiliran tiap bab. */
+const BOSSES: Commander[] = [
+  { name: "Raja Iblis", title: "Penguasa Takhta", face: "boss", patience: 8, tip: "Simpan pasukan untuk menghadang sang Raja.",
+    deck: ["boss", "archer", "goblins", "orc", "meteor", "gobRunner"] },
+  { name: "Raja Lendir", title: "Penelan Kas Kerajaan", face: "slimeking", patience: 8, tip: "Sang Raja membelah dua kali. Simpan serangan area.",
+    deck: ["slimeking", "slime", "goblins", "bomber", "shieldgob", "meteor"] },
+  { name: "Ratu Laba-laba", title: "Induk Jaring", face: "spiderqueen", patience: 8, tip: "Ia menetaskan anak sepanjang jalan.",
+    deck: ["spiderqueen", "spider", "bats", "orc", "witch", "meteor"] },
+  { name: "Naga Tulang", title: "Arwah Langit", face: "bonedragon", patience: 8, tip: "Bos terbang! Bawa pasukan jarak jauh.",
+    deck: ["bonedragon", "ghost", "vampire", "drummer", "archer", "meteor"] },
+];
 
 export function getOpponent(level: number): Opponent {
   const pos = ((level - 1) % CHAPTER_SIZE) + 1;
@@ -380,7 +452,7 @@ export function getOpponent(level: number): Opponent {
     pos === 10 ? "boss" : pos === 5 ? "elite" : pos === 3 || pos === 9 ? "rush" : pos === 6 ? "bounty" : "normal";
   const isBoss = kind === "boss";
   const slot = (level - 1 - Math.floor((level - 1) / CHAPTER_SIZE)) % ROTATION.length;
-  const c = isBoss ? BOSS : ROTATION[slot];
+  const c = isBoss ? BOSSES[(chapterOf(level) - 1) % BOSSES.length] : ROTATION[slot];
   // Babak 4, 7, dan 8 punya aturan khusus yang bergiliran supaya tiap bab terasa beda
   const rules: Modifier["id"][] = ["fury", "glass", "meteor", "drought"];
   const chapterIdx = chapterOf(level) - 1;

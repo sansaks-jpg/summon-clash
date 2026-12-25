@@ -18,8 +18,9 @@ export const towerGold = (floor: number) => 25 + floor * 12;
 export function towerOpponent(floor: number, avgLevel: number): Opponent {
   const boss = floor % 5 === 0;
   // meminjam panglima dari kampanye: lantai tinggi membuka pasukan musuh yang lebih beragam
-  const pool = [11, 12, 14, 15, 16, 17, 18];
-  const src = boss ? 20 : floor <= 2 ? floor + 3 : pool[(floor * 3) % pool.length];
+  const pool = [11, 12, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25];
+  // bos bergiliran: tiap 5 lantai meminjam bos bab berikutnya
+  const src = boss ? 10 * (((floor / 5 - 1) % 4) + 1) : floor <= 2 ? floor + 3 : pool[(floor * 3) % pool.length];
   const base = getOpponent(src);
   const rules: Modifier["id"][] = ["fury", "meteor", "glass", "drought", "flood"];
   return {

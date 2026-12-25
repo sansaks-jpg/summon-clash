@@ -3,6 +3,7 @@ import { CARDS, DECK_SIZE, MAX_CARD_LEVEL, PLAYER_CARDS, RARITY, UNLOCK_AT, card
 import { ELITE_BOOST, ELITE_CHARGE } from "../game/engine";
 import { cardCopies, cardLevel, isUnlocked, upgradeCard, type Save } from "../game/save";
 import { sfx } from "../game/audio";
+import { VOICE } from "../game/battle-audio";
 import { CardFace, CopyBar, Cost, Icon, Modal, type IconName } from "./bits";
 import DemoArena from "./DemoArena";
 import { useStage } from "./stage";
@@ -21,8 +22,9 @@ function statsOf(id: CardId): Stat[] {
   const { unit: u, spell: s } = CARDS[id];
   if (s) {
     return [
-      { label: "Serangan", icon: "sword", base: s.dmg, max: 320, scales: true },
+      ...(s.dmg ? [{ label: "Serangan", icon: "sword" as const, base: s.dmg, max: 320, scales: true }] : []),
       { label: "Luas area", icon: "map", base: s.radius, max: 80, scales: false },
+      ...(s.heal ? [{ label: "Pemulihan", icon: "up" as const, base: s.heal, max: 320, scales: true }] : []),
       ...(s.freeze ? [{ label: "Lama beku", icon: "lock" as const, base: s.freeze, max: 5, scales: false, show: (v: number) => `${v} dtk` }] : []),
     ];
   }
@@ -35,15 +37,36 @@ function statsOf(id: CardId): Stat[] {
     ...(u.dmg ? [{ label: "Jeda serang", icon: "pause" as const, base: u.cd, max: 1, scales: false, show: (v: number) => `${v.toFixed(2).replace(".", ",")} dtk`, fill: (v: number) => 0.8 / v }] : []),
     { label: "Jangkauan", icon: "map", base: u.range, max: 110, scales: false },
     { label: "Laju", icon: "right", base: u.speed, max: 42, scales: false },
+    ...(u.shield ? [{ label: "Perisai", icon: "shield" as const, base: u.shield, max: 400, scales: true }] : []),
   ];
 }
 
 /** Kemampuan khusus, dijelaskan dengan bahasa sederhana. */
 function powersOf(id: CardId): [string, string][] {
   const { unit: u, spell: s } = CARDS[id];
-  if (s) return s.freeze ? [["Membekukan", `Lawan di area diam ${s.freeze} detik`]] : [["Hujan batu api", "Menghantam area, juga menggores benteng"]];
+  if (s) {
+    const text: Record<typeof s.kind, [string, string][]> = {
+      freeze: [["Membekukan", `Lawan di area diam ${s.freeze} detik`]],
+      meteor: [["Hujan batu api", "Menghantam area, juga menggores benteng"]],
+      log: [["Menggilas", "Menggelinding lurus, melukai pasukan darat"], ["Mendorong", "Lawan terpental ke belakang"]],
+      bless: [["Pemulihan", "Menyembuhkan kawan di area"], ["Penawar", "Menghapus racun, kutukan, jaring, dan beku"]],
+      zap: [["Sambaran", `Mengenai ${s.targets} musuh ber-HP terbanyak`], ["Setrum", `Terhenti ${s.stun} detik`]],
+      vortex: [["Sedot", "Menarik musuh ke satu titik"], ["Pusing", `Terhenti ${s.stun} detik, siap dihujani mantra`]],
+    };
+    return text[s.kind];
+  }
   if (!u) return [];
   const out: [string, string][] = [];
+  if (u.life) out.push(["Bangunan", `Diam di tempat, bertahan ±${u.life} detik`], ["Umpan", "Pendobrak akan menghantamnya lebih dulu"]);
+  if (u.groundOnly) out.push(["Darat saja", "Tak bisa menembak yang terbang"]);
+  if (u.pierce) out.push(["Menembus", "Satu lemparan mengenai seluruh barisan"]);
+  if (u.thorns) out.push(["Duri", `Memantulkan ${Math.round(u.thorns * 100)}% pukulan jarak dekat`]);
+  if (u.knock) out.push(["Telapak Gempa", `Pukulan ke-${u.knock.every} mementalkan lawan`]);
+  if (u.leap) out.push(["Lompatan Bayangan", "Meloncat ke penembak, tikaman pertama 2×"]);
+  if (u.aura) out.push(["Genderang", `Kawan di dekatnya ${Math.round(u.aura.haste * 100)}% lebih cepat`]);
+  if (u.berserk) out.push(["Mengamuk", "HP di bawah separuh: serang jauh lebih cepat"]);
+  if (u.poison) out.push(["Racun", "Menembus perisai dan menghentikan pemulihan"]);
+  if (u.revive) out.push(["Bangkit", "Sekali menjadi telur; pecahkan sebelum menetas"]);
   if (u.count > 1) out.push([`Regu ${u.count}`, "Mengeroyok satu sasaran bersama"]);
   if (u.flying) out.push(["Terbang", "Petarung darat jarak dekat tak bisa menyentuhnya"]);
   if (u.ranged) out.push(["Jarak jauh", "Menembak dari belakang barisan"]);
@@ -80,7 +103,7 @@ export default function CardDetail({ id, save, onChange, onClose, onOpen }: Prop
     setPreview(false);
     setPicking(false);
     setElite(false);
-    sfx(card.unit ? `voice_${card.unit.sprite}` : `${card.spell!.kind}_cast`, { delay: 180 });
+    sfx(card.unit ? `voice_${VOICE[card.unit.sprite] ?? card.unit.sprite}` : card.spell!.kind === "freeze" ? "freeze_cast" : card.spell!.kind === "meteor" ? "meteor_cast" : card.spell!.kind === "bless" ? "heal" : "bolt", { delay: 180 });
   }, [card]);
 
   const sibling = (d: number) => PLAYER_CARDS[(PLAYER_CARDS.indexOf(id) + d + PLAYER_CARDS.length) % PLAYER_CARDS.length];

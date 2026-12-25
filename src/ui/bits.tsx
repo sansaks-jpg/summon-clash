@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { FX_FREEZE, FX_METEOR, SHEETS, UI_CHESTS, UI_FRAMES, UI_ICONS } from "../game/assets";
-import { CARDS, MAX_CARD_LEVEL, RARITY, copiesNeeded, rarityOf, type CardId, type Sprite } from "../game/data";
+import { SHEETS, SPELL_ICONS, UI_CHESTS, UI_FRAMES, UI_ICONS } from "../game/assets";
+import { CARDS, MAX_CARD_LEVEL, RARITY, copiesNeeded, rarityOf, type CardId, type SpellKind, type Sprite } from "../game/data";
 import { Glyph, type GlyphName } from "./Glyph";
 import { useStage } from "./stage";
 
@@ -23,15 +23,15 @@ export function Icon({ name, size = 20, className = "" }: { name: IconName; size
   );
 }
 
-export function Portrait({ icon, size }: { icon: Sprite | "meteor" | "freeze"; size: number }) {
-  if (icon === "meteor" || icon === "freeze") {
-    return <img src={icon === "meteor" ? FX_METEOR : FX_FREEZE} alt="" style={{ width: size, height: size }} className="object-contain" draggable={false} />;
+export function Portrait({ icon, size }: { icon: Sprite | SpellKind; size: number }) {
+  if (icon in SPELL_ICONS) {
+    return <img src={SPELL_ICONS[icon as SpellKind]} alt="" style={{ width: size, height: size }} className="object-contain" draggable={false} />;
   }
   return (
     <div
       aria-hidden
       className="shrink-0"
-      style={{ width: size, height: size, backgroundImage: `url(${SHEETS[icon]})`, backgroundSize: "400% 200%", backgroundPosition: "0 0" }}
+      style={{ width: size, height: size, backgroundImage: `url(${SHEETS[icon as Sprite]})`, backgroundSize: "400% 200%", backgroundPosition: "0 0" }}
     />
   );
 }

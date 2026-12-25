@@ -126,7 +126,7 @@ for (const f of readdirSync(RAW)) {
   let dir, job;
   if (/^(ally|enemy)_[a-z]+_sheet$/.test(name)) [dir, job] = ["src/assets/sheets", (o) => sheet(file, o)];
   else if (/^castle_(player|enemy)(_damaged)?$/.test(name)) [dir, job] = ["src/assets", (o) => single(file, o, 320)];
-  else if (/^(crystal_altar|crystal_mine|crate)$/.test(name)) [dir, job] = ["src/assets/props", (o) => single(file, o, 160)];
+  else if (/^(crystal_altar|crystal_mine|crate|phoenix_egg|log_roll)$/.test(name)) [dir, job] = ["src/assets/props", (o) => single(file, o, 160)];
   else if (/^(spell|proj)_[a-z]+$/.test(name)) [dir, job] = ["src/assets/fx", (o) => single(file, o, 128)];
   else if (/^icon_[a-z]+$/.test(name)) [dir, job] = ["src/assets/icons", (o) => squareIcon(file, o, 96)];
   else if (/^chest_(wood|gold|magic)_(closed|open)$/.test(name)) [dir, job] = ["src/assets/icons", (o) => squareIcon(file, o, 220)];
