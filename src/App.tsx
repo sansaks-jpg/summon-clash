@@ -12,6 +12,7 @@ import MapScreen from "./ui/MapScreen";
 import Menu from "./ui/Menu";
 import Result from "./ui/Result";
 import Rewards from "./ui/Rewards";
+import PwaInstallModal from "./ui/PwaInstallModal";
 import type { Tab } from "./ui/bits";
 import type { CardId } from "./game/data";
 import { StageContext, measureStage } from "./ui/stage";
@@ -174,6 +175,7 @@ export default function App() {
           )}
           {guide !== null && <Guide start={guide} onClose={() => setGuide(null)} onPractice={screen.name === "battle" ? undefined : practice} />}
         </div>
+        <PwaInstallModal blocked={screen.name !== "home" || showRewards || quests || settings || guide !== null} />
       </main>
     </StageContext.Provider>
   );
