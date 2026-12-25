@@ -1,24 +1,11 @@
 /* =========================================================================
-   SUMMON CLASH — Service Worker (Vite PWA Offline Cache)
+   SUMMON CLASH — Service Worker (Instant Install + Lazy Runtime Cache)
+   Avoids blocking SW install on the 11MB singlefile index.html bundle.
    ========================================================================= */
-const CACHE_NAME = "summon-clash-vite-pwa-v1";
+const CACHE_NAME = "summon-clash-vite-pwa-v2";
 
-const APP_SHELL = [
-  "./",
-  "./index.html",
-  "./manifest.json",
-  "./pwa/icon-192.png",
-  "./pwa/icon-512.png",
-  "./pwa/apple-touch-icon.png",
-];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting()),
-  );
+self.addEventListener("install", () => {
+  self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
@@ -37,6 +24,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // Navigation requests: network-first, lazily cache index.html for offline fallback
   if (req.mode === "navigate") {
     event.respondWith(
       fetch(req)
@@ -52,6 +40,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Static assets (manifest, icons, etc.): cache-first with background fill
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
