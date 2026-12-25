@@ -1,0 +1,233 @@
+/* =========================================================================
+   SUMMON CLASH — Compact Storybook-Fantasy PWA Install Popup
+   Matches src/gfx.js palette (#241810 ink, carved oak, warm parchment,
+   sun-gold 3D tactile CTA) with minimal, zero-clutter copy.
+   ========================================================================= */
+
+#sc-pwa-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 18px;
+  padding-top: max(20px, env(safe-area-inset-top));
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+  background: rgba(24, 16, 8, 0.72);
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+  -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+}
+
+#sc-pwa-overlay.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* Carved Oak Outer Frame */
+.sc-pwa-frame {
+  position: relative;
+  width: 100%;
+  max-width: 304px;
+  padding: 12px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #8A5B36 0%, #6B4426 52%, #472B17 100%);
+  border: 3.5px solid #241810;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 226, 184, 0.36),
+    inset 0 -3px 0 rgba(24, 14, 8, 0.5),
+    0 18px 44px rgba(10, 6, 3, 0.72);
+  transform: translateY(12px) scale(0.96);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  box-sizing: border-box;
+}
+
+#sc-pwa-overlay.is-open .sc-pwa-frame {
+  transform: translateY(0) scale(1);
+}
+
+/* 4 Corner Brass Rivets */
+.sc-pwa-rivet {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 32%, #FFE394 0%, #D8A23E 62%, #9A6C1C 100%);
+  border: 1.5px solid #241810;
+  pointer-events: none;
+}
+.sc-pwa-rivet.tl { top: 7px; left: 7px; }
+.sc-pwa-rivet.tr { top: 7px; right: 7px; }
+.sc-pwa-rivet.bl { bottom: 7px; left: 7px; }
+.sc-pwa-rivet.br { bottom: 7px; right: 7px; }
+
+/* Close X Button */
+.sc-pwa-close {
+  position: absolute;
+  top: -12px;
+  right: -10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 3px solid #241810;
+  background: linear-gradient(180deg, #8A5B36 0%, #6B4426 65%, #472B17 100%);
+  color: #FFF5DC;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 226, 184, 0.35),
+    0 3px 0 rgba(24, 14, 8, 0.55);
+  -webkit-tap-highlight-color: transparent;
+}
+.sc-pwa-close:active {
+  transform: translateY(2px);
+}
+
+/* Warm Parchment Interior */
+.sc-pwa-card {
+  background: linear-gradient(180deg, #FBF3DE 0%, #F4E6C3 65%, #EAD4A2 100%);
+  border: 2.5px solid #241810;
+  border-radius: 14px;
+  padding: 20px 18px 16px;
+  box-shadow: inset 0 2px 0 rgba(255, 253, 245, 0.8);
+  text-align: center;
+  color: #241810;
+}
+
+/* Hero App Icon */
+.sc-pwa-appicon {
+  display: block;
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 12px;
+  border-radius: 20px;
+  border: 3px solid #241810;
+  box-shadow: 0 5px 0 rgba(36, 24, 16, 0.28);
+  object-fit: cover;
+  background: #241810;
+}
+
+.sc-pwa-title {
+  margin: 0 0 5px;
+  font-size: 20px;
+  font-weight: 900;
+  color: #241810;
+  line-height: 1.15;
+}
+
+.sc-pwa-lead {
+  margin: 0 auto 16px;
+  max-width: 224px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #5C3D24;
+  line-height: 1.35;
+}
+
+/* Compact 1-Line iOS / Manual Guide Pill */
+.sc-pwa-steps {
+  display: none;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: #EED9AA;
+  border: 2px solid rgba(36, 24, 16, 0.38);
+  color: #241810;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.sc-pwa-steps.is-visible {
+  display: block;
+}
+
+.sc-pwa-inline-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: -3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: #FBF3DE;
+  border: 1.6px solid #241810;
+  margin: 0 3px;
+}
+
+/* Sun-Gold 3D Tactile CTA Button */
+.sc-pwa-cta {
+  width: 100%;
+  height: 48px;
+  border-radius: 14px;
+  border: 3px solid #241810;
+  background: linear-gradient(180deg, #FFD452 0%, #F5B222 55%, #DC9310 100%);
+  box-shadow:
+    inset 0 2.5px 0 rgba(255, 250, 214, 0.8),
+    0 4px 0 #9E6105,
+    0 6px 0 #241810;
+  color: #FFFDF5;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  text-shadow:
+    0 2px 0 #241810,
+    1px 0 0 #241810,
+    -1px 0 0 #241810,
+    0 -1px 0 #241810;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sc-pwa-cta:active {
+  transform: translateY(4px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 250, 214, 0.65),
+    0 1px 0 #9E6105,
+    0 3px 0 #241810;
+}
+
+.sc-pwa-cta svg {
+  width: 19px;
+  height: 19px;
+  filter: drop-shadow(0 1.5px 0 #241810);
+}
+
+/* Minimal Secondary Action */
+.sc-pwa-later {
+  display: block;
+  width: 100%;
+  margin-top: 11px;
+  padding: 4px 8px 0;
+  border: 0;
+  background: transparent;
+  color: #7A5838;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sc-pwa-later:active {
+  color: #241810;
+}
